@@ -135,8 +135,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 15 then
-        Fehlschlag('Das Schema soll auf Version 15 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 16 then
+        Fehlschlag('Das Schema soll auf Version 16 stehen.');
       if FensterlageBewusst(50, 50) or FensterlageBewusst(0, 0) or
          FensterlageBewusst(0, 40) then
         Fehlschlag('50/50 und leer sind keine gesetzte Fensterlage.');
@@ -748,6 +748,19 @@ begin
         'SELECT gewicht_milli FROM artikel WHERE bezeichnung = ''Eiche gehobelt''') <> 0 then
         Fehlschlag('Ein leeres Zahlenfeld des Artikels ist nicht 0.');
       if DB.Ganzzahl(
+        'SELECT gewicht_milli FROM artikel WHERE bezeichnung = ''Flachstahl 40×8''') <> 2512 then
+        Fehlschlag('Flachstahl 40×8 wiegt nicht 2,512 kg je Meter.');
+      if DB.Ganzzahl(
+        'SELECT ek_cent FROM artikel WHERE bezeichnung = ''Flachstahl 40×8''') <> 250 then
+        Fehlschlag('Der EK von Flachstahl 40×8 ist nicht 2,50 Euro je kg.');
+      if DB.Ganzzahl(
+        'SELECT ek_cent FROM artikel WHERE bezeichnung = ''Meisterstunde''') <> 9200 then
+        Fehlschlag('Die Meisterstunde hat nicht den Stundensatz 92,00 Euro.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM adresse a JOIN adresskategorie k ON k.id = a.kategorie_id ' +
+        'WHERE k.bezeichnung = ''Kunde''') < 10 then
+        Fehlschlag('Es sind zu wenige Beispielkunden.');
+      if DB.Ganzzahl(
         'SELECT zahl1_milli FROM artikel WHERE bezeichnung = ''Montage''') <> 0 then
         Fehlschlag('Zahl1 der Montage ist nicht 0.');
       BildId := DB.Ganzzahl(
@@ -885,10 +898,30 @@ begin
       finally
         FensterZeilen.Free;
       end;
+      if not KnopfSichtbar('artikelwahl', '', 'neu') then
+        Fehlschlag('Ohne Fenstersatz sind die Knöpfe nicht sichtbar.');
+      FensterSatz := Default(TFensterSatz);
+      FensterSatz.Fenster := 'artikelwahl';
+      FensterSatz.Kontext := '';
+      FensterSatz.Links := 8;
+      FensterSatz.Oben := 8;
+      FensterSatz.Breite := 200;
+      FensterSatz.Hoehe := 120;
+      FensterSatz.Knoepfe := 'neu=0;gruppen=0';
+      if not FensterSpeichern(FensterSatz, FolgeFehler, False) then
+        Fehlschlag('Knöpfe speichern: ' + FolgeFehler);
+      if KnopfSichtbar('artikelwahl', '', 'neu') then
+        Fehlschlag('neu=0 blendet den Knopf nicht aus.');
+      if not KnopfSichtbar('artikelwahl', 'angebot', 'aendern') then
+        Fehlschlag('Ein nicht genannter Knopf soll sichtbar bleiben.');
+      if KnopfSichtbar('artikelwahl', 'angebot', 'gruppen') then
+        Fehlschlag('Die allgemeine Vorgabe blendet Gruppen nicht aus.');
+      if not FensterLoeschen(FensterSatz.Id, FolgeFehler) then
+        Fehlschlag(FolgeFehler);
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 15 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 16 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -896,7 +929,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-15-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-16-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else

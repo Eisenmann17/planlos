@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 15) then
+  if (Version <= 0) or (Version >= 16) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-15-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-16-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -891,10 +891,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 15, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 16, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 15 then
-    Direkt('UPDATE schema_info SET version = 15 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 16 then
+    Direkt('UPDATE schema_info SET version = 16 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -909,6 +909,8 @@ begin
     'filter TEXT, ' +
     'sql_text TEXT, ' +
     'UNIQUE (fenster, kontext))');
+  { Leerer Text: die Knöpfe sind sichtbar. Sonst name=0 blendet einen Knopf aus. }
+  Spalte('fenstereinstellung', 'knoepfe', 'TEXT NOT NULL DEFAULT ''''');
   Direkt(
     'CREATE TABLE IF NOT EXISTS briefkopf (' +
     'id INTEGER PRIMARY KEY, ' +

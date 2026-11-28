@@ -127,6 +127,7 @@ type
     FRand: TPanel;
     FMenuF2: TPopupMenu;
     FBriefIds: array of Int64;
+    EditPosText: TEdit;
     FFolge: array of TButton;
     FFolgeAngelegt: Boolean;
     function BenutzerName: string;
@@ -152,6 +153,15 @@ type
     procedure ArtikelHolen;
     procedure ZeileAnlegen;
     procedure ZeileFokussieren(Index: Integer);
+    function PositionsIndex(GridZeile: Integer): Integer;
+    function IstTextzeile(GridZeile: Integer): Boolean;
+    procedure ZelleZeichnen(Sender: TObject; aCol, aRow: Integer; aRect: TRect;
+      aState: TGridDrawState);
+    procedure GitterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure TextfeldTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure TextfeldNachziehen(Data: PtrInt);
+    procedure TextfeldSpeichern;
+    procedure TextfeldZeigen;
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
     function SpeichernStill(out Fehler: string): Int64;
@@ -168,8 +178,8 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer, uartikel, usuche, utextbaustein, utextbausteinfenster, uprojekt,
-  uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster;
+  ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
+  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster;
 
 const
   CPos = 0;
@@ -182,6 +192,7 @@ const
   CRab = 7;
   CVk = 8;
   CSatz = 9;
+  CSumme = 10;
 
 function BelegBearbeiten(const Kuerzel: string; Id: Int64): Int64;
 var
@@ -260,9 +271,29 @@ begin
     Result := Darf('loeschen');
 end;
 
+function TBelegfenster.PositionsIndex(GridZeile: Integer): Integer;
+begin
+  if GridZeile < 1 then
+    Result := -1
+  else
+    Result := (GridZeile - 1) div 2;
+end;
+
+function TBelegfenster.IstTextzeile(GridZeile: Integer): Boolean;
+begin
+  Result := (GridZeile >= 2) and (GridZeile mod 2 = 0);
+end;
+
+function Zusatztext(const Position: TBelegPosition): string;
+begin
+  Result := Trim(Position.Text);
+  if (Trim(Position.ArtikelName) <> '') and (Result = Trim(Position.ArtikelName)) then
+    Result := '';
+end;
+
 function TBelegfenster.Gewaehlt: Integer;
 begin
-  Result := GridPos.Row - 1;
+  Result := PositionsIndex(GridPos.Row);
   if (Result < 0) or (Result > High(FZeilen)) then
     Result := -1;
 end;
@@ -300,7 +331,16 @@ begin
   GridPos.Cells[CRab, 0] := 'Rabatt';
   GridPos.Cells[CVk, 0] := 'VK';
   GridPos.Cells[CSatz, 0] := 'MwSt';
+  GridPos.ColCount := CSumme + 1;
+  GridPos.Cells[CSumme, 0] := 'Summe';
   GridPos.OnDblClick := @StueckAendern;
+  GridPos.OnDrawCell := @ZelleZeichnen;
+  GridPos.OnKeyDown := @GitterTaste;
+  GridPos.Options := GridPos.Options + [goTabs];
+  EditPosText := TEdit.Create(Self);
+  EditPosText.Parent := GridPos;
+  EditPosText.Visible := False;
+  EditPosText.OnKeyDown := @TextfeldTaste;
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
@@ -311,6 +351,7 @@ begin
   GridPos.ColWidths[CRab] := 60;
   GridPos.ColWidths[CVk] := 70;
   GridPos.ColWidths[CSatz] := 45;
+  GridPos.ColWidths[CSumme] := 70;
   OnDestroy := @FormZerstoeren;
   FMenuF2 := TPopupMenu.Create(Self);
   Eintrag := TMenuItem.Create(FMenuF2);
@@ -413,7 +454,10 @@ begin
     Exit;
   if not ZeileNeu then
     Exit;
-  Bezeichnung := FZeilen[Index].Text;
+  if FZeilen[Index].ArtikelName <> '' then
+    Bezeichnung := FZeilen[Index].ArtikelName
+  else
+    Bezeichnung := FZeilen[Index].Text;
   Einheit := FZeilen[Index].Einheit;
   Zeilen := FZeilen[Index].Unterzeilen;
   if StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Zeilen) then
@@ -671,28 +715,41 @@ end;
 
 procedure TBelegfenster.ZeileSchreiben(Index: Integer);
 var
-  Zeile: Integer;
+  Daten, TextZeile, Spalte: Integer;
+  Artikeltext: string;
 begin
-  Zeile := Index + 1;
-  GridPos.Cells[CPos, Zeile] := IntToStr(Index + 1);
-  GridPos.Cells[CGruppe, Zeile] := FZeilen[Index].Gruppe;
-  if FZeilen[Index].Text <> '' then
-    GridPos.Cells[CArtikel, Zeile] := FZeilen[Index].Text
+  Daten := Index * 2 + 1;
+  TextZeile := Daten + 1;
+  if GridPos.RowCount <= TextZeile then
+    GridPos.RowCount := TextZeile + 1;
+  GridPos.Cells[CPos, Daten] := IntToStr(Index + 1);
+  GridPos.Cells[CGruppe, Daten] := FZeilen[Index].Gruppe;
+  if FZeilen[Index].ArtikelName <> '' then
+    Artikeltext := FZeilen[Index].ArtikelName
   else
-    GridPos.Cells[CArtikel, Zeile] := FZeilen[Index].ArtikelName;
-  GridPos.Cells[CMenge, Zeile] := MilliAlsText(FZeilen[Index].MengeMilli);
-  GridPos.Cells[CEinheit, Zeile] := FZeilen[Index].Einheit;
-  GridPos.Cells[CEk, Zeile] := CentAlsText(FZeilen[Index].EkCent);
-  GridPos.Cells[CAuf, Zeile] := TextAusAufschlag(FZeilen[Index].AufschlagBp);
-  GridPos.Cells[CRab, Zeile] := TextAusAufschlag(FZeilen[Index].RabattBp);
-  GridPos.Cells[CVk, Zeile] := CentAlsText(FZeilen[Index].EinzelpreisCent);
-  GridPos.Cells[CSatz, Zeile] := IntToStr(FZeilen[Index].MwstSatz);
+    Artikeltext := FZeilen[Index].Text;
+  GridPos.Cells[CArtikel, Daten] := Artikeltext;
+  GridPos.Cells[CMenge, Daten] := MilliAlsText(FZeilen[Index].MengeMilli);
+  GridPos.Cells[CEinheit, Daten] := FZeilen[Index].Einheit;
+  GridPos.Cells[CEk, Daten] := CentAlsText(FZeilen[Index].EkCent);
+  GridPos.Cells[CAuf, Daten] := TextAusAufschlag(FZeilen[Index].AufschlagBp);
+  GridPos.Cells[CRab, Daten] := TextAusAufschlag(FZeilen[Index].RabattBp);
+  GridPos.Cells[CVk, Daten] := CentAlsText(FZeilen[Index].EinzelpreisCent);
+  GridPos.Cells[CSatz, Daten] := IntToStr(FZeilen[Index].MwstSatz);
+  GridPos.Cells[CSumme, Daten] := CentAlsText(PositionNetto(FZeilen[Index]));
+  for Spalte := 0 to GridPos.ColCount - 1 do
+    GridPos.Cells[Spalte, TextZeile] := '';
+  GridPos.Cells[CGruppe, TextZeile] := Zusatztext(FZeilen[Index]);
 end;
 
 procedure TBelegfenster.Gitter;
 var
   i: Integer;
 begin
+  if (EditPosText <> nil) and EditPosText.Visible then
+    TextfeldSpeichern;
+  if EditPosText <> nil then
+    EditPosText.Visible := False;
   FFuellen := True;
   try
     if Length(FZeilen) = 0 then
@@ -704,12 +761,12 @@ begin
     end
     else
     begin
-      GridPos.RowCount := Length(FZeilen) + 1;
+      GridPos.RowCount := Length(FZeilen) * 2 + 1;
       for i := 0 to High(FZeilen) do
         ZeileSchreiben(i);
       if (FZeile < 0) or (FZeile > High(FZeilen)) then
         FZeile := 0;
-      GridPos.Row := FZeile + 1;
+      GridPos.Row := FZeile * 2 + 1;
     end;
   finally
     FFuellen := False;
@@ -732,18 +789,17 @@ var
 begin
   if FFuellen then
     Exit;
-  Index := GridPos.Row - 1;
+  if IstTextzeile(GridPos.Row) then
+    Exit;
+  Index := PositionsIndex(GridPos.Row);
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   Spalte := GridPos.Col;
   Zahl := Trim(GridPos.Cells[Spalte, Index + 1]);
   case Spalte of
     CGruppe: FZeilen[Index].Gruppe := Zahl;
-    CArtikel:
-      begin
-        FZeilen[Index].ArtikelName := Zahl;
-        FZeilen[Index].Text := Zahl;
-      end;
+    CArtikel: FZeilen[Index].ArtikelName := Zahl;
+    CSumme: ;
     CMenge:
       if MilliAusText(Zahl, Milli) then
         FZeilen[Index].MengeMilli := Milli;
@@ -792,7 +848,8 @@ begin
   if FFuellen then
     Exit;
   PosTextSichern;
-  FZeile := aRow - 1;
+  FZeile := PositionsIndex(aRow);
+  Application.QueueAsyncCall(@TextfeldNachziehen, 0);
 end;
 
 procedure TBelegfenster.SummenZeigen;
@@ -1057,15 +1114,151 @@ begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   FZeile := Index;
-  GridPos.Row := Index + 1;
+  GridPos.Row := Index * 2 + 1;
   GridPos.Col := CArtikel;
   if GridPos.CanFocus then
     GridPos.SetFocus;
 end;
 
-procedure TBelegfenster.NeuKlick(Sender: TObject);
+procedure TBelegfenster.TextfeldSpeichern;
+var
+  Index: Integer;
+  Geschrieben: string;
 begin
-  FMenuF2.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+  if (EditPosText = nil) or not EditPosText.Visible then
+    Exit;
+  Index := PositionsIndex(GridPos.Row);
+  if (Index < 0) or (Index > High(FZeilen)) then
+    Exit;
+  Geschrieben := Trim(EditPosText.Text);
+  if (Trim(FZeilen[Index].ArtikelName) <> '') and
+     (Geschrieben = Trim(FZeilen[Index].ArtikelName)) then
+    Geschrieben := '';
+  FZeilen[Index].Text := Geschrieben;
+  ZeileSchreiben(Index);
+end;
+
+procedure TBelegfenster.TextfeldZeigen;
+var
+  Index: Integer;
+  Links, Rechts: TRect;
+begin
+  Index := PositionsIndex(GridPos.Row);
+  if not IstTextzeile(GridPos.Row) or (Index < 0) or
+     (Index > High(FZeilen)) or not ZeileNeu then
+  begin
+    EditPosText.Visible := False;
+    Exit;
+  end;
+  Links := GridPos.CellRect(CGruppe, GridPos.Row);
+  Rechts := GridPos.CellRect(CSatz, GridPos.Row);
+  if (Links.Bottom <= Links.Top) or (Rechts.Right <= Links.Left) then
+  begin
+    EditPosText.Visible := False;
+    Exit;
+  end;
+  EditPosText.SetBounds(Links.Left + 1, Links.Top + 1,
+    Rechts.Right - Links.Left - 2, Links.Bottom - Links.Top - 2);
+  EditPosText.Text := Zusatztext(FZeilen[Index]);
+  EditPosText.Visible := True;
+  if EditPosText.CanFocus then
+    EditPosText.SetFocus;
+end;
+
+procedure TBelegfenster.TextfeldNachziehen(Data: PtrInt);
+begin
+  if EditPosText = nil then
+    Exit;
+  if IstTextzeile(GridPos.Row) then
+    TextfeldZeigen
+  else
+  begin
+    if EditPosText.Visible then
+      TextfeldSpeichern;
+    EditPosText.Visible := False;
+  end;
+end;
+
+procedure TBelegfenster.TextfeldTaste(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+var
+  Index: Integer;
+begin
+  if (Key <> VK_RETURN) and (Key <> VK_TAB) then
+    Exit;
+  Index := PositionsIndex(GridPos.Row);
+  TextfeldSpeichern;
+  EditPosText.Visible := False;
+  if (Index >= 0) and (Index < High(FZeilen)) then
+    ZeileFokussieren(Index + 1)
+  else if Index >= 0 then
+    ZeileFokussieren(Index);
+  Key := 0;
+end;
+
+procedure TBelegfenster.GitterTaste(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+var
+  Index: Integer;
+begin
+  if IstTextzeile(GridPos.Row) then
+    Exit;
+  if (Key <> VK_RETURN) and not ((Key = VK_TAB) and (GridPos.Col >= CSumme)) then
+    Exit;
+  Index := PositionsIndex(GridPos.Row);
+  if Index < 0 then
+    Exit;
+  if GridPos.EditorMode then
+    GridPos.EditorMode := False;
+  GridPos.Row := Index * 2 + 2;
+  Key := 0;
+end;
+
+procedure TBelegfenster.ZelleZeichnen(Sender: TObject; aCol, aRow: Integer;
+  aRect: TRect; aState: TGridDrawState);
+var
+  Bereich: TRect;
+  Anzeige: string;
+  Index: Integer;
+begin
+  if not IstTextzeile(aRow) or (aCol < CGruppe) or (aCol > CSatz) then
+  begin
+    GridPos.DefaultDrawCell(aCol, aRow, aRect, aState);
+    Exit;
+  end;
+  if gdSelected in aState then
+    GridPos.Canvas.Brush.Color := clHighlight
+  else
+    GridPos.Canvas.Brush.Color := clWindow;
+  GridPos.Canvas.FillRect(aRect);
+  if aCol <> CGruppe then
+    Exit;
+  Index := PositionsIndex(aRow);
+  if (Index < 0) or (Index > High(FZeilen)) then
+    Exit;
+  Anzeige := Zusatztext(FZeilen[Index]);
+  if Anzeige = '' then
+    Exit;
+  Bereich.Left := aRect.Left + 4;
+  Bereich.Top := aRect.Top + 1;
+  Bereich.Right := GridPos.CellRect(CSatz, aRow).Right - 2;
+  Bereich.Bottom := aRect.Bottom - 1;
+  if Bereich.Right <= Bereich.Left then
+    Exit;
+  if gdSelected in aState then
+    GridPos.Canvas.Font.Color := clHighlightText
+  else
+    GridPos.Canvas.Font.Color := clWindowText;
+  GridPos.Canvas.Brush.Style := bsClear;
+  GridPos.Canvas.TextRect(Bereich, Bereich.Left, Bereich.Top, Anzeige);
+end;
+
+procedure TBelegfenster.NeuKlick(Sender: TObject);
+var
+  Punkt: TPoint;
+begin
+  Punkt := MenueAnAktuellerZeile(Self);
+  FMenuF2.PopUp(Punkt.X, Punkt.Y);
 end;
 
 procedure TBelegfenster.KopierenKlick(Sender: TObject);
@@ -1096,18 +1289,27 @@ begin
 end;
 
 procedure TBelegfenster.AendernKlick(Sender: TObject);
+var
+  Index: Integer;
+  Meldung: string;
 begin
-  if not ZeileNeu then
-  begin
-    ShowMessage('Dafür fehlt das Recht.');
-    Exit;
-  end;
-  if Gewaehlt < 0 then
+  Index := Gewaehlt;
+  if Index < 0 then
   begin
     ShowMessage('Bitte zuerst eine Position auswählen.');
     Exit;
   end;
-  ZeileFokussieren(Gewaehlt);
+  if FZeilen[Index].ArtikelId <= 0 then
+  begin
+    ShowMessage('Zu dieser Position gibt es keinen Artikel in den Stammdaten.');
+    Exit;
+  end;
+  if not AktionZulaessig('maske', 'artikel', 'aendern', Meldung) then
+  begin
+    ShowMessage(Meldung);
+    Exit;
+  end;
+  ArtikelBearbeiten(FZeilen[Index].ArtikelId);
 end;
 
 procedure TBelegfenster.LoeschenKlick(Sender: TObject);
@@ -1226,10 +1428,11 @@ begin
   FZeilen[Index].ArtikelId := Artikel.Id;
   FZeilen[Index].Gruppe := Artikel.Gruppe;
   FZeilen[Index].ArtikelName := Artikel.Bezeichnung;
-  if Trim(Artikel.PosText) <> '' then
+  if (Trim(Artikel.PosText) <> '') and
+     (Trim(Artikel.PosText) <> Trim(Artikel.Bezeichnung)) then
     FZeilen[Index].Text := Artikel.PosText
   else
-    FZeilen[Index].Text := Artikel.Bezeichnung;
+    FZeilen[Index].Text := '';
   FZeilen[Index].EkCent := Artikel.EkCent;
   FZeilen[Index].EinheitEk := Artikel.EinheitEk;
   FZeilen[Index].AufschlagBp := Artikel.AufschlagBp;
@@ -1454,7 +1657,7 @@ begin
   end
   else if Key = VK_F2 then
   begin
-    FMenuF2.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+    NeuKlick(nil);
     Key := 0;
   end
   else if Key = VK_F3 then
@@ -1487,8 +1690,14 @@ begin
     SpeichernKlick(nil);
     Key := 0;
   end
+  else if (Key = VK_RETURN) and (Shift = []) and (ActiveControl = EditPosText) then
+  begin
+    TextfeldTaste(Sender, Key, Shift);
+    Key := 0;
+  end
   else if (Key = VK_RETURN) and (Shift = []) and not Memo and
-          (ActiveControl <> GridPos) and (ActiveControl <> nil) then
+          (ActiveControl <> GridPos) and (ActiveControl <> EditPosText) and
+          (ActiveControl <> nil) then
   begin
     SelectNext(ActiveControl, True, True);
     Key := 0;

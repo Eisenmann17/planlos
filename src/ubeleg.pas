@@ -799,7 +799,6 @@ begin
   begin
     if PositionLeer(Liste[i]) then
       Continue;
-    Liste[i].Text := PositionText(Liste[i]);
     if Anzahl <> i then
       Liste[Anzahl] := Liste[i];
     Inc(Anzahl);

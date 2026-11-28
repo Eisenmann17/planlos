@@ -339,6 +339,7 @@ begin
   Gruppe.AufschlagBp := Ganz(Werte, 'aufschlag_bp');
   Gruppe.Kostenart := Feld(Werte, 'kostenart');
   Gruppe.EinheitMengeWieEk := Ganz(Werte, 'einheit_wie_ek') <> 0;
+  Gruppe.SichtbarGewicht := Ganz(Werte, 'sichtbar_gewicht') <> 0;
   Gruppe.VorgabeEkCent := Ganz(Werte, 'vorgabe_ek_cent');
   Gruppe.VorgabeAufschlagBp := Ganz(Werte, 'vorgabe_aufschlag_bp');
   Result := GruppeSpeichern(Gruppe, Fehler);
@@ -357,6 +358,7 @@ begin
   Artikel.AufschlagBp := Ganz(Werte, 'aufschlag_bp');
   Artikel.MwstSatz := Ganz(Werte, 'mwst_satz');
   Artikel.GewichtMilli := Ganz(Werte, 'gewicht_milli');
+  Artikel.PosText := Feld(Werte, 'pos_text');
   Artikel.Zahl1Milli := Ganz(Werte, 'zahl1_milli');
   Artikel.Zahl2Milli := Ganz(Werte, 'zahl2_milli');
   Artikel.Zahl3Milli := Ganz(Werte, 'zahl3_milli');
@@ -517,7 +519,7 @@ end;
 
 function TestdatenEinfuegen(out Meldung: string): Boolean;
 var
-  Saetze: array[0..199] of TSatz;
+  Saetze: array[0..499] of TSatz;
   Anzahl, i, Adressen, ArtikelZahl, Belege: Integer;
   Datei, Fehler: string;
 begin
