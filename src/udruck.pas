@@ -722,11 +722,14 @@ begin
         Oben := Oben + ZeileMm;
         LaufendCent := LaufendCent + PositionNetto(Positionen[Index]);
         if (s >= 0) and (Positionen[Index].Text <> '') and
-           (Positionen[Index].Text <> Positionen[Index].ArtikelName) and
-           (Positionen[Index].ArtikelName <> '') then
+           (Positionen[Index].Text <> Positionen[Index].ArtikelName) then
         begin
-          Text(SpaltenX[s], Oben, 8, Copy(Positionen[Index].Text, 1, 70), False);
-          Oben := Oben + 4;
+          RestText := Positionen[Index].Text;
+          while RestText <> '' do
+          begin
+            Text(SpaltenX[s], Oben, 8, NaechsteZeile(RestText, 70), False);
+            Oben := Oben + 4;
+          end;
         end;
       end;
       Summe := SummeRechnen(Positionen, Kopf.MwstRechnen);
@@ -1012,11 +1015,14 @@ begin
         Oben := Oben + ZeileMm;
         LaufendCent := LaufendCent + PositionNetto(Positionen[Index]);
         if (Positionen[Index].Text <> '') and
-           (Positionen[Index].Text <> Positionen[Index].ArtikelName) and
-           (Positionen[Index].ArtikelName <> '') then
+           (Positionen[Index].Text <> Positionen[Index].ArtikelName) then
         begin
-          Text(Links + 12, Oben, 8, Copy(Positionen[Index].Text, 1, 70), False);
-          Oben := Oben + 4;
+          Rest := Positionen[Index].Text;
+          while Rest <> '' do
+          begin
+            Text(Links + 12, Oben, 8, NaechsteZeile(Rest, 70), False);
+            Oben := Oben + 4;
+          end;
         end;
       end;
       Summe := SummeRechnen(Positionen, Kopf.MwstRechnen);

@@ -30,7 +30,9 @@ type
     LabelProzent: TLabel;
     LabelMwst: TLabel;
     EditMwst: TEdit;
+    LabelPositionstext: TLabel;
     MemoPos: TMemo;
+    PanelKi: TPanel;
     LabelGewicht: TLabel;
     EditGewicht: TEdit;
     LabelZahl1: TLabel;
@@ -82,7 +84,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, udatenbank;
+  usuche, udatenbank, ufenster, ufensterdaten;
 
 function ArtikelBearbeiten(Id: Int64): Int64;
 var
@@ -105,6 +107,9 @@ var
   Artikel: TArtikel;
   Gruppe: TArtikelGruppe;
 begin
+  FensterMerken(Self, 'artikel', '');
+  FensterSicher('artikel', '');
+  SichtAnwenden(Self, 'artikel', '');
   if FNeu then
   begin
     Caption := 'Artikel neu';
@@ -329,9 +334,15 @@ begin
     Suchen(nil);
     Key := 0;
   end
-  else if (Key = VK_RETURN) or (Key = VK_F10) then
+  else if Key = VK_F10 then
   begin
     SpeichernKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_RETURN) and (Shift = []) and
+          not (ActiveControl is TCustomMemo) and (ActiveControl <> nil) then
+  begin
+    SelectNext(ActiveControl, True, True);
     Key := 0;
   end
   else if Key = VK_F12 then

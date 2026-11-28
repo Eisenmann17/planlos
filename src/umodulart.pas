@@ -72,7 +72,7 @@ function BelegartEinstellungKopieren(Id: Int64; out Fehler: string): Int64;
 implementation
 
 uses
-  udatenbank;
+  udatenbank, ufensterdaten;
 
 function Bereit: Boolean;
 begin
@@ -328,7 +328,12 @@ begin
     end;
     Result := Art.Id;
     if Result = 0 then
-      Fehler := 'Die Belegart wurde nicht gespeichert.';
+      Fehler := 'Die Belegart wurde nicht gespeichert.'
+    else
+    begin
+      FensterSicher('beleg', Art.Kuerzel);
+      FensterSicher('artikelwahl', Art.Kuerzel);
+    end;
   finally
     Parameter.Free;
   end;

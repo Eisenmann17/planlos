@@ -40,6 +40,8 @@ type
     ButtonNeu: TButton;
     LabelAendern: TLabel;
     ButtonAendern: TButton;
+    LabelKopieren: TLabel;
+    ButtonKopieren: TButton;
     LabelLoeschen: TLabel;
     ButtonLoeschen: TButton;
     GridArtikel: TStringGrid;
@@ -59,6 +61,7 @@ type
     procedure UebernehmenKlick(Sender: TObject);
     procedure NeuKlick(Sender: TObject);
     procedure AendernKlick(Sender: TObject);
+    procedure KopierenKlick(Sender: TObject);
     procedure LoeschenKlick(Sender: TObject);
     procedure GruppenKlick(Sender: TObject);
     procedure ArtikelLeiste(Sender: TObject);
@@ -297,17 +300,30 @@ begin
 end;
 
 procedure TArtikelWahl.KnoepfeSetzen;
+
+  procedure An(Knopf: TButton; Schild: TLabel; const Element: string);
+  var
+    Zustand: string;
+  begin
+    Zustand := ElementZustand('artikelwahl', FKontext, Element);
+    if Zustand = '' then
+      Zustand := 'sichtbar';
+    Knopf.Visible := Zustand <> 'unsichtbar';
+    if Schild <> nil then
+      Schild.Visible := Knopf.Visible;
+    Knopf.Enabled := Zustand <> 'ausgegraut';
+  end;
+
 begin
-  ButtonNeu.Visible := KnopfSichtbar('artikelwahl', FKontext, 'neu');
-  LabelNeu.Visible := ButtonNeu.Visible;
-  ButtonAendern.Visible := KnopfSichtbar('artikelwahl', FKontext, 'aendern');
-  LabelAendern.Visible := ButtonAendern.Visible;
-  ButtonLoeschen.Visible := KnopfSichtbar('artikelwahl', FKontext, 'loeschen');
-  LabelLoeschen.Visible := ButtonLoeschen.Visible;
-  ButtonGruppen.Visible := KnopfSichtbar('artikelwahl', FKontext, 'gruppen');
+  An(ButtonNeu, LabelNeu, 'neu');
+  An(ButtonAendern, LabelAendern, 'aendern');
+  An(ButtonKopieren, LabelKopieren, 'kopieren');
+  An(ButtonLoeschen, LabelLoeschen, 'loeschen');
+  An(ButtonGruppen, nil, 'gruppen');
   PanelGruppeKnopf.Visible := ButtonGruppen.Visible;
   PanelArtikelKnopf.Visible := ButtonNeu.Visible or ButtonAendern.Visible or
-    ButtonLoeschen.Visible;
+    ButtonKopieren.Visible or ButtonLoeschen.Visible;
+  SichtAnwenden(Self, 'artikelwahl', FKontext);
 end;
 
 procedure TArtikelWahl.FlaecheTeilen;
@@ -350,18 +366,20 @@ end;
 
 procedure TArtikelWahl.FormZeigen(Sender: TObject);
 begin
+  FensterSicher('artikelwahl', FKontext);
   KnoepfeSetzen;
-  FlaecheTeilen;
+  PanelGruppe.Width := 220;
   GruppenLaden;
   ArtikelLaden;
   ArtikelLeiste(nil);
+  MikrofonAn(EditFilter);
   EditFilter.SetFocus;
 end;
 
 procedure TArtikelWahl.FormGroesse(Sender: TObject);
 begin
-  FlaecheTeilen;
   ArtikelLeiste(nil);
+  SpaltenBreite;
 end;
 
 procedure TArtikelWahl.SplitterBewegt(Sender: TObject);
@@ -447,6 +465,35 @@ begin
   end;
 end;
 
+procedure TArtikelWahl.KopierenKlick(Sender: TObject);
+var
+  Id, NeuId: Int64;
+  Fehler: string;
+  Artikel: TArtikel;
+begin
+  if not ButtonKopieren.Visible or not ButtonKopieren.Enabled then
+    Exit;
+  Id := GewaehlterArtikel;
+  if Id <= 0 then
+  begin
+    ShowMessage('Bitte zuerst einen Artikel auswählen.');
+    Exit;
+  end;
+  if not ArtikelErlaubt('kopieren') then
+    Exit;
+  NeuId := ArtikelKopieren(Id, Fehler);
+  if NeuId <= 0 then
+  begin
+    ShowMessage(Fehler);
+    Exit;
+  end;
+  if uartikel.ArtikelLaden(NeuId, Artikel) then
+    GruppeMarkieren(Artikel.GruppeId)
+  else
+    ArtikelLaden;
+  ArtikelMarkieren(NeuId);
+end;
+
 procedure TArtikelWahl.LoeschenKlick(Sender: TObject);
 var
   Id: Int64;
@@ -489,21 +536,23 @@ end;
 
 procedure TArtikelWahl.ArtikelLeiste(Sender: TObject);
 var
-  Knoepfe: array[0..2] of TButton;
-  Schilder: array[0..2] of TLabel;
-  Sichtbar: array[0..2] of Boolean;
+  Knoepfe: array[0..3] of TButton;
+  Schilder: array[0..3] of TLabel;
+  Sichtbar: array[0..3] of Boolean;
   i, Zahl, Luecke, Breite, Links: Integer;
 begin
   if PanelArtikelKnopf = nil then
     Exit;
   Knoepfe[0] := ButtonNeu;
   Knoepfe[1] := ButtonAendern;
-  Knoepfe[2] := ButtonLoeschen;
+  Knoepfe[2] := ButtonKopieren;
+  Knoepfe[3] := ButtonLoeschen;
   Schilder[0] := LabelNeu;
   Schilder[1] := LabelAendern;
-  Schilder[2] := LabelLoeschen;
+  Schilder[2] := LabelKopieren;
+  Schilder[3] := LabelLoeschen;
   Zahl := 0;
-  for i := 0 to 2 do
+  for i := 0 to 3 do
   begin
     Sichtbar[i] := Knoepfe[i].Visible;
     if Sichtbar[i] then
@@ -516,7 +565,7 @@ begin
   if Breite < 72 then
     Breite := 72;
   Links := Luecke;
-  for i := 0 to 2 do
+  for i := 0 to 3 do
     if Sichtbar[i] then
     begin
       Schilder[i].SetBounds(Links, 0, Breite, 14);
@@ -534,7 +583,7 @@ begin
     ModalResult := mrCancel;
     Key := 0;
   end
-  else if (Key = VK_RETURN) and not EditFilter.Focused then
+  else if (Key = VK_F10) and (Shift = []) then
   begin
     Uebernehmen;
     Key := 0;
@@ -542,6 +591,11 @@ begin
   else if (Key = VK_F2) and (Shift = []) then
   begin
     NeuKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F5) and (Shift = []) then
+  begin
+    KopierenKlick(nil);
     Key := 0;
   end
   else if (Key = VK_F6) and (Shift = []) then

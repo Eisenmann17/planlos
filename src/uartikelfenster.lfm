@@ -132,12 +132,33 @@ object ArtikelFenster: TArtikelFenster
     Width = 70
     TabOrder = 6
   end
+  object LabelPositionstext: TLabel
+    Left = 4
+    Height = 13
+    Top = 42
+    Width = 80
+    Caption = 'Positionstext'
+  end
   object MemoPos: TMemo
     Left = 4
-    Height = 113
-    Top = 48
+    Height = 100
+    Top = 56
     Width = 370
+    ScrollBars = ssVertical
     TabOrder = 7
+    WantReturns = True
+    WordWrap = True
+  end
+  object PanelKi: TPanel
+    Left = 4
+    Height = 18
+    Top = 160
+    Width = 370
+    BevelOuter = bvNone
+    Caption = 'KI'
+    Color = clBtnFace
+    ParentBackground = False
+    TabOrder = 20
   end
   object LabelGewicht: TLabel
     Left = 386
@@ -357,7 +378,7 @@ object ArtikelFenster: TArtikelFenster
       Alignment = taCenter
       Anchors = [akTop, akRight]
       AutoSize = False
-      Caption = 'Return'
+      Caption = 'F10'
       Font.Color = clTeal
       Font.Height = -11
       Font.Name = 'MS Sans Serif'
@@ -370,7 +391,6 @@ object ArtikelFenster: TArtikelFenster
       Width = 92
       Anchors = [akTop, akRight]
       Caption = 'speichern'
-      Default = True
       TabOrder = 2
       OnClick = SpeichernKlick
     end

@@ -231,7 +231,7 @@ implementation
 
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ubriefkopffenster, ugrafikfenster,
-  ustuecklistefenster, ufensterliste;
+  ustuecklistefenster, ufensterliste, ufenster;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -1223,6 +1223,11 @@ end;
 
 procedure THauptfenster.FormShow(Sender: TObject);
 begin
+  if EditNummer.Tag = 0 then
+  begin
+    EditNummer.Tag := 1;
+    MikrofonAn(EditNummer);
+  end;
   ExplorerLaden;
   AnsichtAktualisieren;
   if SelbsttestAn and not SelbsttestGelaufen then

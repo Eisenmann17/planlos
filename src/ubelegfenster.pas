@@ -47,8 +47,6 @@ type
     PanelUnten: TPanel;
     PanelSumme: TPanel;
     LabelSumme: TLabel;
-    CheckSofort: TCheckBox;
-    ButtonJetzt: TButton;
     LabelExtern: TLabel;
     MemoExtern: TMemo;
     LabelInternSumme: TLabel;
@@ -92,8 +90,8 @@ type
     procedure ProjektSuchen(Sender: TObject);
     procedure AdresseSuchen(Sender: TObject);
     procedure GruppeSuchen(Sender: TObject);
-    procedure SofortKlick(Sender: TObject);
-    procedure JetztKlick(Sender: TObject);
+    procedure BriefkopfWahl(Sender: TObject);
+    procedure GrafikImKopf;
     procedure NeuKlick(Sender: TObject);
     procedure AusgabeKlick(Sender: TObject);
     procedure KopfAusMaske;
@@ -127,7 +125,9 @@ type
     FRand: TPanel;
     FMenuF2: TPopupMenu;
     FBriefIds: array of Int64;
-    EditPosText: TEdit;
+    EditPosText: TMemo;
+    ImageKopf: TImage;
+    PanelKi: TPanel;
     FFolge: array of TButton;
     FFolgeAngelegt: Boolean;
     function BenutzerName: string;
@@ -284,6 +284,8 @@ begin
   Result := (GridZeile >= 2) and (GridZeile mod 2 = 0);
 end;
 
+function TextzeilenHoehe(const Anzeige: string): Integer; forward;
+
 function Zusatztext(const Position: TBelegPosition): string;
 begin
   Result := Trim(Position.Text);
@@ -337,10 +339,29 @@ begin
   GridPos.OnDrawCell := @ZelleZeichnen;
   GridPos.OnKeyDown := @GitterTaste;
   GridPos.Options := GridPos.Options + [goTabs];
-  EditPosText := TEdit.Create(Self);
+  EditPosText := TMemo.Create(Self);
   EditPosText.Parent := GridPos;
   EditPosText.Visible := False;
+  EditPosText.WantReturns := True;
+  EditPosText.WordWrap := True;
+  EditPosText.ScrollBars := ssVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
+  ImageKopf := TImage.Create(Self);
+  ImageKopf.Parent := PanelKopf;
+  ImageKopf.Name := 'ImageKopf';
+  ImageKopf.SetBounds(360, 46, 110, 40);
+  ImageKopf.Proportional := True;
+  ImageKopf.Stretch := True;
+  ImageKopf.Center := True;
+  PanelKi := TPanel.Create(Self);
+  PanelKi.Parent := PanelKopf;
+  PanelKi.Name := 'PanelKi';
+  PanelKi.SetBounds(8, 186, 760, 18);
+  PanelKi.Caption := 'KI';
+  PanelKi.BevelOuter := bvNone;
+  PanelKi.Color := clBtnFace;
+  PanelKi.ParentBackground := False;
+  ComboBriefkopf.OnChange := @BriefkopfWahl;
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
@@ -645,6 +666,12 @@ begin
   LabelBriefkopf.Visible := KopfAuf;
   ComboBriefkopf.Visible := KopfAuf;
   CheckBriefkopf.Visible := KopfAuf;
+  if ImageKopf <> nil then
+    ImageKopf.Visible := KopfAuf;
+  if PanelKi <> nil then
+    PanelKi.Visible := KopfAuf;
+  if KopfAuf then
+    SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
   if FArt.ZeichenText <> '' then
     LabelZeichen.Caption := FArt.ZeichenText;
   LabelProjekt.Visible := InternAuf and FArt.ZeigeProjekt;
@@ -659,8 +686,6 @@ begin
   MemoNotiz.Visible := InternAuf and FArt.ZeigeNotiz;
   LabelFusstext.Visible := FussAuf and FArt.ZeigeFusstext;
   MemoFuss.Visible := FussAuf and FArt.ZeigeFusstext;
-  CheckSofort.Visible := SummeAuf;
-  ButtonJetzt.Visible := SummeAuf;
   LabelExtern.Visible := SummeAuf;
   MemoExtern.Visible := SummeAuf;
   LabelInternSumme.Visible := SummeAuf;
@@ -689,6 +714,7 @@ begin
       FKopf.BriefkopfId := BriefkopfStandard;
     BriefkoepfeFuellen;
     CheckBriefkopf.Checked := FKopf.BriefkopfAn;
+    GrafikImKopf;
     if FKopf.ProjektStammId > 0 then
     begin
       if ProjektLaden(FKopf.ProjektStammId, Projekt) then
@@ -740,6 +766,25 @@ begin
   for Spalte := 0 to GridPos.ColCount - 1 do
     GridPos.Cells[Spalte, TextZeile] := '';
   GridPos.Cells[CGruppe, TextZeile] := Zusatztext(FZeilen[Index]);
+  GridPos.RowHeights[TextZeile] := TextzeilenHoehe(Zusatztext(FZeilen[Index]));
+end;
+
+function TextzeilenHoehe(const Anzeige: string): Integer;
+var
+  i, Zeilen, Umbruch: Integer;
+begin
+  Zeilen := 1;
+  for i := 1 to Length(Anzeige) do
+    if Anzeige[i] = #10 then
+      Inc(Zeilen);
+  Umbruch := (Length(Anzeige) + 47) div 48;
+  if Umbruch > Zeilen then
+    Zeilen := Umbruch;
+  if Zeilen < 1 then
+    Zeilen := 1;
+  if Zeilen > 8 then
+    Zeilen := 8;
+  Result := 6 + Zeilen * 16;
 end;
 
 procedure TBelegfenster.Gitter;
@@ -832,8 +877,7 @@ begin
   finally
     FFuellen := False;
   end;
-  if CheckSofort.Checked then
-    SummenZeigen;
+  SummenZeigen;
 end;
 
 procedure TBelegfenster.ZelleFertig(Sender: TObject);
@@ -875,19 +919,6 @@ begin
     'Gewinn: ' + CentAlsText(Intern.GewinnCent) + ' €';
 end;
 
-procedure TBelegfenster.SofortKlick(Sender: TObject);
-begin
-  if FFuellen then
-    Exit;
-  if CheckSofort.Checked then
-    SummenZeigen;
-end;
-
-procedure TBelegfenster.JetztKlick(Sender: TObject);
-begin
-  SummenZeigen;
-end;
-
 procedure TBelegfenster.Knoepfe;
 var
   Aendern: Boolean;
@@ -913,6 +944,8 @@ begin
   else
     ButtonSpeichern.Enabled := Darf('aendern') and FArt.Speichern;
   ButtonAusgabe.Enabled := Darf('drucken') and FArt.Ausgabe;
+  if FArt.Kuerzel <> '' then
+    SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
 end;
 
 procedure TBelegfenster.FolgeKnopfe;
@@ -1064,8 +1097,53 @@ begin
   Application.RemoveAsyncCalls(Self);
 end;
 
+procedure TBelegfenster.GrafikImKopf;
+var
+  Art: string;
+  Daten: RawByteString;
+  Strom: TMemoryStream;
+  Bild: TGraphic;
+begin
+  if ImageKopf = nil then
+    Exit;
+  ImageKopf.Picture.Clear;
+  if (Length(FBriefIds) = 0) or not GrafikVonBriefkopf(FKopf.BriefkopfId, Art, Daten) or
+     (Length(Daten) = 0) then
+    Exit;
+  if Art = 'png' then
+    Bild := TPortableNetworkGraphic.Create
+  else
+    Bild := TJPEGImage.Create;
+  Strom := TMemoryStream.Create;
+  try
+    try
+      Strom.WriteBuffer(Daten[1], Length(Daten));
+      Strom.Position := 0;
+      Bild.LoadFromStream(Strom);
+      ImageKopf.Picture.Assign(Bild);
+    except
+      ImageKopf.Picture.Clear;
+    end;
+  finally
+    Bild.Free;
+    Strom.Free;
+  end;
+end;
+
+procedure TBelegfenster.BriefkopfWahl(Sender: TObject);
+begin
+  if FFuellen then
+    Exit;
+  if (ComboBriefkopf.ItemIndex >= 0) and
+     (ComboBriefkopf.ItemIndex <= High(FBriefIds)) then
+    FKopf.BriefkopfId := FBriefIds[ComboBriefkopf.ItemIndex];
+  GrafikImKopf;
+end;
+
 procedure TBelegfenster.FormZeigen(Sender: TObject);
 begin
+  FensterSicher('beleg', FArt.Kuerzel);
+  FensterSicher('artikelwahl', FArt.Kuerzel);
   LageSetzen;
   Application.QueueAsyncCall(@LageNachziehen, 0);
   KlappenLesen;
@@ -1184,7 +1262,7 @@ procedure TBelegfenster.TextfeldTaste(Sender: TObject; var Key: Word;
 var
   Index: Integer;
 begin
-  if (Key <> VK_RETURN) and (Key <> VK_TAB) then
+  if Key <> VK_TAB then
     Exit;
   Index := PositionsIndex(GridPos.Row);
   TextfeldSpeichern;
@@ -1284,8 +1362,7 @@ begin
   FZeile := Index;
   Gitter;
   Knoepfe;
-  if CheckSofort.Checked then
-    SummenZeigen;
+  SummenZeigen;
 end;
 
 procedure TBelegfenster.AendernKlick(Sender: TObject);
@@ -1428,11 +1505,7 @@ begin
   FZeilen[Index].ArtikelId := Artikel.Id;
   FZeilen[Index].Gruppe := Artikel.Gruppe;
   FZeilen[Index].ArtikelName := Artikel.Bezeichnung;
-  if (Trim(Artikel.PosText) <> '') and
-     (Trim(Artikel.PosText) <> Trim(Artikel.Bezeichnung)) then
-    FZeilen[Index].Text := Artikel.PosText
-  else
-    FZeilen[Index].Text := '';
+  FZeilen[Index].Text := Trim(Artikel.PosText);
   FZeilen[Index].EkCent := Artikel.EkCent;
   FZeilen[Index].EinheitEk := Artikel.EinheitEk;
   FZeilen[Index].AufschlagBp := Artikel.AufschlagBp;
@@ -1690,7 +1763,7 @@ begin
     SpeichernKlick(nil);
     Key := 0;
   end
-  else if (Key = VK_RETURN) and (Shift = []) and (ActiveControl = EditPosText) then
+  else if (Key = VK_TAB) and (ActiveControl = EditPosText) then
   begin
     TextfeldTaste(Sender, Key, Shift);
     Key := 0;

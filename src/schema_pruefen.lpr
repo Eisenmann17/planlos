@@ -135,8 +135,12 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 16 then
-        Fehlschlag('Das Schema soll auf Version 16 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 17 then
+        Fehlschlag('Das Schema soll auf Version 17 stehen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
+        'AND kontext = ''angebot''') < 1 then
+        Fehlschlag('Die Fenstereinstellung für das Angebot fehlt beim Start.');
       if FensterlageBewusst(50, 50) or FensterlageBewusst(0, 0) or
          FensterlageBewusst(0, 40) then
         Fehlschlag('50/50 und leer sind keine gesetzte Fensterlage.');
@@ -912,16 +916,28 @@ begin
         Fehlschlag('Knöpfe speichern: ' + FolgeFehler);
       if KnopfSichtbar('artikelwahl', '', 'neu') then
         Fehlschlag('neu=0 blendet den Knopf nicht aus.');
-      if not KnopfSichtbar('artikelwahl', 'angebot', 'aendern') then
-        Fehlschlag('Ein nicht genannter Knopf soll sichtbar bleiben.');
+      if not KnopfSichtbar('artikelwahl', 'angebot', 'gruppen') then
+        Fehlschlag('Die Belegart hat einen eigenen Satz und bleibt sichtbar.');
+      FensterZeilen := TStringList.Create;
+      try
+        FensterZeilen.Add('gruppen=unsichtbar');
+        FensterZeilen.Add('aendern=ausgegraut');
+        ElementeSchreiben('artikelwahl', 'angebot', FensterZeilen);
+      finally
+        FensterZeilen.Free;
+      end;
       if KnopfSichtbar('artikelwahl', 'angebot', 'gruppen') then
-        Fehlschlag('Die allgemeine Vorgabe blendet Gruppen nicht aus.');
+        Fehlschlag('unsichtbar blendet Gruppen nicht aus.');
+      if ElementZustand('artikelwahl', 'angebot', 'aendern') <> 'ausgegraut' then
+        Fehlschlag('Der Zustand ausgegraut wurde nicht gespeichert.');
+      if not KnopfSichtbar('artikelwahl', 'angebot', 'neu') then
+        Fehlschlag('Ein nicht genannter Knopf soll sichtbar bleiben.');
       if not FensterLoeschen(FensterSatz.Id, FolgeFehler) then
         Fehlschlag(FolgeFehler);
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 16 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 17 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -929,7 +945,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-16-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-17-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else
