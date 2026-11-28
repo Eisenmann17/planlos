@@ -124,6 +124,7 @@ type
     FFuellen: Boolean;
     FRand: TPanel;
     FMenuF2: TPopupMenu;
+    FMindestZeilen: Integer;
     FBriefIds: array of Int64;
     EditPosText: TMemo;
     ImageKopf: TImage;
@@ -284,7 +285,7 @@ begin
   Result := (GridZeile >= 2) and (GridZeile mod 2 = 0);
 end;
 
-function TextzeilenHoehe(const Anzeige: string): Integer; forward;
+function TextzeilenHoehe(const Anzeige: string; Mindest: Integer): Integer; forward;
 
 function Zusatztext(const Position: TBelegPosition): string;
 begin
@@ -323,6 +324,7 @@ begin
   PanelUnten.Parent := FRand;
   PanelUnten.Align := alClient;
   FZeile := -1;
+  FMindestZeilen := 3;
   GridPos.Cells[CPos, 0] := 'Pos';
   GridPos.Cells[CGruppe, 0] := 'Gruppe';
   GridPos.Cells[CArtikel, 0] := 'Artikel';
@@ -343,8 +345,9 @@ begin
   EditPosText.Parent := GridPos;
   EditPosText.Visible := False;
   EditPosText.WantReturns := True;
+  EditPosText.WantTabs := False;
   EditPosText.WordWrap := True;
-  EditPosText.ScrollBars := ssVertical;
+  EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
   ImageKopf := TImage.Create(Self);
   ImageKopf.Parent := PanelKopf;
@@ -775,13 +778,16 @@ begin
   for Spalte := 0 to GridPos.ColCount - 1 do
     GridPos.Cells[Spalte, TextZeile] := '';
   GridPos.Cells[CGruppe, TextZeile] := Zusatztext(FZeilen[Index]);
-  GridPos.RowHeights[TextZeile] := TextzeilenHoehe(Zusatztext(FZeilen[Index]));
+  GridPos.RowHeights[TextZeile] := TextzeilenHoehe(Zusatztext(FZeilen[Index]),
+    FMindestZeilen);
 end;
 
-function TextzeilenHoehe(const Anzeige: string): Integer;
+function TextzeilenHoehe(const Anzeige: string; Mindest: Integer): Integer;
 var
   i, Zeilen, Umbruch: Integer;
 begin
+  if Mindest < 1 then
+    Mindest := 3;
   Zeilen := 1;
   for i := 1 to Length(Anzeige) do
     if Anzeige[i] = #10 then
@@ -789,17 +795,19 @@ begin
   Umbruch := (Length(Anzeige) + 47) div 48;
   if Umbruch > Zeilen then
     Zeilen := Umbruch;
-  if Zeilen < 1 then
-    Zeilen := 1;
-  if Zeilen > 8 then
-    Zeilen := 8;
-  Result := 6 + Zeilen * 16;
+  if Zeilen < Mindest then
+    Zeilen := Mindest;
+  if Zeilen > 30 then
+    Zeilen := 30;
+  Result := 8 + Zeilen * 18;
 end;
 
 procedure TBelegfenster.Gitter;
 var
   i: Integer;
 begin
+  if FArt.Kuerzel <> '' then
+    FMindestZeilen := TextzeilenLesen('beleg', FArt.Kuerzel);
   if (EditPosText <> nil) and EditPosText.Visible then
     TextfeldSpeichern;
   if EditPosText <> nil then
@@ -1153,6 +1161,7 @@ procedure TBelegfenster.FormZeigen(Sender: TObject);
 begin
   FensterSicher('beleg', FArt.Kuerzel);
   FensterSicher('artikelwahl', FArt.Kuerzel);
+  FMindestZeilen := TextzeilenLesen('beleg', FArt.Kuerzel);
   KiKontextSetzen(Self, 'beleg', IntToStr(FKopf.Id));
   LageSetzen;
   Application.QueueAsyncCall(@LageNachziehen, 0);
@@ -1272,6 +1281,12 @@ procedure TBelegfenster.TextfeldTaste(Sender: TObject; var Key: Word;
 var
   Index: Integer;
 begin
+  if (Key = VK_RETURN) and (ssCtrl in Shift) then
+  begin
+    EditPosText.SelText := LineEnding;
+    Key := 0;
+    Exit;
+  end;
   if Key <> VK_TAB then
     Exit;
   Index := PositionsIndex(GridPos.Row);
@@ -1308,6 +1323,7 @@ var
   Bereich: TRect;
   Anzeige: string;
   Index: Integer;
+  Stil: TTextStyle;
 begin
   if not IstTextzeile(aRow) or (aCol < CGruppe) or (aCol > CSatz) then
   begin
@@ -1328,7 +1344,7 @@ begin
   if Anzeige = '' then
     Exit;
   Bereich.Left := aRect.Left + 4;
-  Bereich.Top := aRect.Top + 1;
+  Bereich.Top := aRect.Top + 2;
   Bereich.Right := GridPos.CellRect(CSatz, aRow).Right - 2;
   Bereich.Bottom := aRect.Bottom - 1;
   if Bereich.Right <= Bereich.Left then
@@ -1338,7 +1354,12 @@ begin
   else
     GridPos.Canvas.Font.Color := clWindowText;
   GridPos.Canvas.Brush.Style := bsClear;
-  GridPos.Canvas.TextRect(Bereich, Bereich.Left, Bereich.Top, Anzeige);
+  Stil := Default(TTextStyle);
+  Stil.SingleLine := False;
+  Stil.Wordbreak := True;
+  Stil.Layout := tlTop;
+  Stil.Clipping := True;
+  GridPos.Canvas.TextRect(Bereich, Bereich.Left, Bereich.Top, Anzeige, Stil);
 end;
 
 procedure TBelegfenster.NeuKlick(Sender: TObject);

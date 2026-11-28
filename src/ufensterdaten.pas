@@ -46,6 +46,9 @@ function KnopfSichtbar(const Fenster, Kontext, Name: string): Boolean;
 { '', sichtbar, unsichtbar oder ausgegraut. Leer heißt: kein Eintrag. }
 function ElementZustand(const Fenster, Kontext, Element: string): string;
 procedure ElementeSchreiben(const Fenster, Kontext: string; Elemente: TStrings);
+{ Mindesthöhe der Positionstext-Zeile im Beleg. Standard ist 3. }
+function TextzeilenLesen(const Fenster, Kontext: string): Integer;
+procedure TextzeilenSchreiben(const Fenster, Kontext: string; Zeilen: Integer);
 procedure FensterSicher(const Fenster, Kontext: string);
 function BriefkopfStandard: Int64;
 function BriefkopfLesen(Id: Int64; out Absender, Fusszeile: string): Boolean;
@@ -325,6 +328,54 @@ begin
     Result := Zeile.Values['zustand'];
   finally
     Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+function TextzeilenLesen(const Fenster, Kontext: string): Integer;
+var
+  Parameter, Zeile: TStringList;
+begin
+  Result := 3;
+  if not Bereit then
+    Exit;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Parameter.Values['fenster'] := Fenster;
+    Parameter.Values['kontext'] := Kontext;
+    PlanlosDB.ErsteZeile(
+      'SELECT textzeilen FROM fenstereinstellung ' +
+      'WHERE fenster = :fenster AND kontext = :kontext', Parameter, Zeile);
+    Result := StrToIntDef(Zeile.Values['textzeilen'], 3);
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
+  if Result < 1 then
+    Result := 3;
+end;
+
+procedure TextzeilenSchreiben(const Fenster, Kontext: string; Zeilen: Integer);
+var
+  Parameter: TStringList;
+begin
+  if not Bereit then
+    Exit;
+  if Zeilen < 1 then
+    Zeilen := 3;
+  if Zeilen > 30 then
+    Zeilen := 30;
+  FensterSicher(Fenster, Kontext);
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['zeilen'] := IntToStr(Zeilen);
+    Parameter.Values['fenster'] := Fenster;
+    Parameter.Values['kontext'] := Kontext;
+    PlanlosDB.Ausfuehren(
+      'UPDATE fenstereinstellung SET textzeilen = :zeilen ' +
+      'WHERE fenster = :fenster AND kontext = :kontext', Parameter);
+  finally
     Parameter.Free;
   end;
 end;
