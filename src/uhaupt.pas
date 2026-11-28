@@ -726,7 +726,14 @@ procedure THauptfenster.ZelleGewaehlt(Sender: TObject; aCol, aRow: Integer;
   var CanSelect: Boolean);
 begin
   if CanSelect then
+  begin
     KnoepfeFuer(aRow);
+    if (aRow >= 1) and (aRow <= Length(ZeilenIds)) then
+      KiKontextSetzen(Self, 'explorer', ZeilenArt[aRow - 1] + '#' +
+        IntToStr(ZeilenIds[aRow - 1]))
+    else
+      KiKontextSetzen(Self, 'explorer', GewaehlteArt);
+  end;
 end;
 
 procedure THauptfenster.KnoepfeFuer(Zeile: Integer);
@@ -1225,7 +1232,7 @@ begin
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;
-    MikrofonAn(EditNummer);
+    KiKontextSetzen(Self, 'explorer', GewaehlteArt);
   end;
   ExplorerLaden;
   AnsichtAktualisieren;

@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 17) then
+  if (Version <= 0) or (Version >= 18) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-17-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-18-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -941,10 +941,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 17, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 18, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 17 then
-    Direkt('UPDATE schema_info SET version = 17 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 18 then
+    Direkt('UPDATE schema_info SET version = 18 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1018,7 +1018,9 @@ begin
     'id INTEGER PRIMARY KEY, ' +
     'bezeichnung TEXT NOT NULL, ' +
     'gruppe TEXT, ' +
-    'einheit TEXT)');
+    'einheit TEXT, ' +
+    'positionstext TEXT)');
+  Spalte('stueckliste', 'positionstext', 'TEXT');
   Direkt(
     'CREATE TABLE IF NOT EXISTS stuecklistenposition (' +
     'id INTEGER PRIMARY KEY, ' +

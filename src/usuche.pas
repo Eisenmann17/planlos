@@ -265,7 +265,6 @@ begin
   FFilter.ShowHint := True;
   FFilter.TextHint := 'Name, Firma oder Ort';
   FFilter.OnKeyDown := @FilterTaste;
-  MikrofonAn(FFilter);
 
   FListe := TStringGrid.Create(Self);
   FListe.Parent := Self;
@@ -437,6 +436,7 @@ begin
     ZeilenSortieren;
     FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Sortierung: ' +
       SortierText;
+    KiKontextSetzen(Self, 'suche', FKuerzel + '#' + IntToStr(GewaehlteId));
     KnoepfeStellen;
   finally
     TeileZeile.Free;
@@ -503,6 +503,7 @@ procedure TSuchfenster.ListeKlick(Sender: TObject);
 begin
   if (FListe.Row >= 1) and (FListe.Row <= Length(FIds)) then
     FAuswahl := FListe.Row;
+  KiKontextSetzen(Self, 'suche', FKuerzel + '#' + IntToStr(GewaehlteId));
   KnoepfeStellen;
 end;
 

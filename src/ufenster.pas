@@ -18,7 +18,16 @@ procedure FensterStaffeln(Formular: TCustomForm);
 { Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
 function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
 procedure SichtAnwenden(Formular: TCustomForm; const Fenster, Kontext: string);
-procedure MikrofonAn(Eingabe: TEdit);
+
+type
+  TKiKontext = record
+    Formular: string;
+    Datensatz: string;
+  end;
+
+{ Merkt Formular und offenen Datensatz. Der Mikrofon-Klick liest das. }
+procedure KiKontextSetzen(Formular: TCustomForm; const Art, Datensatz: string);
+function KiLetzterKontext: TKiKontext;
 
 implementation
 
@@ -39,9 +48,17 @@ type
     Kontext: string;
   end;
 
+  TKiStand = class
+    Formular: TCustomForm;
+    Art: string;
+    Datensatz: string;
+  end;
+
 var
   Haken: TFensterHaken;
   Merker: TList;
+  KiStaende: TList;
+  KiGemerk: TKiKontext;
   Offen: Boolean;
 
 function MerkSuchen(Formular: TCustomForm): TMerk;
@@ -290,8 +307,13 @@ begin
     if MeldungErnst(Fehler) then
       ShowMessage(Fehler);
   end;
-  if (not Admin) and ((Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') or
-     (Merk.Fenster = 'artikel')) then
+  if Merk.Fenster = 'artikel' then
+  begin
+    if not Admin then
+      Exit;
+  end
+  else if (not Admin) and ((Merk.Fenster = 'beleg') or
+    (Merk.Fenster = 'artikelwahl')) then
   begin
     if SichtEinstellungZeigen(Merk.Fenster, Merk.Kontext) then
       SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
@@ -380,34 +402,89 @@ begin
   end;
 end;
 
-procedure TFensterHaken.MikrofonKlick(Sender: TObject);
+function KiStandSuchen(Formular: TCustomForm): TKiStand;
+var
+  i: Integer;
 begin
+  Result := nil;
+  if (KiStaende = nil) or (Formular = nil) then
+    Exit;
+  for i := 0 to KiStaende.Count - 1 do
+    if TKiStand(KiStaende[i]).Formular = Formular then
+      Exit(TKiStand(KiStaende[i]));
+end;
+
+procedure KiKontextSetzen(Formular: TCustomForm; const Art, Datensatz: string);
+var
+  Stand: TKiStand;
+begin
+  if (Formular = nil) or (KiStaende = nil) then
+    Exit;
+  Stand := KiStandSuchen(Formular);
+  if Stand = nil then
+  begin
+    Stand := TKiStand.Create;
+    Stand.Formular := Formular;
+    KiStaende.Add(Stand);
+  end;
+  Stand.Art := Art;
+  Stand.Datensatz := Datensatz;
+end;
+
+function KiLetzterKontext: TKiKontext;
+begin
+  Result := KiGemerk;
+end;
+
+procedure TFensterHaken.MikrofonKlick(Sender: TObject);
+var
+  Formular: TCustomForm;
+  Stand: TKiStand;
+begin
+  KiGemerk.Formular := '';
+  KiGemerk.Datensatz := '';
+  Formular := nil;
+  if Sender is TControl then
+    Formular := GetParentForm(TControl(Sender));
+  Stand := KiStandSuchen(Formular);
+  if Stand <> nil then
+  begin
+    KiGemerk.Formular := Stand.Art;
+    KiGemerk.Datensatz := Stand.Datensatz;
+  end
+  else if Formular <> nil then
+    KiGemerk.Formular := Formular.ClassName;
   ShowMessage('KI kommt später');
 end;
 
-procedure MikrofonAn(Eingabe: TEdit);
+procedure KiKnopf(Formular: TCustomForm);
 var
   Knopf: TButton;
+  i: Integer;
 begin
-  if (Eingabe = nil) or (Eingabe.Parent = nil) or (Haken = nil) then
+  if (Formular = nil) or (Haken = nil) then
     Exit;
-  Knopf := TButton.Create(Eingabe.Owner);
-  Knopf.Parent := Eingabe.Parent;
+  if (Formular.ClassName = 'TAnmeldeFenster') or
+     (Formular.ClassName = 'TRechnerFenster') or
+     (Formular.ClassName = 'TDatumFenster') or
+     (Formular.ClassName = 'TSichtFenster') or
+     (Formular.ClassName = 'TFensterEinstellung') then
+    Exit;
+  for i := 0 to Formular.ComponentCount - 1 do
+    if (Formular.Components[i] is TButton) and
+       (Formular.Components[i].Name = 'ButtonKi') then
+      Exit;
+  Knopf := TButton.Create(Formular);
+  Knopf.Name := 'ButtonKi';
+  Knopf.Parent := Formular;
   Knopf.Caption := '🎤';
   Knopf.Width := 26;
-  Knopf.Height := Eingabe.Height;
-  Knopf.Top := Eingabe.Top;
+  Knopf.Height := 22;
   Knopf.Anchors := [akTop, akRight];
-  Knopf.Left := Eingabe.Parent.ClientWidth - Knopf.Width - 4;
+  Knopf.Top := 2;
+  Knopf.Left := Formular.ClientWidth - Knopf.Width - 6;
   Knopf.OnClick := @Haken.MikrofonKlick;
-  if Eingabe.Align = alTop then
-    Eingabe.BorderSpacing.Right := Eingabe.BorderSpacing.Right + 30
-  else
-  begin
-    Eingabe.Width := Eingabe.Width - 30;
-    if akRight in Eingabe.Anchors then
-      Eingabe.Anchors := Eingabe.Anchors + [akRight];
-  end;
+  Knopf.BringToFront;
 end;
 
 function KnopfFinden(Formular: TCustomForm; const Name: string): TButton;
@@ -425,6 +502,7 @@ procedure TFensterHaken.Sichtbar(Sender: TObject; Formular: TCustomForm);
 begin
   if (Formular = nil) or not Formular.Visible or Offen then
     Exit;
+  KiKnopf(Formular);
   FensterAnwenden(Formular);
 end;
 
@@ -500,6 +578,14 @@ begin
       TMerk(Merker[i]).Free;
       Merker.Delete(i);
     end;
+  if KiStaende = nil then
+    Exit;
+  for i := KiStaende.Count - 1 downto 0 do
+    if TKiStand(KiStaende[i]).Formular = Formular then
+    begin
+      TKiStand(KiStaende[i]).Free;
+      KiStaende.Delete(i);
+    end;
 end;
 
 procedure TFensterHaken.Weg(Sender: TObject; Formular: TCustomForm);
@@ -509,6 +595,7 @@ end;
 
 initialization
   Merker := TList.Create;
+  KiStaende := TList.Create;
   Haken := TFensterHaken.Create;
   Offen := False;
   Screen.AddHandlerFormVisibleChanged(@Haken.Sichtbar);
@@ -521,5 +608,6 @@ finalization
   Screen.RemoveHandlerRemoveForm(@Haken.Weg);
   Haken.Free;
   Merker.Free;
+  KiStaende.Free;
 
 end.

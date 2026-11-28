@@ -30,6 +30,7 @@ type
     Bezeichnung: string;
     Gruppe: string;
     Einheit: string;
+    Positionstext: string;
     Zeilen: TStueckZeilen;
   end;
 
@@ -40,6 +41,8 @@ function StuecklisteSpeichern(var Liste: TStueckliste; out Fehler: string): Bool
 function StuecklisteLaden(Id: Int64; out Liste: TStueckliste): Boolean;
 function StuecklisteLoeschen(Id: Int64; out Fehler: string): Boolean;
 procedure StuecklistenHolen(Namen, Nummern: TStrings);
+procedure StuecklistenDerGruppe(const Gruppe: string; Alle: Boolean;
+  Namen, Nummern: TStrings);
 procedure StueckGruppenHolen(Namen: TStrings);
 procedure UnterzeilenSpeichern(PositionId: Int64; const Zeilen: array of TStueckZeile);
 procedure UnterzeilenLaden(PositionId: Int64; out Zeilen: TStueckZeilen);
@@ -195,11 +198,12 @@ begin
     Parameter.Values['name'] := Trim(Liste.Bezeichnung);
     Parameter.Values['gruppe'] := Trim(Liste.Gruppe);
     Parameter.Values['einheit'] := Trim(Liste.Einheit);
+    Parameter.Values['text'] := Liste.Positionstext;
     if Liste.Id = 0 then
     begin
       PlanlosDB.Ausfuehren(
-        'INSERT INTO stueckliste (bezeichnung, gruppe, einheit) ' +
-        'VALUES (:name, :gruppe, :einheit)', Parameter);
+        'INSERT INTO stueckliste (bezeichnung, gruppe, einheit, positionstext) ' +
+        'VALUES (:name, :gruppe, :einheit, :text)', Parameter);
       Liste.Id := StrToInt64Def(PlanlosDB.Skalar('SELECT last_insert_rowid()'), 0);
     end
     else
@@ -207,7 +211,7 @@ begin
       Parameter.Values['id'] := IntToStr(Liste.Id);
       if PlanlosDB.Ausfuehren(
         'UPDATE stueckliste SET bezeichnung = :name, gruppe = :gruppe, ' +
-        'einheit = :einheit WHERE id = :id', Parameter) < 1 then
+        'einheit = :einheit, positionstext = :text WHERE id = :id', Parameter) < 1 then
       begin
         Fehler := 'Die Stückliste wurde nicht gefunden.';
         Exit;
@@ -233,7 +237,7 @@ begin
   try
     Parameter.Values['id'] := IntToStr(Id);
     PlanlosDB.ErsteZeile(
-      'SELECT id, bezeichnung, gruppe, einheit FROM stueckliste WHERE id = :id',
+      'SELECT id, bezeichnung, gruppe, einheit, positionstext FROM stueckliste WHERE id = :id',
       Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -241,6 +245,7 @@ begin
     Liste.Bezeichnung := Zeile.Values['bezeichnung'];
     Liste.Gruppe := Zeile.Values['gruppe'];
     Liste.Einheit := Zeile.Values['einheit'];
+    Liste.Positionstext := Zeile.Values['positionstext'];
     ZeilenLesen(
       'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp ' +
       'FROM stuecklistenposition WHERE stueckliste_id = :id ORDER BY position_nr, id',
@@ -275,8 +280,14 @@ begin
 end;
 
 procedure StuecklistenHolen(Namen, Nummern: TStrings);
+begin
+  StuecklistenDerGruppe('', True, Namen, Nummern);
+end;
+
+procedure StuecklistenDerGruppe(const Gruppe: string; Alle: Boolean;
+  Namen, Nummern: TStrings);
 var
-  Spalten, Zeilen: TStringList;
+  Spalten, Zeilen, Parameter: TStringList;
   i, Tab: Integer;
 begin
   Namen.Clear;
@@ -285,10 +296,19 @@ begin
     Exit;
   Spalten := TStringList.Create;
   Zeilen := TStringList.Create;
+  Parameter := TStringList.Create;
   try
-    PlanlosDB.AlleZeilen(
-      'SELECT id, bezeichnung FROM stueckliste ORDER BY bezeichnung',
-      nil, Spalten, Zeilen);
+    if Alle then
+      PlanlosDB.AlleZeilen(
+        'SELECT id, bezeichnung FROM stueckliste ORDER BY bezeichnung',
+        nil, Spalten, Zeilen)
+    else
+    begin
+      Parameter.Values['gruppe'] := Gruppe;
+      PlanlosDB.AlleZeilen(
+        'SELECT id, bezeichnung FROM stueckliste WHERE gruppe = :gruppe ' +
+        'ORDER BY bezeichnung', Parameter, Spalten, Zeilen);
+    end;
     for i := 0 to Zeilen.Count - 1 do
     begin
       Tab := Pos(#9, Zeilen[i]);
@@ -299,6 +319,7 @@ begin
       end;
     end;
   finally
+    Parameter.Free;
     Zeilen.Free;
     Spalten.Free;
   end;

@@ -357,29 +357,6 @@ begin
     Form.Position := poScreenCenter;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.Taste;
-    Seiten := TPageControl.Create(Form);
-    Seiten.Parent := Form;
-    Seiten.Align := alClient;
-    if Fenster = 'artikel' then
-    begin
-      Blatt := TTabSheet.Create(Form);
-      Blatt.PageControl := Seiten;
-      Blatt.Caption := 'Artikel';
-      SeiteFuellen(Form, Blatt, 'artikel');
-    end
-    else
-    begin
-      Blatt := TTabSheet.Create(Form);
-      Blatt.PageControl := Seiten;
-      Blatt.Caption := 'Beleg';
-      SeiteFuellen(Form, Blatt, 'beleg');
-      Blatt := TTabSheet.Create(Form);
-      Blatt.PageControl := Seiten;
-      Blatt.Caption := 'Artikel aussuchen';
-      SeiteFuellen(Form, Blatt, 'artikelwahl');
-      if Fenster = 'artikelwahl' then
-        Seiten.ActivePageIndex := 1;
-    end;
     Unten := TPanel.Create(Form);
     Unten.Parent := Form;
     Unten.Align := alBottom;
@@ -393,10 +370,25 @@ begin
     Abbrechen.OnClick := @Form.AbbrechenKlick;
     Speichern := TButton.Create(Form);
     Speichern.Parent := Unten;
+    Speichern.Name := 'ButtonSpeichern';
     Speichern.SetBounds(440, 8, 100, 24);
     Speichern.Anchors := [akTop, akRight];
     Speichern.Caption := 'speichern';
     Speichern.OnClick := @Form.SpeichernKlick;
+    Seiten := TPageControl.Create(Form);
+    Seiten.Parent := Form;
+    Seiten.Align := alClient;
+    Blatt := TTabSheet.Create(Form);
+    Blatt.PageControl := Seiten;
+    Blatt.Caption := 'Beleg';
+    SeiteFuellen(Form, Blatt, 'beleg');
+    Blatt := TTabSheet.Create(Form);
+    Blatt.PageControl := Seiten;
+    Blatt.Caption := 'Artikel aussuchen';
+    SeiteFuellen(Form, Blatt, 'artikelwahl');
+    if Fenster = 'artikelwahl' then
+      Seiten.ActivePageIndex := 1;
+    Unten.BringToFront;
     Result := Form.ShowModal = mrOk;
   finally
     Form.Free;
