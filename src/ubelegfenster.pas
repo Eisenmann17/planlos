@@ -168,8 +168,8 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer, uartikel, usuche, utextbaustein, utextbausteinfenster, uprojekt,
-  uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster;
+  ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
+  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster;
 
 const
   CPos = 0;
@@ -1064,8 +1064,11 @@ begin
 end;
 
 procedure TBelegfenster.NeuKlick(Sender: TObject);
+var
+  Punkt: TPoint;
 begin
-  FMenuF2.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+  Punkt := MenueAnAktuellerZeile(Self);
+  FMenuF2.PopUp(Punkt.X, Punkt.Y);
 end;
 
 procedure TBelegfenster.KopierenKlick(Sender: TObject);
@@ -1096,18 +1099,27 @@ begin
 end;
 
 procedure TBelegfenster.AendernKlick(Sender: TObject);
+var
+  Index: Integer;
+  Meldung: string;
 begin
-  if not ZeileNeu then
-  begin
-    ShowMessage('Dafür fehlt das Recht.');
-    Exit;
-  end;
-  if Gewaehlt < 0 then
+  Index := Gewaehlt;
+  if Index < 0 then
   begin
     ShowMessage('Bitte zuerst eine Position auswählen.');
     Exit;
   end;
-  ZeileFokussieren(Gewaehlt);
+  if FZeilen[Index].ArtikelId <= 0 then
+  begin
+    ShowMessage('Zu dieser Position gibt es keinen Artikel in den Stammdaten.');
+    Exit;
+  end;
+  if not AktionZulaessig('maske', 'artikel', 'aendern', Meldung) then
+  begin
+    ShowMessage(Meldung);
+    Exit;
+  end;
+  ArtikelBearbeiten(FZeilen[Index].ArtikelId);
 end;
 
 procedure TBelegfenster.LoeschenKlick(Sender: TObject);
@@ -1454,7 +1466,7 @@ begin
   end
   else if Key = VK_F2 then
   begin
-    FMenuF2.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+    NeuKlick(nil);
     Key := 0;
   end
   else if Key = VK_F3 then

@@ -25,6 +25,8 @@ type
     Sortierung: string;
     Filter: string;
     SqlText: string;
+    { name=0 blendet einen Knopf aus. Leer heißt: alle Knöpfe sichtbar. }
+    Knoepfe: string;
     HatSatz: Boolean;
   end;
 
@@ -39,6 +41,8 @@ function FensterMitVorgabe(const Fenster, Kontext: string;
   out Fehler: string): Boolean;
 procedure FensterAlle(Ziel: TStrings);
 function FensterLoeschen(Id: Int64; out Fehler: string): Boolean;
+{ Standard ist sichtbar. Nur ein Eintrag name=0 in knoepfe blendet aus. }
+function KnopfSichtbar(const Fenster, Kontext, Name: string): Boolean;
 function BriefkopfStandard: Int64;
 function BriefkopfLesen(Id: Int64; out Absender, Fusszeile: string): Boolean;
 function BriefkopfDaten(Id: Int64; out Bezeichnung, Absender, Fusszeile: string;
@@ -73,6 +77,7 @@ begin
   Satz.Sortierung := Zeile.Values['sortierung'];
   Satz.Filter := Zeile.Values['filter'];
   Satz.SqlText := Zeile.Values['sql_text'];
+  Satz.Knoepfe := Zeile.Values['knoepfe'];
   Satz.HatSatz := Satz.Id > 0;
 end;
 
@@ -93,7 +98,7 @@ begin
     Parameter.Values['kontext'] := Kontext;
     PlanlosDB.ErsteZeile(
       'SELECT id, fenster, kontext, links, oben, breite, hoehe, spalten, ' +
-      'sortierung, filter, sql_text FROM fenstereinstellung ' +
+      'sortierung, filter, sql_text, knoepfe FROM fenstereinstellung ' +
       'WHERE fenster = :fenster AND kontext = :kontext', Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -168,11 +173,13 @@ begin
         Parameter.Values['sortierung'] := Satz.Sortierung;
         Parameter.Values['filter'] := Satz.Filter;
         Parameter.Values['sql'] := Satz.SqlText;
+        Parameter.Values['knoepfe'] := Satz.Knoepfe;
         Parameter.Values['id'] := IntToStr(Satz.Id);
         if PlanlosDB.Ausfuehren(
           'UPDATE fenstereinstellung SET links = :links, oben = :oben, ' +
           'breite = :breite, hoehe = :hoehe, spalten = :spalten, ' +
-          'sortierung = :sortierung, filter = :filter, sql_text = :sql WHERE id = :id',
+          'sortierung = :sortierung, filter = :filter, sql_text = :sql, ' +
+          'knoepfe = :knoepfe WHERE id = :id',
           Parameter) < 1 then
           Satz.Id := 0;
       end;
@@ -189,10 +196,12 @@ begin
         Parameter.Values['sortierung'] := Satz.Sortierung;
         Parameter.Values['filter'] := Satz.Filter;
         Parameter.Values['sql'] := Satz.SqlText;
+        Parameter.Values['knoepfe'] := Satz.Knoepfe;
         PlanlosDB.Ausfuehren(
           'INSERT INTO fenstereinstellung (fenster, kontext, links, oben, breite, ' +
-          'hoehe, spalten, sortierung, filter, sql_text) VALUES (:fenster, :kontext, ' +
-          ':links, :oben, :breite, :hoehe, :spalten, :sortierung, :filter, :sql)',
+          'hoehe, spalten, sortierung, filter, sql_text, knoepfe) VALUES (:fenster, ' +
+          ':kontext, :links, :oben, :breite, :hoehe, :spalten, :sortierung, :filter, ' +
+          ':sql, :knoepfe)',
           Parameter);
         Satz.Id := StrToInt64Def(PlanlosDB.Skalar('SELECT last_insert_rowid()'), 0);
       end;
@@ -245,6 +254,7 @@ begin
     Satz.Sortierung := Allgemein.Sortierung;
     Satz.Filter := Allgemein.Filter;
     Satz.SqlText := Allgemein.SqlText;
+    Satz.Knoepfe := Allgemein.Knoepfe;
   end;
   Result := FensterSpeichern(Satz, Fehler, False);
 end;
@@ -289,6 +299,32 @@ begin
       Fehler := 'Die Fenstereinstellung wurde nicht gefunden.';
   finally
     Parameter.Free;
+  end;
+end;
+
+function KnopfSichtbar(const Fenster, Kontext, Name: string): Boolean;
+var
+  Satz: TFensterSatz;
+  Liste: TStringList;
+  i: Integer;
+begin
+  Result := True;
+  if Name = '' then
+    Exit;
+  if not FensterWirksam(Fenster, Kontext, Satz) then
+    Exit;
+  if Trim(Satz.Knoepfe) = '' then
+    Exit;
+  Liste := TStringList.Create;
+  try
+    Liste.StrictDelimiter := True;
+    Liste.Delimiter := ';';
+    Liste.DelimitedText := Satz.Knoepfe;
+    for i := 0 to Liste.Count - 1 do
+      if CompareText(Liste.Names[i], Name) = 0 then
+        Exit(Liste.ValueFromIndex[i] <> '0');
+  finally
+    Liste.Free;
   end;
 end;
 

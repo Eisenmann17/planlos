@@ -1,11 +1,11 @@
 object ArtikelFenster: TArtikelFenster
-  Left = 200
+  Left = 160
   Height = 390
   Top = 80
-  Width = 640
+  Width = 860
   Caption = 'Artikel'
   ClientHeight = 390
-  ClientWidth = 640
+  ClientWidth = 860
   Color = clBtnFace
   Font.Color = clWindowText
   Font.Height = -11
@@ -15,114 +15,121 @@ object ArtikelFenster: TArtikelFenster
   OnKeyDown = FormKeyDown
   OnShow = FormZeigen
   object LabelGruppe: TLabel
-    Left = 4
+    Left = 8
     Height = 13
     Top = 4
-    Width = 74
+    Width = 150
+    AutoSize = False
     Caption = 'Artikelgruppe>'
     OnClick = SucheKlick
   end
   object EditGruppe: TEdit
-    Left = 4
+    Left = 8
     Height = 21
     Top = 18
-    Width = 152
+    Width = 150
     TabOrder = 0
     OnEnter = FeldBetreten
   end
   object LabelArtikel: TLabel
-    Left = 160
+    Left = 166
     Height = 13
     Top = 4
-    Width = 43
+    Width = 150
+    AutoSize = False
     Caption = 'Artikel:'
   end
   object EditArtikel: TEdit
-    Left = 160
+    Left = 166
     Height = 21
     Top = 18
-    Width = 149
+    Width = 150
     TabOrder = 1
   end
   object LabelEinheitMenge: TLabel
-    Left = 314
+    Left = 324
     Height = 13
     Top = 4
-    Width = 100
+    Width = 140
+    AutoSize = False
     Caption = 'Einheit für Menge>'
     OnClick = SucheKlick
   end
   object EditEinheitMenge: TEdit
-    Left = 314
+    Left = 324
     Height = 21
     Top = 18
-    Width = 67
+    Width = 140
     TabOrder = 2
     OnEnter = FeldBetreten
   end
   object LabelEk: TLabel
-    Left = 386
+    Left = 472
     Height = 13
     Top = 4
-    Width = 46
+    Width = 72
+    AutoSize = False
     Caption = 'EK_Preis:'
   end
   object EditEk: TEdit
-    Left = 386
+    Left = 472
     Height = 21
     Top = 18
-    Width = 66
+    Width = 72
     TabOrder = 3
   end
   object LabelEinheitEk: TLabel
-    Left = 456
+    Left = 552
     Height = 13
     Top = 4
-    Width = 80
+    Width = 110
+    AutoSize = False
     Caption = 'Einheit für EK>'
     OnClick = SucheKlick
   end
   object EditEinheitEk: TEdit
-    Left = 456
+    Left = 552
     Height = 21
     Top = 18
-    Width = 67
+    Width = 110
     TabOrder = 4
     OnEnter = FeldBetreten
   end
   object LabelAufschlag: TLabel
-    Left = 528
+    Left = 670
     Height = 13
     Top = 4
-    Width = 48
+    Width = 56
+    AutoSize = False
     Caption = 'Aufschlag'
   end
   object EditAufschlag: TEdit
-    Left = 528
+    Left = 670
     Height = 21
     Top = 18
-    Width = 40
+    Width = 48
     TabOrder = 5
   end
   object LabelProzent: TLabel
-    Left = 570
+    Left = 722
     Height = 16
     Top = 20
     Width = 12
     Caption = '%'
   end
   object LabelMwst: TLabel
-    Left = 586
+    Left = 744
     Height = 13
     Top = 4
-    Width = 42
+    Width = 70
+    AutoSize = False
     Caption = 'MwSt %'
   end
   object EditMwst: TEdit
-    Left = 586
+    Left = 744
     Height = 21
     Top = 18
-    Width = 46
+    Width = 70
     TabOrder = 6
   end
   object MemoPos: TMemo
@@ -292,7 +299,7 @@ object ArtikelFenster: TArtikelFenster
     Left = 0
     Height = 40
     Top = 350
-    Width = 640
+    Width = 860
     Align = alBottom
     BevelOuter = bvNone
     Caption = ''
@@ -343,7 +350,7 @@ object ArtikelFenster: TArtikelFenster
       OnClick = SucheKlick
     end
     object LabelReturn: TLabel
-      Left = 540
+      Left = 760
       Height = 14
       Top = 0
       Width = 92
@@ -357,7 +364,7 @@ object ArtikelFenster: TArtikelFenster
       ParentFont = False
     end
     object ButtonSpeichern: TButton
-      Left = 540
+      Left = 760
       Height = 22
       Top = 16
       Width = 92

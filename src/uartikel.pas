@@ -51,6 +51,7 @@ type
     EinheitEk: string;
     AufschlagBp: Integer;
     MwstSatz: Integer;
+    { Tausendstel Kilogramm. Bei Profilen ist das das Gewicht je Meter. }
     GewichtMilli: Int64;
     Zahl1Milli: Int64;
     Zahl2Milli: Int64;

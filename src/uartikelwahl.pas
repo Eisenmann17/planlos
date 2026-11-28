@@ -1,7 +1,8 @@
 unit uartikelwahl;
 
 { Artikel aussuchen für eine Belegposition. Links die Gruppe, rechts die
-  Artikel. Enter übernimmt, Esc geht zurück.
+  Artikel. Enter übernimmt, Esc geht zurück. Neu, Ändern und Löschen gelten
+  nur für Artikel. Gruppen pflegt das eigene Fenster.
   Copyright (C) 2026 Günther Stadtler
   Lizenz: GNU GPL, Version 3. Text in der Datei LICENSE. }
 
@@ -12,7 +13,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, Grids, ExtCtrls, Graphics,
-  LCLType;
+  LCLType, Dialogs;
 
 function ArtikelWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
 
@@ -21,12 +22,26 @@ implementation
 {$R *.lfm}
 
 uses
-  udatenbank, ufenster;
+  udatenbank, ufenster, ufensterdaten, uartikel, uartikelfenster, usuche,
+  ubenutzer;
 
 type
   TArtikelWahl = class(TForm)
     EditFilter: TEdit;
+    PanelMitte: TPanel;
+    PanelGruppe: TPanel;
+    PanelGruppeKnopf: TPanel;
+    ButtonGruppen: TButton;
     GridGruppe: TStringGrid;
+    SplitterMitte: TSplitter;
+    PanelArtikel: TPanel;
+    PanelArtikelKnopf: TPanel;
+    LabelNeu: TLabel;
+    ButtonNeu: TButton;
+    LabelAendern: TLabel;
+    ButtonAendern: TButton;
+    LabelLoeschen: TLabel;
+    ButtonLoeschen: TButton;
     GridArtikel: TStringGrid;
     PanelKnopf: TPanel;
     LabelEsc: TLabel;
@@ -34,19 +49,37 @@ type
     LabelReturn: TLabel;
     ButtonUebernehmen: TButton;
     procedure FormZeigen(Sender: TObject);
+    procedure FormGroesse(Sender: TObject);
+    procedure SplitterBewegt(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure GruppeKlick(Sender: TObject);
     procedure ArtikelDoppel(Sender: TObject);
     procedure FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ZurueckKlick(Sender: TObject);
     procedure UebernehmenKlick(Sender: TObject);
+    procedure NeuKlick(Sender: TObject);
+    procedure AendernKlick(Sender: TObject);
+    procedure LoeschenKlick(Sender: TObject);
+    procedure GruppenKlick(Sender: TObject);
+    procedure ArtikelLeiste(Sender: TObject);
   private
     FGruppen: array of Int64;
     FArtikel: array of Int64;
     FId: Int64;
+    FKontext: string;
+    FFuellen: Boolean;
+    FAnteil: Double;
+    FTeilen: Boolean;
     procedure GruppenLaden;
     procedure ArtikelLaden;
+    procedure GruppeMarkieren(GruppeId: Int64);
+    procedure ArtikelMarkieren(Id: Int64);
     procedure Uebernehmen;
+    procedure KnoepfeSetzen;
+    procedure FlaecheTeilen;
+    procedure SpaltenBreite;
+    function GewaehlterArtikel: Int64;
+    function ArtikelErlaubt(const Aktion: string): Boolean;
   end;
 
 function ArtikelWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
@@ -56,6 +89,8 @@ begin
   Id := 0;
   Fenster := TArtikelWahl.Create(Application);
   try
+    Fenster.FKontext := Kontext;
+    Fenster.FAnteil := 0.5;
     FensterMerken(Fenster, 'artikelwahl', Kontext);
     if Fenster.ShowModal = mrOk then
       Id := Fenster.FId;
@@ -88,8 +123,11 @@ end;
 procedure TArtikelWahl.GruppenLaden;
 var
   Spalten, Zeilen, Stueck: TStringList;
-  i: Integer;
+  i, Bisher: Integer;
 begin
+  Bisher := 0;
+  if (GridGruppe.Row >= 1) and (GridGruppe.Row <= Length(FGruppen)) then
+    Bisher := GridGruppe.Row;
   Spalten := TStringList.Create;
   Zeilen := TStringList.Create;
   Stueck := TStringList.Create;
@@ -97,20 +135,28 @@ begin
     PlanlosDB.AlleZeilen(
       'SELECT id, bezeichnung FROM artikelgruppe ORDER BY bezeichnung, id',
       nil, Spalten, Zeilen);
-    GridGruppe.ColCount := 1;
-    GridGruppe.RowCount := Zeilen.Count + 2;
-    GridGruppe.Cells[0, 0] := 'Gruppe';
-    GridGruppe.Cells[0, 1] := 'Alle';
-    SetLength(FGruppen, Zeilen.Count + 1);
-    FGruppen[0] := 0;
-    for i := 0 to Zeilen.Count - 1 do
-    begin
-      Teile(Zeilen[i], Stueck);
-      FGruppen[i + 1] := StrToInt64Def(Stueck[0], 0);
-      if Stueck.Count > 1 then
-        GridGruppe.Cells[0, i + 2] := Stueck[1];
+    FFuellen := True;
+    try
+      GridGruppe.ColCount := 1;
+      GridGruppe.RowCount := Zeilen.Count + 2;
+      GridGruppe.Cells[0, 0] := 'Gruppe';
+      GridGruppe.Cells[0, 1] := 'Alle';
+      SetLength(FGruppen, Zeilen.Count + 1);
+      FGruppen[0] := 0;
+      for i := 0 to Zeilen.Count - 1 do
+      begin
+        Teile(Zeilen[i], Stueck);
+        FGruppen[i + 1] := StrToInt64Def(Stueck[0], 0);
+        if Stueck.Count > 1 then
+          GridGruppe.Cells[0, i + 2] := Stueck[1];
+      end;
+      if (Bisher >= 1) and (Bisher < GridGruppe.RowCount) then
+        GridGruppe.Row := Bisher
+      else
+        GridGruppe.Row := 1;
+    finally
+      FFuellen := False;
     end;
-    GridGruppe.Row := 1;
   finally
     Stueck.Free;
     Zeilen.Free;
@@ -122,7 +168,8 @@ procedure TArtikelWahl.ArtikelLaden;
 var
   Parameter, Spalten, Zeilen, Stueck: TStringList;
   i, GruppeZeile: Integer;
-  GruppeId: Int64;
+  GruppeId, Ek: Int64;
+  Aufschlag: Integer;
 begin
   GruppeZeile := GridGruppe.Row;
   if (GruppeZeile < 1) or (GruppeZeile > Length(FGruppen)) then
@@ -141,17 +188,24 @@ begin
     Parameter.Values['gruppe'] := IntToStr(GruppeId);
     Parameter.Values['muster'] := '%' + Trim(EditFilter.Text) + '%';
     PlanlosDB.AlleZeilen(
-      'SELECT a.id, COALESCE(g.bezeichnung, ''''), a.bezeichnung ' +
-      'FROM artikel a LEFT JOIN artikelgruppe g ON g.id = a.gruppe_id ' +
+      'SELECT a.id, a.bezeichnung, ' +
+      'CASE WHEN COALESCE(a.einheit_menge, '''') <> '''' THEN a.einheit_menge ' +
+      'ELSE COALESCE(a.einheit_ek, '''') END, a.ek_cent, a.aufschlag_bp ' +
+      'FROM artikel a ' +
       'WHERE (:alle = ''1'' OR a.gruppe_id = :gruppe) AND a.bezeichnung LIKE :muster ' +
       'ORDER BY a.bezeichnung, a.id', Parameter, Spalten, Zeilen);
-    GridArtikel.ColCount := 2;
+    GridArtikel.ColCount := 4;
     if Zeilen.Count = 0 then
       GridArtikel.RowCount := 2
     else
       GridArtikel.RowCount := Zeilen.Count + 1;
-    GridArtikel.Cells[0, 0] := 'Gruppe';
-    GridArtikel.Cells[1, 0] := 'Artikel';
+    GridArtikel.Cells[0, 0] := 'Artikel';
+    GridArtikel.Cells[1, 0] := 'Einheit';
+    GridArtikel.Cells[2, 0] := 'EK-Preis';
+    GridArtikel.Cells[3, 0] := 'VK-Preis';
+    for i := 1 to 3 do
+      GridArtikel.Cells[i, 1] := '';
+    GridArtikel.Cells[0, 1] := '';
     SetLength(FArtikel, Zeilen.Count);
     for i := 0 to Zeilen.Count - 1 do
     begin
@@ -161,13 +215,53 @@ begin
         GridArtikel.Cells[0, i + 1] := Stueck[1];
       if Stueck.Count > 2 then
         GridArtikel.Cells[1, i + 1] := Stueck[2];
+      Ek := 0;
+      Aufschlag := 0;
+      if Stueck.Count > 3 then
+        Ek := StrToInt64Def(Stueck[3], 0);
+      if Stueck.Count > 4 then
+        Aufschlag := StrToIntDef(Stueck[4], 0);
+      GridArtikel.Cells[2, i + 1] := TextAusCent(Ek);
+      GridArtikel.Cells[3, i + 1] := TextAusCent(VerkaufspreisCent(Ek, Aufschlag));
     end;
+    SpaltenBreite;
   finally
     Stueck.Free;
     Zeilen.Free;
     Spalten.Free;
     Parameter.Free;
   end;
+end;
+
+procedure TArtikelWahl.GruppeMarkieren(GruppeId: Int64);
+var
+  i: Integer;
+begin
+  for i := 0 to High(FGruppen) do
+    if FGruppen[i] = GruppeId then
+    begin
+      if GridGruppe.Row <> i + 1 then
+        GridGruppe.Row := i + 1
+      else
+        ArtikelLaden;
+      Exit;
+    end;
+  if GridGruppe.Row <> 1 then
+    GridGruppe.Row := 1
+  else
+    ArtikelLaden;
+end;
+
+procedure TArtikelWahl.ArtikelMarkieren(Id: Int64);
+var
+  i: Integer;
+begin
+  for i := 0 to High(FArtikel) do
+    if FArtikel[i] = Id then
+    begin
+      GridArtikel.Row := i + 1;
+      Exit;
+    end;
 end;
 
 procedure TArtikelWahl.Uebernehmen;
@@ -182,15 +276,110 @@ begin
     ModalResult := mrOk;
 end;
 
+function TArtikelWahl.GewaehlterArtikel: Int64;
+var
+  Zeile: Integer;
+begin
+  Zeile := GridArtikel.Row;
+  if (Zeile < 1) or (Zeile > Length(FArtikel)) then
+    Result := 0
+  else
+    Result := FArtikel[Zeile - 1];
+end;
+
+function TArtikelWahl.ArtikelErlaubt(const Aktion: string): Boolean;
+var
+  Meldung: string;
+begin
+  Result := AktionZulaessig('maske', 'artikel', Aktion, Meldung);
+  if not Result then
+    ShowMessage(Meldung);
+end;
+
+procedure TArtikelWahl.KnoepfeSetzen;
+begin
+  ButtonNeu.Visible := KnopfSichtbar('artikelwahl', FKontext, 'neu');
+  LabelNeu.Visible := ButtonNeu.Visible;
+  ButtonAendern.Visible := KnopfSichtbar('artikelwahl', FKontext, 'aendern');
+  LabelAendern.Visible := ButtonAendern.Visible;
+  ButtonLoeschen.Visible := KnopfSichtbar('artikelwahl', FKontext, 'loeschen');
+  LabelLoeschen.Visible := ButtonLoeschen.Visible;
+  ButtonGruppen.Visible := KnopfSichtbar('artikelwahl', FKontext, 'gruppen');
+  PanelGruppeKnopf.Visible := ButtonGruppen.Visible;
+  PanelArtikelKnopf.Visible := ButtonNeu.Visible or ButtonAendern.Visible or
+    ButtonLoeschen.Visible;
+end;
+
+procedure TArtikelWahl.FlaecheTeilen;
+var
+  Mitte: Integer;
+begin
+  if (PanelMitte = nil) or FTeilen then
+    Exit;
+  Mitte := PanelMitte.ClientWidth - SplitterMitte.Width;
+  if Mitte < 120 then
+    Exit;
+  if (FAnteil < 0.2) or (FAnteil > 0.8) then
+    FAnteil := 0.5;
+  FTeilen := True;
+  try
+    PanelGruppe.Width := Round(Mitte * FAnteil);
+  finally
+    FTeilen := False;
+  end;
+  SpaltenBreite;
+end;
+
+procedure TArtikelWahl.SpaltenBreite;
+var
+  Rest: Integer;
+begin
+  if GridArtikel.ColCount < 4 then
+    Exit;
+  GridArtikel.ColWidths[1] := 72;
+  GridArtikel.ColWidths[2] := 84;
+  GridArtikel.ColWidths[3] := 84;
+  Rest := GridArtikel.ClientWidth - 18 - GridArtikel.ColWidths[1] -
+    GridArtikel.ColWidths[2] - GridArtikel.ColWidths[3];
+  if Rest < 80 then
+    Rest := 80;
+  GridArtikel.ColWidths[0] := Rest;
+  if GridGruppe.ColCount > 0 then
+    GridGruppe.ColWidths[0] := GridGruppe.ClientWidth - 18;
+end;
+
 procedure TArtikelWahl.FormZeigen(Sender: TObject);
 begin
+  KnoepfeSetzen;
+  FlaecheTeilen;
   GruppenLaden;
   ArtikelLaden;
+  ArtikelLeiste(nil);
   EditFilter.SetFocus;
+end;
+
+procedure TArtikelWahl.FormGroesse(Sender: TObject);
+begin
+  FlaecheTeilen;
+  ArtikelLeiste(nil);
+end;
+
+procedure TArtikelWahl.SplitterBewegt(Sender: TObject);
+var
+  Mitte: Integer;
+begin
+  if FTeilen then
+    Exit;
+  Mitte := PanelMitte.ClientWidth - SplitterMitte.Width;
+  if Mitte > 0 then
+    FAnteil := PanelGruppe.Width / Mitte;
+  SpaltenBreite;
 end;
 
 procedure TArtikelWahl.GruppeKlick(Sender: TObject);
 begin
+  if FFuellen then
+    Exit;
   ArtikelLaden;
 end;
 
@@ -218,7 +407,127 @@ begin
   Uebernehmen;
 end;
 
-procedure TArtikelWahl.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TArtikelWahl.NeuKlick(Sender: TObject);
+var
+  NeuId: Int64;
+  Artikel: TArtikel;
+begin
+  if not ButtonNeu.Visible then
+    Exit;
+  if not ArtikelErlaubt('neu') then
+    Exit;
+  NeuId := ArtikelBearbeiten(0);
+  if NeuId <= 0 then
+    Exit;
+  if uartikel.ArtikelLaden(NeuId, Artikel) then
+    GruppeMarkieren(Artikel.GruppeId)
+  else
+    ArtikelLaden;
+  ArtikelMarkieren(NeuId);
+end;
+
+procedure TArtikelWahl.AendernKlick(Sender: TObject);
+var
+  Id: Int64;
+begin
+  if not ButtonAendern.Visible then
+    Exit;
+  Id := GewaehlterArtikel;
+  if Id <= 0 then
+  begin
+    ShowMessage('Bitte zuerst einen Artikel auswählen.');
+    Exit;
+  end;
+  if not ArtikelErlaubt('aendern') then
+    Exit;
+  if ArtikelBearbeiten(Id) > 0 then
+  begin
+    ArtikelLaden;
+    ArtikelMarkieren(Id);
+  end;
+end;
+
+procedure TArtikelWahl.LoeschenKlick(Sender: TObject);
+var
+  Id: Int64;
+  Zeile: Integer;
+  Fehler, Bezeichnung: string;
+begin
+  if not ButtonLoeschen.Visible then
+    Exit;
+  Zeile := GridArtikel.Row;
+  Id := GewaehlterArtikel;
+  if Id <= 0 then
+  begin
+    ShowMessage('Bitte zuerst einen Artikel auswählen.');
+    Exit;
+  end;
+  if not ArtikelErlaubt('loeschen') then
+    Exit;
+  Bezeichnung := GridArtikel.Cells[0, Zeile];
+  if MessageDlg('Artikel „' + Bezeichnung + '“ löschen?', mtConfirmation,
+    [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+  if not ArtikelLoeschen(Id, Fehler) then
+  begin
+    ShowMessage(Fehler);
+    Exit;
+  end;
+  ArtikelLaden;
+end;
+
+procedure TArtikelWahl.GruppenKlick(Sender: TObject);
+var
+  Id: Int64;
+begin
+  if not ButtonGruppen.Visible then
+    Exit;
+  ListenWahl('artikelgruppe', True, Id);
+  GruppenLaden;
+  ArtikelLaden;
+end;
+
+procedure TArtikelWahl.ArtikelLeiste(Sender: TObject);
+var
+  Knoepfe: array[0..2] of TButton;
+  Schilder: array[0..2] of TLabel;
+  Sichtbar: array[0..2] of Boolean;
+  i, Zahl, Luecke, Breite, Links: Integer;
+begin
+  if PanelArtikelKnopf = nil then
+    Exit;
+  Knoepfe[0] := ButtonNeu;
+  Knoepfe[1] := ButtonAendern;
+  Knoepfe[2] := ButtonLoeschen;
+  Schilder[0] := LabelNeu;
+  Schilder[1] := LabelAendern;
+  Schilder[2] := LabelLoeschen;
+  Zahl := 0;
+  for i := 0 to 2 do
+  begin
+    Sichtbar[i] := Knoepfe[i].Visible;
+    if Sichtbar[i] then
+      Inc(Zahl);
+  end;
+  if Zahl = 0 then
+    Exit;
+  Luecke := 8;
+  Breite := (PanelArtikelKnopf.ClientWidth - Luecke * (Zahl + 1)) div Zahl;
+  if Breite < 72 then
+    Breite := 72;
+  Links := Luecke;
+  for i := 0 to 2 do
+    if Sichtbar[i] then
+    begin
+      Schilder[i].SetBounds(Links, 0, Breite, 14);
+      Knoepfe[i].SetBounds(Links, 16, Breite, 22);
+      Links := Links + Breite + Luecke;
+    end;
+  ButtonGruppen.SetBounds(8, 16, PanelGruppeKnopf.ClientWidth - 16, 22);
+end;
+
+procedure TArtikelWahl.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
 begin
   if (Key = VK_ESCAPE) or (Key = VK_F12) then
   begin
@@ -228,6 +537,21 @@ begin
   else if (Key = VK_RETURN) and not EditFilter.Focused then
   begin
     Uebernehmen;
+    Key := 0;
+  end
+  else if (Key = VK_F2) and (Shift = []) then
+  begin
+    NeuKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F6) and (Shift = []) then
+  begin
+    AendernKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F8) and (Shift = []) then
+  begin
+    LoeschenKlick(nil);
     Key := 0;
   end;
 end;

@@ -15,6 +15,8 @@ uses
 procedure FensterMerken(Formular: TCustomForm; const Fenster, Kontext: string);
 procedure FensterAnwenden(Formular: TCustomForm);
 procedure FensterStaffeln(Formular: TCustomForm);
+{ Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
+function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
 
 implementation
 
@@ -168,6 +170,39 @@ begin
   FensterStaffeln(Formular);
 end;
 
+function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
+var
+  i, Zeile: Integer;
+  Gitter: TStringGrid;
+  Rechteck: TRect;
+  Haupt: TForm;
+begin
+  Result := Point(24, 24);
+  if Formular = nil then
+    Exit;
+  for i := 0 to Formular.ComponentCount - 1 do
+    if (Formular.Components[i] is TStringGrid) and
+       (CompareText(Formular.Components[i].Name, 'GridPos') = 0) then
+    begin
+      Gitter := TStringGrid(Formular.Components[i]);
+      Zeile := Gitter.Row;
+      if Zeile < 1 then
+        Zeile := 1;
+      Rechteck := Gitter.CellRect(0, Zeile);
+      if Rechteck.Bottom > Rechteck.Top then
+        Result := Gitter.ClientToScreen(Point(Rechteck.Left + 4, Rechteck.Top))
+      else
+        Result := Gitter.ClientToScreen(Point(4, Gitter.DefaultRowHeight));
+      Exit;
+    end;
+  Haupt := Hauptform;
+  if Haupt <> nil then
+    Result := Point(Haupt.Left + KaskadenSchritt('schritt_links', 9),
+      Haupt.Top + KaskadenSchritt('schritt_oben', 26))
+  else
+    Result := Point(Formular.Left + 24, Formular.Top + 80);
+end;
+
 function MenueDesFensters(Formular: TCustomForm): TPopupMenu;
 var
   i: Integer;
@@ -284,6 +319,7 @@ procedure TFensterHaken.Taste(Sender: TObject; var Key: Word; Shift: TShiftState
 var
   Formular: TCustomForm;
   Knopf: TButton;
+  Punkt: TPoint;
 begin
   if Offen or not (Sender is TControl) then
     Exit;
@@ -296,7 +332,10 @@ begin
      (Formular.ClassName = 'TBelegfenster') then
   begin
     if MenueDesFensters(Formular) <> nil then
-      MenueDesFensters(Formular).PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+    begin
+      Punkt := MenueAnAktuellerZeile(Formular);
+      MenueDesFensters(Formular).PopUp(Punkt.X, Punkt.Y);
+    end;
     Key := 0;
     Exit;
   end;

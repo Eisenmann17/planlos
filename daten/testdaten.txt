@@ -3,6 +3,8 @@
 # --- trennt Sätze derselben Art.
 # Zeilen sind schluessel=wert. Zahlen mit Komma: 12,50.
 # Menge wird in Tausendstel gespeichert (2 = 2,000), Preis in Cent.
+# gewicht_milli ist das Gewicht in Tausendstel Kilogramm.
+# Bei Stahlprofilen ist das das Gewicht je Meter (Stahl 7,85 kg/dm³).
 # Fehlt eine Zahl, setzt das Programm 0. Kein NULL in Zahlenfeldern.
 # Reihenfolge: erst Gruppen und Adressen, dann Artikel, dann Belege.
 
@@ -165,3 +167,1240 @@ bezeichnung=Bauleitung Musterstadt
 gruppierung=Fensterbau
 projekt=Umbau Musterstadt
 position=Montage|2|Stunden|65,00|19
+
+[einheit]
+bezeichnung=kg
+---
+bezeichnung=Stange
+
+[artikelgruppe]
+bezeichnung=Stahl
+berechnungsart=Menge*EK_Preis
+aufschlag_bp=1000
+kostenart=M
+einheit_wie_ek=0
+sichtbar_gewicht=1
+---
+bezeichnung=Tore
+berechnungsart=Menge*EK_Preis
+aufschlag_bp=2000
+kostenart=M
+einheit_wie_ek=1
+---
+bezeichnung=Leistungen
+berechnungsart=Menge*EK_Preis
+aufschlag_bp=0
+kostenart=D
+einheit_wie_ek=1
+
+[artikel]
+gruppe=Stahl
+bezeichnung=Flachstahl 20×5
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=785
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 25×5
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=981
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 30×5
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1178
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 30×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1884
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 40×5
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1570
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 40×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=2512
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 40×10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3140
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 50×5
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1962
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 50×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3140
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 50×10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3925
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 60×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3768
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 60×10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=4710
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 80×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5024
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 80×10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=6280
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 100×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=6280
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Flachstahl 100×10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=7850
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=395
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=617
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 12
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=888
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 16
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1578
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 20
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=2466
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 25
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3853
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 30
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5549
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rundstahl 40
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=9865
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=785
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 12
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1130
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 16
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=2010
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 20
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3140
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 25
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=4906
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 30
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=7065
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Vierkant 40
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=12560
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Winkel 30×30×3
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1342
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Winkel 40×40×4
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=2386
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Winkel 50×50×5
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3729
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Winkel 60×60×6
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5369
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Winkel 80×80×8
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=9546
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Winkel 100×100×10
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=14915
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=UPN 80
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=8666
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=UPN 100
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=10582
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=UPN 120
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=13376
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=UPN 140
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=16014
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=UPN 160
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=18899
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=UPN 200
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=25352
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=T-Profil 30
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1758
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=T-Profil 40
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=2944
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=T-Profil 50
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=4427
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=T-Profil 60
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=6209
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=T-Profil 80
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=10668
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 80
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5832
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 100
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=7774
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 120
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=10040
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 140
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=12564
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 160
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=15226
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 180
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=18253
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=IPE 200
+ek_cent=250
+einheit_ek=kg
+einheit_menge=Meter
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=21390
+pos_text=Handelslänge 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rund 21,3×2
+ek_cent=2200
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=952
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rund 26,9×2,6
+ek_cent=3300
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1558
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rund 33,7×2,6
+ek_cent=4200
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1994
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rund 42,4×2,6
+ek_cent=5200
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=2552
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rund 48,3×3,2
+ek_cent=7100
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3559
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rund 60,3×3,6
+ek_cent=9900
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5034
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr quadratisch 20×20×2
+ek_cent=2500
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1130
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr quadratisch 30×30×2
+ek_cent=3700
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1758
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr quadratisch 40×40×3
+ek_cent=7000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3485
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr quadratisch 50×50×3
+ek_cent=8800
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=4427
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr quadratisch 60×60×3
+ek_cent=10500
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5369
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr quadratisch 80×80×4
+ek_cent=18400
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=9546
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rechteckig 40×20×2
+ek_cent=3700
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=1758
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rechteckig 50×30×3
+ek_cent=7000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=3485
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rechteckig 60×40×3
+ek_cent=8800
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=4427
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rechteckig 80×40×3
+ek_cent=10500
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=5369
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rechteckig 100×50×4
+ek_cent=17300
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=8918
+pos_text=Stange 6 m
+---
+gruppe=Stahl
+bezeichnung=Rohr rechteckig 120×60×4
+ek_cent=20800
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=1000
+mwst_satz=19
+gewicht_milli=10802
+pos_text=Stange 6 m
+---
+gruppe=Tore
+bezeichnung=Schwingtor 2375×2000
+ek_cent=89000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Schwingtor 2500×2125
+ek_cent=104000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Sektionaltor 2375×2125
+ek_cent=145000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Sektionaltor 3000×2250
+ek_cent=168000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Sektionaltor 4000×2250
+ek_cent=210000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Nebentür 1000×2125
+ek_cent=42000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Industrietor 4000×4000
+ek_cent=320000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Antrieb Schwingtor
+ek_cent=28000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Antrieb Sektionaltor
+ek_cent=39000
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Handsender 2-Kanal
+ek_cent=4200
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Tore
+bezeichnung=Lichtschranke
+ek_cent=9500
+einheit_ek=Stück
+einheit_menge=Stück
+aufschlag_bp=2000
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Leistungen
+bezeichnung=Meisterstunde
+ek_cent=9200
+einheit_ek=Stunden
+einheit_menge=Stunden
+aufschlag_bp=0
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Leistungen
+bezeichnung=Obermonteur
+ek_cent=7800
+einheit_ek=Stunden
+einheit_menge=Stunden
+aufschlag_bp=0
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Leistungen
+bezeichnung=Geselle
+ek_cent=6200
+einheit_ek=Stunden
+einheit_menge=Stunden
+aufschlag_bp=0
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Leistungen
+bezeichnung=Lehrling 1. Lehrjahr
+ek_cent=2800
+einheit_ek=Stunden
+einheit_menge=Stunden
+aufschlag_bp=0
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Leistungen
+bezeichnung=Lehrling 2. Lehrjahr
+ek_cent=3600
+einheit_ek=Stunden
+einheit_menge=Stunden
+aufschlag_bp=0
+mwst_satz=19
+gewicht_milli=0
+---
+gruppe=Leistungen
+bezeichnung=Lehrling 3. Lehrjahr
+ek_cent=4400
+einheit_ek=Stunden
+einheit_menge=Stunden
+aufschlag_bp=0
+mwst_satz=19
+gewicht_milli=0
+
+[kunde]
+firma=Werkstatt Holm
+nachname=Holm
+vorname=Greta
+strasse=Am Ring 4
+plz=14780
+ort=Feldheim
+rabatt_prozent=0
+---
+firma=Bauerei Lind
+nachname=Lind
+vorname=Otto
+strasse=Mühlgasse 2
+plz=56321
+ort=Bachfurt
+rabatt_prozent=0
+---
+firma=Hof Bergner
+nachname=Bergner
+vorname=Ida
+strasse=Dorfstraße 9
+plz=87654
+ort=Steinau
+rabatt_prozent=0
+---
+firma=Keller und Sohn
+nachname=Keller
+vorname=Paul
+strasse=Hafenweg 11
+plz=23910
+ort=Hafenrode
+rabatt_prozent=0
+---
+firma=Eichenbrück GmbH
+nachname=Voss
+vorname=Mara
+strasse=Lindenplatz 1
+plz=91230
+ort=Eichenbrück
+rabatt_prozent=0
+---
+firma=Kiefernwalde Haus
+nachname=Baum
+vorname=Nils
+strasse=Waldweg 6
+plz=04821
+ort=Kiefernwalde
+rabatt_prozent=0
+---
+firma=Sandhofen Metall
+nachname=Kranz
+vorname=Elsa
+strasse=Dünenweg 3
+plz=66740
+ort=Sandhofen
+rabatt_prozent=0
+---
+firma=Moosbach Wohnen
+nachname=Falk
+vorname=Theo
+strasse=Bachufer 8
+plz=34512
+ort=Moosbach
+rabatt_prozent=0
+---
+firma=Talheim Gemeinde
+nachname=Roth
+vorname=Klara
+strasse=Markt 2
+plz=78120
+ort=Talheim
+rabatt_prozent=0
+---
+firma=Birkendorf Hof
+nachname=Winter
+vorname=Jan
+strasse=Birkenallee 5
+plz=29450
+ort=Birkendorf
+rabatt_prozent=0
+---
+firma=Auenfeld Bau
+nachname=Sommer
+vorname=Lea
+strasse=Wiesenweg 14
+plz=50110
+ort=Auenfeld
+rabatt_prozent=0
+---
+firma=Lindenau Objekt
+nachname=Busch
+vorname=Erik
+strasse=Parkstraße 7
+plz=82340
+ort=Lindenau
+rabatt_prozent=0
+
+[lieferant]
+firma=Stahlhandel Nordgut
+nachname=Nordgut
+vorname=Heinz
+strasse=Walzstraße 1
+plz=24100
+ort=Kielhafen
+rabatt_prozent=0
+---
+firma=Profilstahl West
+nachname=West
+vorname=Inge
+strasse=Trägerweg 4
+plz=47000
+ort=Ruhrfeld
+rabatt_prozent=0
+---
+firma=Rohrhandel Süd
+nachname=Süd
+vorname=Kurt
+strasse=Röhrenplatz 2
+plz=89000
+ort=Donauwies
+rabatt_prozent=0
+---
+firma=Beschlag Ost
+nachname=Ost
+vorname=Rita
+strasse=Bandgasse 9
+plz=01000
+ort=Elbauen
+rabatt_prozent=0
+---
+firma=Farbe und Lack Braun
+nachname=Braun
+vorname=Uwe
+strasse=Farbweg 3
+plz=70100
+ort=Neckarblick
+rabatt_prozent=0
+---
+firma=Glaserei Hell
+nachname=Hell
+vorname=Nora
+strasse=Scheibenweg 6
+plz=50600
+ort=Rheinblick
+rabatt_prozent=0
+---
+firma=Antriebstechnik Moll
+nachname=Moll
+vorname=Fritz
+strasse=Motorstraße 8
+plz=30100
+ort=Leineaue
+rabatt_prozent=0
+---
+firma=Schraubenlager Pohl
+nachname=Pohl
+vorname=Thea
+strasse=Gewindegasse 1
+plz=04100
+ort=Pleißeufer
+rabatt_prozent=0
+---
+firma=Holzhandel Ahorn
+nachname=Ahorn
+vorname=Ben
+strasse=Sägewerk 2
+plz=79100
+ort=Dreisamtal
+rabatt_prozent=0
+---
+firma=Elektro Quart
+nachname=Quart
+vorname=Sina
+strasse=Kabelweg 5
+plz=20000
+ort=Alsterfeld
+rabatt_prozent=0
+---
+firma=Zaunbau Reck
+nachname=Reck
+vorname=Ole
+strasse=Pfostenweg 7
+plz=14400
+ort=Havelrand
+rabatt_prozent=0
+---
+firma=Dichtung und Band
+nachname=Seil
+vorname=Mia
+strasse=Fugenweg 3
+plz=60300
+ort=Mainbogen
+rabatt_prozent=0
+
+[kontakt]
+firma=Werkstatt Holm
+nachname=Holm
+vorname=Tina
+telefon=0171 1001001
+rabatt_prozent=0
+---
+firma=Bauerei Lind
+nachname=Lind
+vorname=Udo
+telefon=0171 1001002
+rabatt_prozent=0
+---
+firma=Hof Bergner
+nachname=Bergner
+vorname=Anni
+telefon=0171 1001003
+rabatt_prozent=0
+---
+firma=Keller und Sohn
+nachname=Keller
+vorname=Ruth
+telefon=0171 1001004
+rabatt_prozent=0
+---
+firma=Eichenbrück GmbH
+nachname=Voss
+vorname=Tim
+telefon=0171 1001005
+rabatt_prozent=0
+---
+firma=Kiefernwalde Haus
+nachname=Baum
+vorname=Eva
+telefon=0171 1001006
+rabatt_prozent=0
+---
+firma=Sandhofen Metall
+nachname=Kranz
+vorname=Lutz
+telefon=0171 1001007
+rabatt_prozent=0
+---
+firma=Moosbach Wohnen
+nachname=Falk
+vorname=Pia
+telefon=0171 1001008
+rabatt_prozent=0
+---
+firma=Talheim Gemeinde
+nachname=Roth
+vorname=Gerd
+telefon=0171 1001009
+rabatt_prozent=0
+---
+firma=Birkendorf Hof
+nachname=Winter
+vorname=Nele
+telefon=0171 1001010
+rabatt_prozent=0
+---
+firma=Auenfeld Bau
+nachname=Sommer
+vorname=Kai
+telefon=0171 1001011
+rabatt_prozent=0
+---
+firma=Lindenau Objekt
+nachname=Busch
+vorname=Jule
+telefon=0171 1001012
+rabatt_prozent=0
+
+[mitarbeiter]
+nachname=Adler
+vorname=Hans
+telefon=030 7001001
+rabatt_prozent=0
+---
+nachname=Becker
+vorname=Ilse
+telefon=030 7001002
+rabatt_prozent=0
+---
+nachname=Cordes
+vorname=Jörg
+telefon=030 7001003
+rabatt_prozent=0
+---
+nachname=Dahm
+vorname=Katrin
+telefon=030 7001004
+rabatt_prozent=0
+---
+nachname=Engel
+vorname=Lars
+telefon=030 7001005
+rabatt_prozent=0
+---
+nachname=Franke
+vorname=Mina
+telefon=030 7001006
+rabatt_prozent=0
+---
+nachname=Graf
+vorname=Nico
+telefon=030 7001007
+rabatt_prozent=0
+---
+nachname=Hartung
+vorname=Olga
+telefon=030 7001008
+rabatt_prozent=0
+---
+nachname=Ivers
+vorname=Peer
+telefon=030 7001009
+rabatt_prozent=0
+---
+nachname=Jahn
+vorname=Rike
+telefon=030 7001010
+rabatt_prozent=0
+---
+nachname=Kraft
+vorname=Sven
+telefon=030 7001011
+rabatt_prozent=0
+---
+nachname=Lenz
+vorname=Tanja
+telefon=030 7001012
+rabatt_prozent=0
