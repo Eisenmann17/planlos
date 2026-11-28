@@ -222,6 +222,7 @@ object ArtikelWahl: TArtikelWahl
         RowCount = 2
         Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRowSelect, goColSizing, goThumbTracking]
         TabOrder = 1
+        OnClick = ArtikelKlick
         OnDblClick = ArtikelDoppel
       end
     end

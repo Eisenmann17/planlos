@@ -46,7 +46,7 @@ var
   Schreiber: TFPWriterPNG;
   Strom: TStringStream;
   StandardAn: Boolean;
-  Stueck: TStueckliste;
+  Stueck, StueckGelesen: TStueckliste;
   LayoutHinweis: string;
   SeitenZahl, iPos: Integer;
   DatumJahr, DatumMonat, DatumTag: Word;
@@ -135,8 +135,18 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 17 then
-        Fehlschlag('Das Schema soll auf Version 17 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 18 then
+        Fehlschlag('Das Schema soll auf Version 18 stehen.');
+      Stueck := Default(TStueckliste);
+      Stueck.Bezeichnung := 'Prüfungsliste';
+      Stueck.Einheit := 'Stück';
+      Stueck.Positionstext := 'erste Zeile' + LineEnding + 'zweite Zeile';
+      if not StuecklisteSpeichern(Stueck, Fehler) then
+        Fehlschlag('Stückliste mit Positionstext: ' + Fehler);
+      if not StuecklisteLaden(Stueck.Id, StueckGelesen) or
+         (StueckGelesen.Positionstext <> Stueck.Positionstext) then
+        Fehlschlag('Der Positionstext der Stückliste bleibt nicht erhalten.');
+      StuecklisteLoeschen(Stueck.Id, Fehler);
       if DB.Ganzzahl(
         'SELECT COUNT(*) FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
         'AND kontext = ''angebot''') < 1 then
@@ -937,7 +947,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 17 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 18 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -945,7 +955,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-17-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-18-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else

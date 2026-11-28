@@ -65,6 +65,7 @@ type
     procedure LoeschenKlick(Sender: TObject);
     procedure GruppenKlick(Sender: TObject);
     procedure ArtikelLeiste(Sender: TObject);
+    procedure ArtikelKlick(Sender: TObject);
   private
     FGruppen: array of Int64;
     FArtikel: array of Int64;
@@ -228,6 +229,7 @@ begin
       GridArtikel.Cells[3, i + 1] := TextAusCent(VerkaufspreisCent(Ek, Aufschlag));
     end;
     SpaltenBreite;
+    KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
   finally
     Stueck.Free;
     Zeilen.Free;
@@ -372,7 +374,7 @@ begin
   GruppenLaden;
   ArtikelLaden;
   ArtikelLeiste(nil);
-  MikrofonAn(EditFilter);
+  KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
   EditFilter.SetFocus;
 end;
 
@@ -399,6 +401,11 @@ begin
   if FFuellen then
     Exit;
   ArtikelLaden;
+end;
+
+procedure TArtikelWahl.ArtikelKlick(Sender: TObject);
+begin
+  KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
 end;
 
 procedure TArtikelWahl.ArtikelDoppel(Sender: TObject);

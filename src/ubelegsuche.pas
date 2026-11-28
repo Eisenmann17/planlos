@@ -197,7 +197,6 @@ begin
   FFilter.Align := alTop;
   FFilter.TextHint := 'Nummer, Name oder Bezeichnung';
   FFilter.OnKeyDown := @FilterTaste;
-  MikrofonAn(FFilter);
 
   FListe := TStringGrid.Create(Self);
   FListe.Parent := Self;
@@ -278,6 +277,7 @@ begin
     ZeilenSortieren;
     FStatus.Caption := IntToStr(Length(FIds)) + ' ' + FArt.Bezeichnung +
       ' · Sortierung: ' + SortierText;
+    KiKontextSetzen(Self, 'belegsuche', FArt.Kuerzel + '#' + IntToStr(GewaehlteId));
     KnoepfeStellen;
   finally
     TeileZeile.Free;
@@ -313,6 +313,7 @@ end;
 
 procedure TBelegsuche.ListeKlick(Sender: TObject);
 begin
+  KiKontextSetzen(Self, 'belegsuche', FArt.Kuerzel + '#' + IntToStr(GewaehlteId));
   KnoepfeStellen;
 end;
 

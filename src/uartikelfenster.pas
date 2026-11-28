@@ -109,7 +109,8 @@ var
 begin
   FensterMerken(Self, 'artikel', '');
   FensterSicher('artikel', '');
-  SichtAnwenden(Self, 'artikel', '');
+  ButtonSpeichern.Default := False;
+  KiKontextSetzen(Self, 'artikel', IntToStr(FId));
   if FNeu then
   begin
     Caption := 'Artikel neu';

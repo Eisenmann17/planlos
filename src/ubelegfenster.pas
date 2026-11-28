@@ -100,8 +100,8 @@ type
     procedure MenuStueckliste(Sender: TObject);
     procedure MenuNeueStueckliste(Sender: TObject);
     procedure MenuOhneVorgabe(Sender: TObject);
-    procedure StueckUebernehmen(Index: Integer; const Bezeichnung, Einheit: string;
-      const Zeilen: TStueckZeilen);
+    procedure StueckUebernehmen(Index: Integer; const Bezeichnung, Einheit,
+      Positionstext: string; const Zeilen: TStueckZeilen);
     procedure StueckAendern(Sender: TObject);
     procedure SuchenKlick(Sender: TObject);
     procedure KopierenKlick(Sender: TObject);
@@ -399,11 +399,14 @@ begin
 end;
 
 procedure TBelegfenster.StueckUebernehmen(Index: Integer; const Bezeichnung,
-  Einheit: string; const Zeilen: TStueckZeilen);
+  Einheit, Positionstext: string; const Zeilen: TStueckZeilen);
 begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
-  FZeilen[Index].Text := Bezeichnung;
+  if Trim(Positionstext) <> '' then
+    FZeilen[Index].Text := Positionstext
+  else
+    FZeilen[Index].Text := Bezeichnung;
   FZeilen[Index].ArtikelName := Bezeichnung;
   if Einheit <> '' then
     FZeilen[Index].Einheit := Einheit;
@@ -440,12 +443,13 @@ begin
   end;
   ZeileAnlegen;
   Index := FZeile;
-  StueckUebernehmen(Index, Liste.Bezeichnung, Liste.Einheit, Liste.Zeilen);
+  StueckUebernehmen(Index, Liste.Bezeichnung, Liste.Einheit, Liste.Positionstext,
+    Liste.Zeilen);
 end;
 
 procedure TBelegfenster.MenuNeueStueckliste(Sender: TObject);
 var
-  Bezeichnung, Einheit: string;
+  Bezeichnung, Einheit, Positionstext: string;
   Zeilen: TStueckZeilen;
   Index: Integer;
 begin
@@ -456,18 +460,19 @@ begin
   end;
   Bezeichnung := '';
   Einheit := 'Stück';
+  Positionstext := '';
   SetLength(Zeilen, 0);
-  if not StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Zeilen) then
+  if not StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Positionstext, Zeilen) then
     Exit;
   ZeileAnlegen;
   Index := FZeile;
-  StueckUebernehmen(Index, Bezeichnung, Einheit, Zeilen);
+  StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, Zeilen);
 end;
 
 procedure TBelegfenster.StueckAendern(Sender: TObject);
 var
   Index: Integer;
-  Bezeichnung, Einheit: string;
+  Bezeichnung, Einheit, Positionstext: string;
   Zeilen: TStueckZeilen;
 begin
   Index := Gewaehlt;
@@ -480,9 +485,13 @@ begin
   else
     Bezeichnung := FZeilen[Index].Text;
   Einheit := FZeilen[Index].Einheit;
+  if FZeilen[Index].Text <> FZeilen[Index].ArtikelName then
+    Positionstext := FZeilen[Index].Text
+  else
+    Positionstext := '';
   Zeilen := FZeilen[Index].Unterzeilen;
-  if StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Zeilen) then
-    StueckUebernehmen(Index, Bezeichnung, Einheit, Zeilen);
+  if StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Positionstext, Zeilen) then
+    StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, Zeilen);
 end;
 
 procedure TBelegfenster.MenuOhneVorgabe(Sender: TObject);
@@ -1144,6 +1153,7 @@ procedure TBelegfenster.FormZeigen(Sender: TObject);
 begin
   FensterSicher('beleg', FArt.Kuerzel);
   FensterSicher('artikelwahl', FArt.Kuerzel);
+  KiKontextSetzen(Self, 'beleg', IntToStr(FKopf.Id));
   LageSetzen;
   Application.QueueAsyncCall(@LageNachziehen, 0);
   KlappenLesen;
