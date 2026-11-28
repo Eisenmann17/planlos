@@ -265,6 +265,7 @@ begin
   FFilter.ShowHint := True;
   FFilter.TextHint := 'Name, Firma oder Ort';
   FFilter.OnKeyDown := @FilterTaste;
+  MikrofonAn(FFilter);
 
   FListe := TStringGrid.Create(Self);
   FListe.Parent := Self;

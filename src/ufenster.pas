@@ -17,6 +17,8 @@ procedure FensterAnwenden(Formular: TCustomForm);
 procedure FensterStaffeln(Formular: TCustomForm);
 { Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
 function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
+procedure SichtAnwenden(Formular: TCustomForm; const Fenster, Kontext: string);
+procedure MikrofonAn(Eingabe: TEdit);
 
 implementation
 
@@ -28,6 +30,7 @@ type
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure Sichtbar(Sender: TObject; Formular: TCustomForm);
     procedure Weg(Sender: TObject; Formular: TCustomForm);
+    procedure MikrofonKlick(Sender: TObject);
   end;
 
   TMerk = class
@@ -159,6 +162,7 @@ begin
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
   Merk := MerkSuchen(Formular);
+  FensterSicher(Merk.Fenster, Merk.Kontext);
   if FensterWirksam(Merk.Fenster, Merk.Kontext, Satz) and (Satz.Breite > 40) and
      (Satz.Hoehe > 40) then
   begin
@@ -286,6 +290,13 @@ begin
     if MeldungErnst(Fehler) then
       ShowMessage(Fehler);
   end;
+  if (not Admin) and ((Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') or
+     (Merk.Fenster = 'artikel')) then
+  begin
+    if SichtEinstellungZeigen(Merk.Fenster, Merk.Kontext) then
+      SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
+    Exit;
+  end;
   Namen := SpaltenNamen(Formular);
   try
     Offen := True;
@@ -294,6 +305,108 @@ begin
   finally
     Offen := False;
     Namen.Free;
+  end;
+end;
+
+function ElementFuer(const Fenster, Kontrolle: string): string;
+begin
+  Result := '';
+  if Fenster = 'beleg' then
+  begin
+    if Kontrolle = 'ButtonNeu' then Exit('neu');
+    if Kontrolle = 'ButtonKopieren' then Exit('kopieren');
+    if Kontrolle = 'ButtonAendern' then Exit('aendern');
+    if Kontrolle = 'ButtonLoeschen' then Exit('loeschen');
+    if Kontrolle = 'ButtonSuchen' then Exit('suchen');
+    if Kontrolle = 'ButtonSpeichern' then Exit('speichern');
+    if Kontrolle = 'ButtonAusgabe' then Exit('ausgabe');
+    if (Kontrolle = 'MemoKopf') or (Kontrolle = 'LabelKopftext') then Exit('kopftext');
+    if (Kontrolle = 'ComboBriefkopf') or (Kontrolle = 'LabelBriefkopf') or
+       (Kontrolle = 'CheckBriefkopf') or (Kontrolle = 'ImageKopf') then
+      Exit('briefkopf');
+    if Kontrolle = 'PanelKi' then Exit('ki');
+  end
+  else if Fenster = 'artikelwahl' then
+  begin
+    if Kontrolle = 'ButtonNeu' then Exit('neu');
+    if Kontrolle = 'ButtonAendern' then Exit('aendern');
+    if Kontrolle = 'ButtonKopieren' then Exit('kopieren');
+    if Kontrolle = 'ButtonLoeschen' then Exit('loeschen');
+    if Kontrolle = 'ButtonGruppen' then Exit('gruppen');
+  end
+  else if Fenster = 'artikel' then
+  begin
+    if (Kontrolle = 'MemoPos') or (Kontrolle = 'LabelPositionstext') then
+      Exit('positionstext');
+    if Kontrolle = 'PanelKi' then Exit('ki');
+    if Kontrolle = 'ButtonSpeichern' then Exit('speichern');
+  end;
+end;
+
+procedure ZustandSetzen(Steuerung: TControl; const Zustand: string);
+begin
+  if Zustand = '' then
+    Exit;
+  if Zustand = 'unsichtbar' then
+    Steuerung.Visible := False
+  else if Zustand = 'ausgegraut' then
+  begin
+    Steuerung.Visible := True;
+    Steuerung.Enabled := False;
+  end
+  else
+    Steuerung.Visible := True;
+end;
+
+procedure SichtAnwenden(Formular: TCustomForm; const Fenster, Kontext: string);
+var
+  i: Integer;
+  Element, Zustand: string;
+  Steuerung: TControl;
+begin
+  if Formular = nil then
+    Exit;
+  FensterSicher(Fenster, Kontext);
+  for i := 0 to Formular.ComponentCount - 1 do
+  begin
+    if not (Formular.Components[i] is TControl) then
+      Continue;
+    Steuerung := TControl(Formular.Components[i]);
+    Element := ElementFuer(Fenster, Steuerung.Name);
+    if Element = '' then
+      Continue;
+    Zustand := ElementZustand(Fenster, Kontext, Element);
+    ZustandSetzen(Steuerung, Zustand);
+  end;
+end;
+
+procedure TFensterHaken.MikrofonKlick(Sender: TObject);
+begin
+  ShowMessage('KI kommt später');
+end;
+
+procedure MikrofonAn(Eingabe: TEdit);
+var
+  Knopf: TButton;
+begin
+  if (Eingabe = nil) or (Eingabe.Parent = nil) or (Haken = nil) then
+    Exit;
+  Knopf := TButton.Create(Eingabe.Owner);
+  Knopf.Parent := Eingabe.Parent;
+  Knopf.Caption := '🎤';
+  Knopf.Width := 26;
+  Knopf.Height := Eingabe.Height;
+  Knopf.Top := Eingabe.Top;
+  Knopf.Anchors := [akTop, akRight];
+  Knopf.Left := Eingabe.Parent.ClientWidth - Knopf.Width - 4;
+  Knopf.OnClick := @Haken.MikrofonKlick;
+  if Eingabe.Align = alTop then
+    Eingabe.BorderSpacing.Right := Eingabe.BorderSpacing.Right + 30
+  else
+  begin
+    Eingabe.Width := Eingabe.Width - 30;
+    if akRight in Eingabe.Anchors then
+      Eingabe.Anchors := Eingabe.Anchors + [akRight];
   end;
 end;
 

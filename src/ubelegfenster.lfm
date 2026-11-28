@@ -79,16 +79,17 @@ object Belegfenster: TBelegfenster
     object LabelKopftext: TLabel
       Left = 8
       Height = 13
-      Top = 96
+      Top = 116
       Width = 70
       Caption = 'Kopftext >'
       OnClick = KopftextSuchen
     end
     object MemoKopf: TMemo
       Left = 8
-      Height = 64
-      Top = 112
-      Width = 460
+      Height = 52
+      Top = 132
+      Width = 769
+      Anchors = [akTop, akLeft, akRight]
       ScrollBars = ssVertical
       TabOrder = 1
     end
@@ -312,26 +313,6 @@ object Belegfenster: TBelegfenster
         Font.Style = [fsBold]
         ParentFont = False
         OnDblClick = SummeKlappen
-      end
-      object CheckSofort: TCheckBox
-        Left = 140
-        Height = 19
-        Top = 0
-        Width = 130
-        Caption = 'sofort summieren'
-        Checked = True
-        State = cbChecked
-        OnClick = SofortKlick
-        TabOrder = 0
-      end
-      object ButtonJetzt: TButton
-        Left = 280
-        Height = 18
-        Top = 0
-        Width = 120
-        Caption = 'jetzt summieren'
-        OnClick = JetztKlick
-        TabOrder = 1
       end
       object LabelExtern: TLabel
         Left = 8

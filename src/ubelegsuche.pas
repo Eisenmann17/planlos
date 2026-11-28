@@ -70,7 +70,7 @@ procedure BelegsucheZeigen(const Kuerzel: string);
 implementation
 
 uses
-  ubenutzer;
+  ubenutzer, ufenster;
 
 procedure Teile(const Zeile: string; Ziel: TStrings);
 var
@@ -197,6 +197,7 @@ begin
   FFilter.Align := alTop;
   FFilter.TextHint := 'Nummer, Name oder Bezeichnung';
   FFilter.OnKeyDown := @FilterTaste;
+  MikrofonAn(FFilter);
 
   FListe := TStringGrid.Create(Self);
   FListe.Parent := Self;

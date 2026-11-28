@@ -43,6 +43,10 @@ procedure FensterAlle(Ziel: TStrings);
 function FensterLoeschen(Id: Int64; out Fehler: string): Boolean;
 { Standard ist sichtbar. Nur ein Eintrag name=0 in knoepfe blendet aus. }
 function KnopfSichtbar(const Fenster, Kontext, Name: string): Boolean;
+{ '', sichtbar, unsichtbar oder ausgegraut. Leer heißt: kein Eintrag. }
+function ElementZustand(const Fenster, Kontext, Element: string): string;
+procedure ElementeSchreiben(const Fenster, Kontext: string; Elemente: TStrings);
+procedure FensterSicher(const Fenster, Kontext: string);
 function BriefkopfStandard: Int64;
 function BriefkopfLesen(Id: Int64; out Absender, Fusszeile: string): Boolean;
 function BriefkopfDaten(Id: Int64; out Bezeichnung, Absender, Fusszeile: string;
@@ -302,15 +306,99 @@ begin
   end;
 end;
 
+function ElementZustand(const Fenster, Kontext, Element: string): string;
+var
+  Satz: TFensterSatz;
+  Parameter, Zeile: TStringList;
+begin
+  Result := '';
+  if (Element = '') or not FensterLesen(Fenster, Kontext, Satz) then
+    Exit;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Satz.Id);
+    Parameter.Values['element'] := Element;
+    PlanlosDB.ErsteZeile(
+      'SELECT zustand FROM fensterelement WHERE einstellung_id = :id ' +
+      'AND element = :element', Parameter, Zeile);
+    Result := Zeile.Values['zustand'];
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+procedure ElementeSchreiben(const Fenster, Kontext: string; Elemente: TStrings);
+var
+  Satz: TFensterSatz;
+  Fehler: string;
+  Parameter: TStringList;
+  i, Gleich: Integer;
+  Paar, Name, Wert: string;
+begin
+  FensterSicher(Fenster, Kontext);
+  if not FensterLesen(Fenster, Kontext, Satz) then
+  begin
+    if not FensterMitVorgabe(Fenster, Kontext, 0, 0, 0, 0, Satz, Fehler) then
+      Exit;
+  end;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Satz.Id);
+    PlanlosDB.Ausfuehren(
+      'DELETE FROM fensterelement WHERE einstellung_id = :id', Parameter);
+    if Elemente = nil then
+      Exit;
+    for i := 0 to Elemente.Count - 1 do
+    begin
+      Paar := Elemente[i];
+      Gleich := Pos('=', Paar);
+      if Gleich < 2 then
+        Continue;
+      Name := Copy(Paar, 1, Gleich - 1);
+      Wert := Copy(Paar, Gleich + 1, MaxInt);
+      if (Wert <> 'sichtbar') and (Wert <> 'unsichtbar') and
+         (Wert <> 'ausgegraut') then
+        Wert := 'sichtbar';
+      Parameter.Clear;
+      Parameter.Values['id'] := IntToStr(Satz.Id);
+      Parameter.Values['element'] := Name;
+      Parameter.Values['zustand'] := Wert;
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO fensterelement (einstellung_id, element, zustand) ' +
+        'VALUES (:id, :element, :zustand)', Parameter);
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure FensterSicher(const Fenster, Kontext: string);
+var
+  Satz: TFensterSatz;
+  Fehler: string;
+begin
+  if FensterLesen(Fenster, Kontext, Satz) then
+    Exit;
+  FensterMitVorgabe(Fenster, Kontext, 0, 0, 0, 0, Satz, Fehler);
+end;
+
 function KnopfSichtbar(const Fenster, Kontext, Name: string): Boolean;
 var
   Satz: TFensterSatz;
   Liste: TStringList;
   i: Integer;
+  Zustand: string;
 begin
   Result := True;
   if Name = '' then
     Exit;
+  Zustand := ElementZustand(Fenster, Kontext, Name);
+  if Zustand = 'unsichtbar' then
+    Exit(False);
+  if (Zustand = 'sichtbar') or (Zustand = 'ausgegraut') then
+    Exit(True);
   if not FensterWirksam(Fenster, Kontext, Satz) then
     Exit;
   if Trim(Satz.Knoepfe) = '' then

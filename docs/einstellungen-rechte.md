@@ -1,6 +1,7 @@
 # Einstellungen und Rechte
 
-Stand: November 2026. Das ist ein Plan, noch kein Programm.
+Stand: November 2026. Die acht Punkte unten sind entschieden.
+Paket 1 (Sichtbarkeit) wird danach gebaut. Paket 2 und 3 bleiben Plan.
 
 Zwei Dinge bleiben getrennt. Die Einstellung sagt, wie ein Fenster
 aussieht. Das Recht sagt, was eine Person tun darf. Beim Öffnen eines
@@ -113,18 +114,19 @@ Was die Firma in der Einstellung versteckt hat, bleibt versteckt.
 
 ## Entscheidungen
 
+Günther hat alle acht Punkte mit Ja beantwortet.
+
 1. Eine Zeile „Artikel aussuchen“ je Belegart, unabhängig vom Knopf.
-   Nur der Aufruf aus den Stammdaten bekommt einen eigenen Satz ohne
-   Belegart. Passt das?
+   Der Aufruf aus den Stammdaten bekommt einen eigenen Satz mit leerem
+   Kontext.
 2. Eine konkrete Rechnung bekommt keine eigenen Einstellungen, nur
-   ihre Belegart. Passt das?
-3. Das Recht nimmt eine erlaubte Ansicht weg, holt Verstecktes aber
-   nicht zurück. Oder soll ein Recht ein verstecktes Element wieder
-   zeigen?
-4. Wenn das Recht fehlt: Knopf ausgegraut lassen oder ganz ausblenden?
-5. Was soll die KI-Zeile können, und in welchen Fenstern liegt sie?
-6. „Geld ausgeben“ ist das Anlegen einer Bestellung. Oder braucht das
-   ein eigenes Recht neben anlegen, ändern, löschen und drucken?
-7. Kunden und Artikel in Paket 2 mitregeln, oder erst nach den Belegen?
-8. Eine Rechteänderung gilt ab der nächsten Anmeldung. Oder sofort
-   für alle, die schon angemeldet sind?
+   ihre Belegart.
+3. Das Recht nimmt eine erlaubte Ansicht weg. Es blendet nichts wieder
+   ein, was die Einstellung versteckt hat.
+4. Fehlt das Recht, wird der Knopf ausgegraut, nicht entfernt.
+5. Die KI-Zeile ist vorerst nur ein Platz, im Beleg und in der
+   Artikelmaske.
+6. „Geld ausgeben“ ist das Anlegen einer Bestellung. Dafür gibt es
+   kein eigenes Recht.
+7. Zuerst die Belege. Stammdaten folgen später.
+8. Eine Rechteänderung gilt ab der nächsten Anmeldung.

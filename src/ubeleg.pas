@@ -369,7 +369,7 @@ begin
   if Bereich = 'kopf' then
   begin
     if Offen then
-      Result := 182
+      Result := 210
     else
       Result := 17;
   end

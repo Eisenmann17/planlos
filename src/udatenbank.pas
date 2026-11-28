@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 16) then
+  if (Version <= 0) or (Version >= 17) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-16-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-17-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -677,6 +677,56 @@ procedure TPlanlosDatenbank.SchemaSicherstellen;
       Direkt('ALTER TABLE ' + Tabelle + ' ADD COLUMN ' + Name + ' ' + Definition);
   end;
 
+  procedure KnoepfeInElemente;
+  var
+    Spalten, Zeilen, Paare: TStringList;
+    i, p, Gleich: Integer;
+    Rest, Paar, Name, Id: string;
+  begin
+    if ParameterLesen('fensterelement_v17', '') <> '' then
+      Exit;
+    Spalten := TStringList.Create;
+    Zeilen := TStringList.Create;
+    Paare := TStringList.Create;
+    try
+      AlleZeilen(
+        'SELECT id, knoepfe FROM fenstereinstellung ' +
+        'WHERE TRIM(COALESCE(knoepfe, '''')) <> ''''',
+        nil, Spalten, Zeilen);
+      Paare.StrictDelimiter := True;
+      Paare.Delimiter := ';';
+      for i := 0 to Zeilen.Count - 1 do
+      begin
+        p := Pos(#9, Zeilen[i]);
+        if p < 2 then
+          Continue;
+        Id := Copy(Zeilen[i], 1, p - 1);
+        Rest := Copy(Zeilen[i], p + 1, MaxInt);
+        Paare.DelimitedText := Rest;
+        for p := 0 to Paare.Count - 1 do
+        begin
+          Paar := Paare[p];
+          Gleich := Pos('=', Paar);
+          if Gleich < 2 then
+            Continue;
+          Name := Copy(Paar, 1, Gleich - 1);
+          if Copy(Paar, Gleich + 1, MaxInt) <> '0' then
+            Continue;
+          Direkt(
+            'INSERT INTO fensterelement (einstellung_id, element, zustand) ' +
+            'SELECT ' + Id + ', ' + QuotedStr(Name) + ', ''unsichtbar'' ' +
+            'WHERE NOT EXISTS (SELECT 1 FROM fensterelement ' +
+            'WHERE einstellung_id = ' + Id + ' AND element = ' + QuotedStr(Name) + ')');
+        end;
+      end;
+    finally
+      Paare.Free;
+      Zeilen.Free;
+      Spalten.Free;
+    end;
+    ParameterSetzen('fensterelement_v17', '1');
+  end;
+
 var
   RolleId, ModulId, RechtId: Integer;
   Sehen, Neu, Aendern, Loeschen, Drucken: Integer;
@@ -891,10 +941,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 16, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 17, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 16 then
-    Direkt('UPDATE schema_info SET version = 16 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 17 then
+    Direkt('UPDATE schema_info SET version = 17 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -911,6 +961,34 @@ begin
     'UNIQUE (fenster, kontext))');
   { Leerer Text: die Knöpfe sind sichtbar. Sonst name=0 blendet einen Knopf aus. }
   Spalte('fenstereinstellung', 'knoepfe', 'TEXT NOT NULL DEFAULT ''''');
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS fensterelement (' +
+    'id INTEGER PRIMARY KEY, ' +
+    'einstellung_id INTEGER NOT NULL, ' +
+    'element TEXT NOT NULL, ' +
+    'zustand TEXT NOT NULL DEFAULT ''sichtbar'', ' +
+    'UNIQUE (einstellung_id, element))');
+  Direkt(
+    'INSERT INTO fenstereinstellung (fenster, kontext, links, oben, breite, hoehe) ' +
+    'SELECT ''beleg'', kuerzel, 0, 0, 0, 0 FROM modulart ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM fenstereinstellung f ' +
+    'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel)');
+  Direkt(
+    'INSERT INTO fenstereinstellung (fenster, kontext, links, oben, breite, hoehe) ' +
+    'SELECT ''artikelwahl'', kuerzel, 0, 0, 0, 0 FROM modulart ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM fenstereinstellung f ' +
+    'WHERE f.fenster = ''artikelwahl'' AND f.kontext = modulart.kuerzel)');
+  Direkt(
+    'INSERT INTO fenstereinstellung (fenster, kontext, links, oben, breite, hoehe) ' +
+    'SELECT ''artikelwahl'', '''', 0, 0, 0, 0 ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM fenstereinstellung ' +
+    'WHERE fenster = ''artikelwahl'' AND kontext = '''')');
+  Direkt(
+    'INSERT INTO fenstereinstellung (fenster, kontext, links, oben, breite, hoehe) ' +
+    'SELECT ''artikel'', '''', 0, 0, 0, 0 ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM fenstereinstellung ' +
+    'WHERE fenster = ''artikel'' AND kontext = '''')');
+  KnoepfeInElemente;
   Direkt(
     'CREATE TABLE IF NOT EXISTS briefkopf (' +
     'id INTEGER PRIMARY KEY, ' +
