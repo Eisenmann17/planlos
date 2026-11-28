@@ -168,6 +168,7 @@ type
   public
     Kontext: string;
     Schalter: array of TButton;
+    ZeilenFeld: TEdit;
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SchalterKlick(Sender: TObject);
     procedure SpeichernKlick(Sender: TObject);
@@ -258,6 +259,8 @@ begin
         else
           ElementeSchreiben(Namen[i], Kontext, Listen[i]);
       end;
+    if ZeilenFeld <> nil then
+      TextzeilenSchreiben('beleg', Kontext, StrToIntDef(Trim(ZeilenFeld.Text), 3));
   finally
     for i := 0 to 2 do
       Listen[i].Free;
@@ -310,9 +313,19 @@ begin
 end;
 
 procedure SeiteFuellen(Form: TSichtFenster; Seite: TTabSheet; const FensterName: string);
+var
+  Beschriftung: TLabel;
 begin
   if FensterName = 'beleg' then
   begin
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := Seite;
+    Beschriftung.SetBounds(16, 8, 200, 16);
+    Beschriftung.Caption := 'Positionstext, Zeilen';
+    Form.ZeilenFeld := TEdit.Create(Form);
+    Form.ZeilenFeld.Parent := Seite;
+    Form.ZeilenFeld.SetBounds(220, 4, 40, 22);
+    Form.ZeilenFeld.Text := IntToStr(TextzeilenLesen('beleg', Form.Kontext));
     SchalterAn(Form, Seite, FensterName, 'briefkopf', 16, 36, 140);
     SchalterAn(Form, Seite, FensterName, 'kopftext', 168, 36, 140);
     SchalterAn(Form, Seite, FensterName, 'ki', 320, 36, 100);
