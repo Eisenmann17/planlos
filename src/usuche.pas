@@ -725,13 +725,21 @@ begin
         mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
         Exit;
       if BelegartEinstellungLoeschen(Id, Fehler) then
-        ListeLaden
+      begin
+        ListeLaden;
+        if Assigned(NachSchluss) then
+          NachSchluss(Self);
+      end
       else
         ShowMessage(Fehler);
       Exit;
     end;
     if Id > 0 then
+    begin
       UebernehmenNeueId(Id);
+      if Assigned(NachSchluss) then
+        NachSchluss(Self);
+    end;
     Exit;
   end;
   if (FKuerzel = 'projekt') or (FKuerzel = 'textbaustein') then

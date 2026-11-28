@@ -87,11 +87,6 @@ type
     ButtonNeuesFenster: TButton;
     ButtonKaskade: TButton;
     ButtonAlleZu: TButton;
-    ButtonAngebot: TButton;
-    ButtonAuftrag: TButton;
-    ButtonBestellung: TButton;
-    ButtonRechnung: TButton;
-    ButtonProjektBeleg: TButton;
     LabelEinstellung: TLabel;
     MemoHilfe: TMemo;
     PanelTasten: TPanel;
@@ -306,7 +301,9 @@ procedure THauptfenster.ModulListe;
 var
   Spalten, Zeilen, Stueck: TStringList;
   i: Integer;
+  Bisher: string;
 begin
+  Bisher := GewaehlteArt;
   ComboBoxModule.Items.Clear;
   ModulKuerzel.Clear;
   ComboBoxModule.Items.Add('Alle');
@@ -336,7 +333,9 @@ begin
     Zeilen.Free;
     Spalten.Free;
   end;
-  ComboBoxModule.ItemIndex := 0;
+  ComboBoxModule.ItemIndex := ModulKuerzel.IndexOf(Bisher);
+  if ComboBoxModule.ItemIndex < 0 then
+    ComboBoxModule.ItemIndex := 0;
 end;
 
 procedure THauptfenster.NeuKnoepfe;
