@@ -652,13 +652,13 @@ object Hauptfenster: THauptfenster
       ClientWidth = 1298
       object PanelTestdaten: TPanel
         Left = 0
-        Height = 104
+        Height = 72
         Top = 0
         Width = 1298
         Align = alTop
         BevelOuter = bvNone
         Caption = ''
-        ClientHeight = 104
+        ClientHeight = 72
         ClientWidth = 1298
         TabOrder = 1
         object ButtonTestdaten: TButton
@@ -723,51 +723,6 @@ object Hauptfenster: THauptfenster
           Caption = 'Alle Fenster zu'
           OnClick = MenueAlleZu
           TabOrder = 6
-        end
-        object ButtonAngebot: TButton
-          Left = 16
-          Height = 25
-          Top = 72
-          Width = 140
-          Caption = 'Angebot'
-          OnClick = MenueAngebot
-          TabOrder = 7
-        end
-        object ButtonAuftrag: TButton
-          Left = 164
-          Height = 25
-          Top = 72
-          Width = 160
-          Caption = 'Auftragsbestätigung'
-          OnClick = MenueAuftrag
-          TabOrder = 8
-        end
-        object ButtonBestellung: TButton
-          Left = 332
-          Height = 25
-          Top = 72
-          Width = 120
-          Caption = 'Bestellung'
-          OnClick = MenueBestellung
-          TabOrder = 9
-        end
-        object ButtonRechnung: TButton
-          Left = 460
-          Height = 25
-          Top = 72
-          Width = 120
-          Caption = 'Rechnung'
-          OnClick = MenueRechnung
-          TabOrder = 10
-        end
-        object ButtonProjektBeleg: TButton
-          Left = 588
-          Height = 25
-          Top = 72
-          Width = 120
-          Caption = 'Projekt'
-          OnClick = MenueProjekt
-          TabOrder = 11
         end
       end
       object MemoHilfe: TMemo
