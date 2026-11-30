@@ -501,6 +501,13 @@ begin
           Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
     if Liste.Count > 0 then
       ElementeSchreiben('stuecklistewahl', Kontext, Liste);
+    Liste.Clear;
+    for i := 0 to High(Schalter) do
+      if Schalter[i].HelpKeyword = 'dbpflege' then
+        Liste.Add(Copy(Schalter[i].Hint, 1, Pos('|', Schalter[i].Hint) - 1) + '=' +
+          Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
+    if Liste.Count > 0 then
+      ElementeSchreiben('dbpflege', Kontext, Liste);
     if CheckZeilenBeleg <> nil then
     begin
       Liste.Clear;
@@ -738,6 +745,11 @@ begin
       SchalterAuf(Form, SichtBeleg, 'beleg', 'speichern', 124, 120, 100);
       SchalterAuf(Form, SichtBeleg, 'beleg', 'ausgabe', 232, 120, 100);
     end
+    else if Satz.Fenster = 'dbpflege' then
+    begin
+      SichtBeleg.Caption := 'Datenbankpflege';
+      SchalterAuf(Form, SichtBeleg, 'dbpflege', 'bearbeiten', 16, 16, 180);
+    end
     else if Satz.Fenster = 'stueckliste' then
     begin
       SichtBeleg.Caption := 'Stückliste';
@@ -846,7 +858,8 @@ begin
       Daten.Enabled := Satz.Fenster = 'suche';
     Unten.BringToFront;
     Seiten.ActivePage := FensterBlatt;
-    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'stueckliste') then
+    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'stueckliste') or
+       (Satz.Fenster = 'dbpflege') then
       Seiten.ActivePage := SichtBeleg
     else if (Satz.Fenster = 'artikelwahl') or (Satz.Fenster = 'stuecklistewahl') then
       Seiten.ActivePage := SichtWahl;
