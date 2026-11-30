@@ -35,6 +35,8 @@ type
     InternAn: Boolean;
     SummeAn: Boolean;
     FussAn: Boolean;
+    LogoAn: Boolean;
+    Textzeilen: Integer;
     ZeigeProjekt: Boolean;
     ZeigeInternAdresse: Boolean;
     ZeigeBezeichnung: Boolean;
@@ -152,6 +154,9 @@ procedure KlappMerken(const Benutzer: string; ModulartId: Integer;
 function AdressBlock(Id: Int64): string;
 
 function BelegartLaden(const Kuerzel: string; out Art: TBelegart): Boolean;
+procedure BelegartBereichSetzen(Id: Integer; const Bereich: string; Offen: Boolean);
+procedure BelegartGroesseSetzen(const Kuerzel: string;
+  Links, Oben, Breite, Hoehe: Integer);
 function BelegTasten(const Kuerzel, Kontext: string): TBelegTasten;
 function AdressKurzname(Id: Int64): string;
 function PositionText(const Position: TBelegPosition): string;
@@ -577,6 +582,8 @@ begin
   Art.InternAn := True;
   Art.SummeAn := True;
   Art.FussAn := True;
+  Art.LogoAn := False;
+  Art.Textzeilen := 3;
   Art.ZeigeProjekt := True;
   Art.ZeigeInternAdresse := True;
   Art.ZeigeBezeichnung := True;
@@ -609,7 +616,7 @@ begin
       'intern_projekt, intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
       'kopftext_an, fusstext_an, mwst_satz, datensatz_suchen, datensatz_speichern, ' +
-      'datensatz_ausgabe, artikel_ueberschrift ' +
+      'datensatz_ausgabe, artikel_ueberschrift, textzeilen, fenster_logo_an ' +
       'FROM modulart WHERE kuerzel = :kuerzel', Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -652,9 +659,70 @@ begin
     Art.Speichern := Wahr(Zeile.Values['datensatz_speichern']);
     Art.Ausgabe := Wahr(Zeile.Values['datensatz_ausgabe']);
     Art.ArtikelUeberschrift := Zeile.Values['artikel_ueberschrift'];
+    Art.Textzeilen := StrToIntDef(Zeile.Values['textzeilen'], 3);
+    if Art.Textzeilen < 1 then
+      Art.Textzeilen := 3;
+    Art.LogoAn := Wahr(Zeile.Values['fenster_logo_an']);
     Result := Art.Id > 0;
   finally
     Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+procedure BelegartBereichSetzen(Id: Integer; const Bereich: string; Offen: Boolean);
+var
+  Spalte, An: string;
+  Parameter: TStringList;
+begin
+  if not Bereit or (Id <= 0) then
+    Exit;
+  if Bereich = 'logo' then
+    Spalte := 'fenster_logo_an'
+  else if Bereich = 'kopf' then
+    Spalte := 'fenster_kopf_an'
+  else if Bereich = 'intern' then
+    Spalte := 'fenster_intern_an'
+  else if Bereich = 'summe' then
+    Spalte := 'fenster_summe_an'
+  else if Bereich = 'fuss' then
+    Spalte := 'fenster_fuss_an'
+  else
+    Exit;
+  if Offen then
+    An := '1'
+  else
+    An := '0';
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Id);
+    Parameter.Values['an'] := An;
+    PlanlosDB.Ausfuehren(
+      'UPDATE modulart SET ' + Spalte + ' = :an WHERE id = :id', Parameter);
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure BelegartGroesseSetzen(const Kuerzel: string;
+  Links, Oben, Breite, Hoehe: Integer);
+var
+  Parameter: TStringList;
+begin
+  if not Bereit or (Kuerzel = '') then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['kuerzel'] := Kuerzel;
+    Parameter.Values['links'] := IntToStr(Links);
+    Parameter.Values['oben'] := IntToStr(Oben);
+    Parameter.Values['breite'] := IntToStr(Breite);
+    Parameter.Values['hoehe'] := IntToStr(Hoehe);
+    PlanlosDB.Ausfuehren(
+      'UPDATE modulart SET fenster_links = :links, fenster_oben = :oben, ' +
+      'fenster_breite = :breite, fenster_hoehe = :hoehe WHERE kuerzel = :kuerzel',
+      Parameter);
+  finally
     Parameter.Free;
   end;
 end;

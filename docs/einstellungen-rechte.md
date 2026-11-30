@@ -1,7 +1,48 @@
 # Einstellungen und Rechte
 
-Stand: November 2026. Die acht Punkte unten sind entschieden.
-Paket 1 (Sichtbarkeit) wird danach gebaut. Paket 2 und 3 bleiben Plan.
+Stand: November 2026, ergänzt mit v0.23.0.
+Die acht Punkte unten sind entschieden. Punkt 1 (eine Zeile
+Artikel aussuchen je Belegart) gilt seit v0.23.0 nicht mehr:
+die Aussuch-Einstellungen gehören zur Artikelgruppe.
+Paket 2 und 3 bleiben Plan und setzen auf die drei Orte auf.
+
+## Drei Orte ab v0.23.0
+
+Es gibt drei Einstellungsorte. Jeder Eintrag ist eine Zeile.
+
+| Ort | Zeile | Strg+F6 öffnet |
+| --- | --- | --- |
+| Belegart | eine Zeile in `modulart` | im Beleg diese Belegart |
+| Artikelgruppe | die vorhandene Maske | in Artikel aussuchen die gewählte Gruppe |
+| Stücklistengruppe | eine Zeile in `stuecklistengruppe` | in der Stückliste die gewählte Gruppe |
+
+Die Belegart ist das Gehirn des Belegs: Bereiche, Klappzustand,
+Fensterort und -größe, Textzeilen, MwSt, Druckvorlage, Empfänger
+und die Befehle Neu, Kopieren, Ändern, Löschen, Suchen, Speichern,
+Ausgabe. Das Hauptfenster hat keine eigenen Einstellungen.
+
+Die Stücklistengruppe trägt die Schalter für Gewicht und Stunden
+und ob die enthaltenen Artikel im Beleg und im Ausdruck stehen.
+Die Artikelgruppe behält ihre bisherige Maske. Strg+F6 dort öffnet
+genau diese Gruppe.
+
+Fenstergrößen: die des Belegs liegt auf der Belegart, weil ein
+Belegfenster immer zu einer Belegart gehört. Die Aussuchfenster
+zeigen mehrere Gruppen nacheinander in demselben Fenster, deshalb
+bleibt ihre Größe vorerst an `fenstereinstellung`. Eine Größe je
+Gruppe würde das Fenster bei jedem Gruppenwechsel springen lassen.
+
+`fenstereinstellung` und `fensterelement` bleiben. Suche,
+Datenbankpflege, Nachschlage und die Knopf-Sichtbarkeit lesen sie
+noch. Vor dem Umbau kopiert Schema 23 die Beleg-Werte (Lage, wenn
+gespeichert, Textzeilen, Klappzustand) auf die Belegart und die
+Stücklisten-Schalter auf jede Stücklistengruppe. Sicherung
+`planlos-vor-23`. Die alten Zeilen werden nicht gelöscht, damit
+nichts verloren geht, was der neue Ort noch nicht abbildet.
+
+Paket 2 (Rechte) soll später an diesen drei Orten ansetzen: ein
+Recht nimmt weg, es blendet nichts wieder ein. Was hier fehlt, ist
+im Bericht zu v0.23.0 genannt.
 
 Zwei Dinge bleiben getrennt. Die Einstellung sagt, wie ein Fenster
 aussieht. Das Recht sagt, was eine Person tun darf. Beim Öffnen eines
@@ -64,9 +105,8 @@ nicht der Knopf.
 | Fenster | Aufrufkontext | Bedeutung |
 | --- | --- | --- |
 | Beleg | angebot | das Angebotsfenster |
-| Artikel aussuchen | angebot | Artikelwahl in einem Angebot |
-| Artikel aussuchen | rechnung | dieselbe Maske, andere Schalter |
-| Artikel aussuchen | (leer) | Aufruf ohne Beleg, aus den Stammdaten |
+| Artikel aussuchen | Artikelgruppe | ab v0.23.0 die Gruppe, nicht mehr die Belegart |
+| Artikel aussuchen | (leer) | Aufruf ohne gewählte Gruppe |
 
 Eine zweite Zeile nur dort, wo das Fenster wirklich anders ist. Der
 Aufruf aus den Stammdaten hat keine Belegart, deshalb bleibt der

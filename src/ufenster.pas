@@ -32,7 +32,8 @@ function KiLetzterKontext: TKiKontext;
 implementation
 
 uses
-  LCLType, Dialogs, ubenutzer, udatenbank, ufensterdaten, ufenstereinstellung;
+  LCLType, Dialogs, ubenutzer, udatenbank, ufensterdaten, ufenstereinstellung,
+  ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster;
 
 type
   TFensterHaken = class
@@ -297,7 +298,23 @@ begin
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
   Merk := MerkSuchen(Formular);
-  if Merk.Fenster = 'artikel' then
+  if (Merk.Fenster = 'artikel') or (Formular.ClassName = 'THauptfenster') then
+  begin
+    if Formular.ClassName = 'THauptfenster' then
+      ShowMessage('Das Hauptfenster hat keine eigenen Einstellungen.' +
+        LineEnding + 'Strg+F6 im Beleg öffnet die Belegart.');
+    Exit;
+  end;
+  if Merk.Fenster = 'beleg' then
+  begin
+    if not BelegartOeffnen(Merk.Kontext) then
+      ShowMessage('Die Belegart wurde nicht gefunden.');
+    Exit;
+  end;
+  if (Merk.Fenster = 'artikelwahl') and ArtikelwahlEinstellen(Formular) then
+    Exit;
+  if ((Merk.Fenster = 'stueckliste') or (Merk.Fenster = 'stuecklistewahl')) and
+     StueckEinstellen(Formular) then
     Exit;
   FensterSicher(Merk.Fenster, Merk.Kontext);
   if not FensterLesen(Merk.Fenster, Merk.Kontext, Satz) then
@@ -618,6 +635,9 @@ begin
         Formular.Width, Formular.Height, SatzF5, FehlerF5) and
         MeldungErnst(FehlerF5) then
         ShowMessage(FehlerF5);
+      if MerkSuchen(Formular).Fenster = 'beleg' then
+        BelegartGroesseSetzen(MerkSuchen(Formular).Kontext, Formular.Left,
+          Formular.Top, Formular.Width, Formular.Height);
     end;
     Key := 0;
   end

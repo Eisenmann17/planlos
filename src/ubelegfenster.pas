@@ -103,7 +103,7 @@ type
     procedure MenuNeueStueckliste(Sender: TObject);
     procedure MenuOhneVorgabe(Sender: TObject);
     procedure StueckUebernehmen(Index: Integer; const Bezeichnung, Einheit,
-      Positionstext: string; const Zeilen: TStueckZeilen);
+      Positionstext, Gruppe: string; const Zeilen: TStueckZeilen);
     procedure StueckAendern(Sender: TObject);
     procedure SuchenKlick(Sender: TObject);
     procedure KopierenKlick(Sender: TObject);
@@ -140,7 +140,6 @@ type
     FFolgeAngelegt: Boolean;
     function BenutzerName: string;
     function Darf(const Aktion: string): Boolean;
-    function KlappGelesen(const Element: string; Vorgabe: Boolean): Boolean;
     function ZeileNeu: Boolean;
     function ZeileLoeschen: Boolean;
     function Gewaehlt: Integer;
@@ -497,7 +496,7 @@ begin
 end;
 
 procedure TBelegfenster.StueckUebernehmen(Index: Integer; const Bezeichnung,
-  Einheit, Positionstext: string; const Zeilen: TStueckZeilen);
+  Einheit, Positionstext, Gruppe: string; const Zeilen: TStueckZeilen);
 begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
@@ -517,10 +516,12 @@ begin
   FZeilen[Index].EinzelpreisCent := SummeVkCent(Zeilen);
   FZeilen[Index].Text := SummeInText(FZeilen[Index].Text, 'Gewicht: ',
     MilliAlsText(SummeGewichtMilli(Zeilen)) + ' kg',
-    GewichtInBeleg and (SummeGewichtMilli(Zeilen) <> 0));
+    GruppenFlag(Gruppe, 'gewicht_beleg', GewichtInBeleg) and
+    (SummeGewichtMilli(Zeilen) <> 0));
   FZeilen[Index].Text := SummeInText(FZeilen[Index].Text, 'Stunden: ',
     MilliAlsText(SummeStundenMilli(Zeilen)),
-    StundenInBeleg and (SummeStundenMilli(Zeilen) <> 0));
+    GruppenFlag(Gruppe, 'stunden_beleg', StundenInBeleg) and
+    (SummeStundenMilli(Zeilen) <> 0));
   FZeile := Index;
   Gitter;
   SummenZeigen;
@@ -548,7 +549,7 @@ begin
   ZeileAnlegen;
   Index := FZeile;
   StueckUebernehmen(Index, Liste.Bezeichnung, Liste.Einheit, Liste.Positionstext,
-    Liste.Zeilen);
+    Liste.Gruppe, Liste.Zeilen);
 end;
 
 procedure TBelegfenster.MenuNeueStueckliste(Sender: TObject);
@@ -570,7 +571,7 @@ begin
     Exit;
   ZeileAnlegen;
   Index := FZeile;
-  StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, Zeilen);
+  StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, '', Zeilen);
 end;
 
 procedure TBelegfenster.StueckAendern(Sender: TObject);
@@ -595,7 +596,7 @@ begin
     Positionstext := '';
   Zeilen := FZeilen[Index].Unterzeilen;
   if StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Positionstext, Zeilen) then
-    StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, Zeilen);
+    StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, '', Zeilen);
 end;
 
 procedure TBelegfenster.MenuOhneVorgabe(Sender: TObject);
@@ -655,30 +656,13 @@ begin
     FensterMerken(Self, 'beleg', FArt.Kuerzel);
 end;
 
-function TBelegfenster.KlappGelesen(const Element: string; Vorgabe: Boolean): Boolean;
-var
-  Zustand: string;
-begin
-  Zustand := ElementZustand('beleg', FArt.Kuerzel, Element);
-  if Zustand = 'auf' then
-    Result := True
-  else if Zustand = 'zu' then
-    Result := False
-  else
-    Result := Vorgabe;
-end;
-
 procedure TBelegfenster.KlappenLesen;
 begin
-  FLogoOffen := KlappGelesen('klapp_logo', False);
-  FKopfOffen := KlappGelesen('klapp_kopf',
-    KlappOffen(BenutzerName, FArt.Id, 'kopf', FArt.KopfAn));
-  FInternOffen := KlappGelesen('klapp_intern',
-    KlappOffen(BenutzerName, FArt.Id, 'intern', FArt.InternAn));
-  FSummeOffen := KlappGelesen('klapp_summe',
-    KlappOffen(BenutzerName, FArt.Id, 'summe', FArt.SummeAn));
-  FFussOffen := KlappGelesen('klapp_fuss',
-    KlappOffen(BenutzerName, FArt.Id, 'fuss', FArt.FussAn));
+  FLogoOffen := FArt.LogoAn;
+  FKopfOffen := FArt.KopfAn;
+  FInternOffen := FArt.InternAn;
+  FSummeOffen := FArt.SummeAn;
+  FFussOffen := FArt.FussAn;
 end;
 
 procedure TBelegfenster.Klappe(const Bereich: string);
@@ -718,11 +702,17 @@ begin
     FFussOffen := not FFussOffen;
     Offen := FFussOffen;
   end;
-  KlappMerken(BenutzerName, FArt.Id, Bereich, Offen);
-  if Offen then
-    ElementSetzen('beleg', FArt.Kuerzel, 'klapp_' + Bereich, 'auf')
-  else
-    ElementSetzen('beleg', FArt.Kuerzel, 'klapp_' + Bereich, 'zu');
+  BelegartBereichSetzen(FArt.Id, Bereich, Offen);
+  if Bereich = 'logo' then
+    FArt.LogoAn := Offen
+  else if Bereich = 'kopf' then
+    FArt.KopfAn := Offen
+  else if Bereich = 'intern' then
+    FArt.InternAn := Offen
+  else if Bereich = 'summe' then
+    FArt.SummeAn := Offen
+  else if Bereich = 'fuss' then
+    FArt.FussAn := Offen;
   Anordnen;
 end;
 
@@ -969,7 +959,7 @@ var
   i: Integer;
 begin
   if FArt.Kuerzel <> '' then
-    FMindestZeilen := TextzeilenLesen('beleg', FArt.Kuerzel);
+    FMindestZeilen := FArt.Textzeilen;
   if (EditPosText <> nil) and EditPosText.Visible then
     TextfeldSpeichern;
   if EditPosText <> nil then
@@ -1247,9 +1237,8 @@ begin
   for i := 0 to Screen.FormCount - 1 do
     if Screen.Forms[i].ClassName = 'THauptfenster' then
       HauptDa := True;
-  if FensterLesen('beleg', FArt.Kuerzel, Satz) and (Satz.Breite > 40) and
-     (Satz.Hoehe > 40) then
-    SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe)
+  if (FArt.Breite > 40) and (FArt.Hoehe > 40) then
+    SetBounds(FArt.Links, FArt.Oben, FArt.Breite, FArt.Hoehe)
   else if HauptDa then
   begin
     Width := Breite;
@@ -1374,7 +1363,7 @@ procedure TBelegfenster.FormZeigen(Sender: TObject);
 begin
   FensterSicher('beleg', FArt.Kuerzel);
   FensterSicher('artikelwahl', FArt.Kuerzel);
-  FMindestZeilen := TextzeilenLesen('beleg', FArt.Kuerzel);
+  FMindestZeilen := FArt.Textzeilen;
   KiKontextSetzen(Self, 'beleg', IntToStr(FKopf.Id));
   LageSetzen;
   Application.QueueAsyncCall(@LageNachziehen, 0);

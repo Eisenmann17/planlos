@@ -16,14 +16,15 @@ uses
   LCLType, Dialogs;
 
 function ArtikelWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
+function ArtikelwahlEinstellen(Formular: TCustomForm): Boolean;
 
 implementation
 
 {$R *.lfm}
 
 uses
-  udatenbank, ufenster, ufensterdaten, uartikel, uartikelfenster, usuche,
-  ubenutzer;
+  udatenbank, ufenster, ufensterdaten, uartikel, uartikelfenster, uartikelgruppe,
+  usuche, ubenutzer;
 
 type
   TArtikelWahl = class(TForm)
@@ -615,6 +616,26 @@ begin
     LoeschenKlick(nil);
     Key := 0;
   end;
+end;
+
+function ArtikelwahlEinstellen(Formular: TCustomForm): Boolean;
+var
+  Wahl: TArtikelWahl;
+  GruppeId: Int64;
+begin
+  Result := Formular is TArtikelWahl;
+  if not Result then
+    Exit;
+  Wahl := TArtikelWahl(Formular);
+  GruppeId := 0;
+  if (Wahl.GridGruppe.Row >= 1) and (Wahl.GridGruppe.Row <= Length(Wahl.FGruppen)) then
+    GruppeId := Wahl.FGruppen[Wahl.GridGruppe.Row - 1];
+  if GruppeId <= 0 then
+  begin
+    ShowMessage('Bitte links eine Artikelgruppe wählen.');
+    Exit;
+  end;
+  GruppeBearbeiten(GruppeId);
 end;
 
 end.

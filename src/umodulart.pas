@@ -37,6 +37,8 @@ type
     InternAn: Boolean;
     SummeAn: Boolean;
     FussAn: Boolean;
+    LogoAn: Boolean;
+    Textzeilen: Integer;
     ZeigeProjekt: Boolean;
     ZeigeInternAdresse: Boolean;
     ZeigeBezeichnung: Boolean;
@@ -125,6 +127,10 @@ begin
   Parameter.Values['intern_an'] := Bit(Art.InternAn);
   Parameter.Values['summe_an'] := Bit(Art.SummeAn);
   Parameter.Values['fuss_an'] := Bit(Art.FussAn);
+  Parameter.Values['logo_an'] := Bit(Art.LogoAn);
+  if Art.Textzeilen < 1 then
+    Art.Textzeilen := 3;
+  Parameter.Values['textzeilen'] := IntToStr(Art.Textzeilen);
   Parameter.Values['z_projekt'] := Bit(Art.ZeigeProjekt);
   Parameter.Values['z_adresse'] := Bit(Art.ZeigeInternAdresse);
   Parameter.Values['z_bez'] := Bit(Art.ZeigeBezeichnung);
@@ -173,7 +179,8 @@ begin
       'kopf_bearbeiter, kopf_zeichen, kopftext_an, fusstext_an, kopf_zeichen_text, ' +
       'artikel_ueberschrift, datensatz_neu, datensatz_kopieren, datensatz_aendern, ' +
       'datensatz_loeschen, datensatz_suchen, datensatz_speichern, datensatz_ausgabe, ' +
-      'mwst, mwst_satz, druckvorlage_id FROM modulart WHERE id = :id',
+      'mwst, mwst_satz, druckvorlage_id, textzeilen, fenster_logo_an ' +
+      'FROM modulart WHERE id = :id',
       Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -223,6 +230,10 @@ begin
     Art.Mwst := Wahr(Zeile.Values['mwst']);
     Art.MwstSatz := StrToIntDef(Zeile.Values['mwst_satz'], 19);
     Art.DruckvorlageId := StrToInt64Def(Zeile.Values['druckvorlage_id'], 0);
+    Art.Textzeilen := StrToIntDef(Zeile.Values['textzeilen'], 3);
+    if Art.Textzeilen < 1 then
+      Art.Textzeilen := 3;
+    Art.LogoAn := Wahr(Zeile.Values['fenster_logo_an']);
     Result := True;
   finally
     Zeile.Free;
@@ -288,13 +299,15 @@ begin
         'kopftext_an, fusstext_an, kopf_zeichen_text, artikel_ueberschrift, ' +
         'datensatz_neu, datensatz_kopieren, datensatz_aendern, datensatz_loeschen, ' +
         'datensatz_suchen, datensatz_speichern, datensatz_ausgabe, mwst, mwst_satz, ' +
-        'druckvorlage_id, nummer_naechste) VALUES (:kuerzel, :name, :beschreibung, ' +
+        'druckvorlage_id, textzeilen, fenster_logo_an, nummer_naechste) ' +
+        'VALUES (:kuerzel, :name, :beschreibung, ' +
         ':kreis, :maske, :beschriftung, :aktiv, :sortierung, :links, :oben, :breite, ' +
         ':hoehe, :kopf, :intern, :positionen, :summe, :fuss, :kopf_an, :intern_an, ' +
         ':summe_an, :fuss_an, :z_projekt, :z_adresse, :z_bez, :z_gruppe, :z_notiz, ' +
         ':z_kopfadr, :z_nr, :z_datum, :z_bearbeiter, :z_zeichen, :z_kopftext, ' +
         ':z_fusstext, :zeichen, :ueberschrift, :neu, :kopieren, :aendern, :loeschen, ' +
-        ':suchen, :speichern, :ausgabe, :mwst, :satz, NULLIF(:vorlage, ''0''), 1)',
+        ':suchen, :speichern, :ausgabe, :mwst, :satz, NULLIF(:vorlage, ''0''), ' +
+        ':textzeilen, :logo_an, 1)',
         Parameter);
       Art.Id := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
     end
@@ -319,7 +332,8 @@ begin
       'datensatz_kopieren = :kopieren, datensatz_aendern = :aendern, ' +
       'datensatz_loeschen = :loeschen, datensatz_suchen = :suchen, ' +
       'datensatz_speichern = :speichern, datensatz_ausgabe = :ausgabe, mwst = :mwst, ' +
-      'mwst_satz = :satz, druckvorlage_id = NULLIF(:vorlage, ''0'') WHERE id = :id',
+      'mwst_satz = :satz, druckvorlage_id = NULLIF(:vorlage, ''0''), ' +
+      'textzeilen = :textzeilen, fenster_logo_an = :logo_an WHERE id = :id',
       Parameter) < 1 then
     begin
       Fehler := 'Die Belegart wurde nicht gespeichert.';
