@@ -1,11 +1,11 @@
 object StuecklisteFenster: TStuecklisteFenster
-  Left = 120
-  Height = 560
-  Top = 40
-  Width = 920
-  Caption = 'Stücklisten'
-  ClientHeight = 560
-  ClientWidth = 920
+  Left = 140
+  Height = 480
+  Top = 60
+  Width = 760
+  Caption = 'Stückliste'
+  ClientHeight = 480
+  ClientWidth = 760
   Color = clBtnFace
   Font.Color = clWindowText
   Font.Height = -11
@@ -14,18 +14,17 @@ object StuecklisteFenster: TStuecklisteFenster
   Position = poScreenCenter
   OnCreate = FormErzeugen
   OnKeyDown = FormKeyDown
-  OnResize = FormGroesse
   OnShow = FormZeigen
   object PanelKnopf: TPanel
     Left = 0
     Height = 40
-    Top = 520
-    Width = 920
+    Top = 440
+    Width = 760
     Align = alBottom
     BevelOuter = bvNone
     Caption = ''
     ClientHeight = 40
-    ClientWidth = 920
+    ClientWidth = 760
     TabOrder = 0
     object LabelEsc: TLabel
       Left = 8
@@ -44,12 +43,12 @@ object StuecklisteFenster: TStuecklisteFenster
       Top = 16
       Width = 92
       Cancel = True
-      Caption = 'schließen'
+      Caption = 'abbrechen'
       OnClick = AbbrechenKlick
       TabOrder = 0
     end
     object LabelF10: TLabel
-      Left = 816
+      Left = 656
       Height = 14
       Top = 0
       Width = 92
@@ -61,7 +60,7 @@ object StuecklisteFenster: TStuecklisteFenster
       ParentFont = False
     end
     object ButtonSpeichern: TButton
-      Left = 816
+      Left = 656
       Height = 22
       Top = 16
       Width = 92
@@ -71,243 +70,140 @@ object StuecklisteFenster: TStuecklisteFenster
       TabOrder = 1
     end
   end
-  object PanelGruppe: TPanel
+  object PanelZeile: TPanel
     Left = 0
-    Height = 520
-    Top = 0
-    Width = 200
-    Align = alLeft
+    Height = 40
+    Top = 400
+    Width = 760
+    Align = alBottom
     BevelOuter = bvNone
     Caption = ''
-    ClientHeight = 520
-    ClientWidth = 200
+    ClientHeight = 40
+    ClientWidth = 760
     TabOrder = 1
-    object PanelGruppenKnopf: TPanel
-      Left = 0
-      Height = 40
-      Top = 480
-      Width = 200
-      Align = alBottom
-      BevelOuter = bvNone
-      Caption = ''
-      ClientHeight = 40
-      ClientWidth = 200
-      TabOrder = 0
-      object ButtonGruppen: TButton
-        Left = 8
-        Height = 22
-        Top = 12
-        Width = 184
-        Caption = 'Stücklistengruppen pflegen'
-        OnClick = GruppenKlick
-        TabOrder = 0
-      end
-    end
-    object GridGruppe: TStringGrid
-      Left = 0
-      Height = 480
+    object LabelF2: TLabel
+      Left = 8
+      Height = 14
       Top = 0
-      Width = 200
-      Align = alClient
-      ColCount = 1
-      FixedCols = 0
-      RowCount = 2
-      Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRowSelect, goColSizing, goThumbTracking]
+      Width = 72
+      Alignment = taCenter
+      AutoSize = False
+      Caption = 'F2'
+      Font.Color = clTeal
+      ParentFont = False
+    end
+    object ButtonNeu: TButton
+      Left = 8
+      Height = 22
+      Top = 16
+      Width = 72
+      Caption = 'Neu'
+      OnClick = ZeileKlick
+      TabOrder = 0
+    end
+    object LabelF8: TLabel
+      Left = 88
+      Height = 14
+      Top = 0
+      Width = 72
+      Alignment = taCenter
+      AutoSize = False
+      Caption = 'F8'
+      Font.Color = clTeal
+      ParentFont = False
+    end
+    object ButtonLoeschen: TButton
+      Left = 88
+      Height = 22
+      Top = 16
+      Width = 72
+      Caption = 'Löschen'
+      OnClick = ZeileWegKlick
       TabOrder = 1
-      OnClick = GruppeKlick
+    end
+    object ButtonHoch: TButton
+      Left = 176
+      Height = 22
+      Top = 16
+      Width = 88
+      Caption = 'nach oben'
+      OnClick = HochKlick
+      TabOrder = 2
+    end
+    object ButtonRunter: TButton
+      Left = 272
+      Height = 22
+      Top = 16
+      Width = 96
+      Caption = 'nach unten'
+      OnClick = RunterKlick
+      TabOrder = 3
     end
   end
-  object PanelRechts: TPanel
-    Left = 200
-    Height = 520
-    Top = 0
-    Width = 720
-    Align = alClient
-    BevelOuter = bvNone
-    Caption = ''
-    ClientHeight = 520
-    ClientWidth = 720
+  object LabelName: TLabel
+    Left = 8
+    Height = 15
+    Top = 8
+    Width = 32
+    Caption = 'Name'
+  end
+  object EditName: TEdit
+    Left = 96
+    Height = 21
+    Top = 4
+    Width = 280
     TabOrder = 2
-    object GridListen: TStringGrid
-      Left = 0
-      Height = 150
-      Top = 0
-      Width = 720
-      Align = alTop
-      ColCount = 1
-      FixedCols = 0
-      RowCount = 2
-      Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRowSelect, goColSizing, goThumbTracking]
-      TabOrder = 0
-      OnClick = AuswahlKlick
-    end
-    object PanelMaske: TPanel
-      Left = 0
-      Height = 370
-      Top = 150
-      Width = 720
-      Align = alClient
-      BevelOuter = bvNone
-      Caption = ''
-      ClientHeight = 370
-      ClientWidth = 720
-      TabOrder = 1
-      object LabelName: TLabel
-        Left = 8
-        Height = 15
-        Top = 8
-        Width = 32
-        Caption = 'Name'
-      end
-      object EditName: TEdit
-        Left = 88
-        Height = 21
-        Top = 4
-        Width = 280
-        TabOrder = 0
-      end
-      object LabelEinheit: TLabel
-        Left = 380
-        Height = 15
-        Top = 8
-        Width = 78
-        Caption = 'Verkaufseinheit'
-      end
-      object EditEinheit: TEdit
-        Left = 468
-        Height = 21
-        Top = 4
-        Width = 100
-        TabOrder = 1
-      end
-      object LabelSumme: TLabel
-        Left = 580
-        Height = 15
-        Top = 8
-        Width = 130
-        Caption = 'Summe'
-      end
-      object LabelText: TLabel
-        Left = 8
-        Height = 15
-        Top = 32
-        Width = 72
-        Caption = 'Positionstext'
-      end
-      object MemoText: TMemo
-        Left = 88
-        Height = 48
-        Top = 28
-        Width = 620
-        Anchors = [akTop, akLeft, akRight]
-        ScrollBars = ssVertical
-        TabOrder = 2
-        WantReturns = True
-        WordWrap = True
-      end
-      object PanelZeile: TPanel
-        Left = 0
-        Height = 40
-        Top = 330
-        Width = 720
-        Align = alBottom
-        BevelOuter = bvNone
-        Caption = ''
-        ClientHeight = 40
-        ClientWidth = 720
-        TabOrder = 3
-        object LabelF2: TLabel
-          Left = 8
-          Height = 14
-          Top = 0
-          Width = 72
-          Alignment = taCenter
-          AutoSize = False
-          Caption = 'F2'
-          Font.Color = clTeal
-          ParentFont = False
-        end
-        object ButtonNeu: TButton
-          Left = 8
-          Height = 22
-          Top = 16
-          Width = 72
-          Caption = 'Neu'
-          OnClick = ZeileKlick
-          TabOrder = 0
-        end
-        object LabelF6: TLabel
-          Left = 88
-          Height = 14
-          Top = 0
-          Width = 72
-          Alignment = taCenter
-          AutoSize = False
-          Caption = 'F6'
-          Font.Color = clTeal
-          ParentFont = False
-        end
-        object ButtonAendern: TButton
-          Left = 88
-          Height = 22
-          Top = 16
-          Width = 72
-          Caption = 'Ändern'
-          OnClick = AendernKlick
-          TabOrder = 1
-        end
-        object LabelF8: TLabel
-          Left = 168
-          Height = 14
-          Top = 0
-          Width = 72
-          Alignment = taCenter
-          AutoSize = False
-          Caption = 'F8'
-          Font.Color = clTeal
-          ParentFont = False
-        end
-        object ButtonLoeschen: TButton
-          Left = 168
-          Height = 22
-          Top = 16
-          Width = 72
-          Caption = 'Löschen'
-          OnClick = ZeileWegKlick
-          TabOrder = 2
-        end
-        object ButtonHoch: TButton
-          Left = 256
-          Height = 22
-          Top = 16
-          Width = 72
-          Caption = 'nach oben'
-          OnClick = HochKlick
-          TabOrder = 3
-        end
-        object ButtonRunter: TButton
-          Left = 336
-          Height = 22
-          Top = 16
-          Width = 80
-          Caption = 'nach unten'
-          OnClick = RunterKlick
-          TabOrder = 4
-        end
-      end
-      object GridZeilen: TStringGrid
-        Left = 8
-        Height = 240
-        Top = 84
-        Width = 704
-        Anchors = [akTop, akLeft, akRight, akBottom]
-        ColCount = 6
-        FixedCols = 0
-        RowCount = 2
-        Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goColSizing, goEditing, goTabs, goThumbTracking]
-        TabOrder = 4
-        OnEditingDone = ZelleFertig
-      end
-    end
+  end
+  object LabelEinheit: TLabel
+    Left = 388
+    Height = 15
+    Top = 8
+    Width = 78
+    Caption = 'Verkaufseinheit'
+  end
+  object EditEinheit: TEdit
+    Left = 476
+    Height = 21
+    Top = 4
+    Width = 100
+    TabOrder = 3
+  end
+  object LabelSumme: TLabel
+    Left = 96
+    Height = 15
+    Top = 88
+    Width = 200
+    Caption = 'Summe'
+  end
+  object LabelText: TLabel
+    Left = 8
+    Height = 15
+    Top = 32
+    Width = 72
+    Caption = 'Positionstext'
+  end
+  object MemoText: TMemo
+    Left = 96
+    Height = 52
+    Top = 28
+    Width = 648
+    Anchors = [akTop, akLeft, akRight]
+    ScrollBars = ssVertical
+    TabOrder = 4
+    WantReturns = True
+    WordWrap = True
+  end
+  object GridZeilen: TStringGrid
+    Left = 8
+    Height = 300
+    Top = 108
+    Width = 744
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    ColCount = 6
+    FixedCols = 0
+    RowCount = 2
+    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goColSizing, goEditing, goTabs, goThumbTracking]
+    TabOrder = 5
+    OnEditingDone = ZelleFertig
   end
 end

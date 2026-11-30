@@ -297,7 +297,7 @@ begin
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
   Merk := MerkSuchen(Formular);
-  if Merk.Fenster = 'artikel' then
+  if (Merk.Fenster = 'artikel') or (Merk.Fenster = 'stueckliste') then
     Exit;
   FensterSicher(Merk.Fenster, Merk.Kontext);
   if not FensterLesen(Merk.Fenster, Merk.Kontext, Satz) then
@@ -315,7 +315,8 @@ begin
     if EinstellungenZeigen(EinstellungsTitel(Merk.Fenster, Merk.Kontext), Satz,
       Admin, Namen, Formular) then
     begin
-      if (Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') then
+      if (Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') or
+         (Merk.Fenster = 'stuecklistewahl') then
         SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
       SpaltenAnwenden(Formular, Satz.Spalten);
     end;
@@ -333,6 +334,10 @@ begin
     Result := 'Einstellungen für Artikel aussuchen, Stammdaten'
   else if Fenster = 'artikelwahl' then
     Result := 'Einstellungen für Artikel aussuchen, Beleg'
+  else if (Fenster = 'stuecklistewahl') and (Kontext = '') then
+    Result := 'Einstellungen für Stückliste aussuchen, Stammdaten'
+  else if Fenster = 'stuecklistewahl' then
+    Result := 'Einstellungen für Stückliste aussuchen, Beleg'
   else if (Fenster = 'suche') and (Kontext = 'artikelgruppe') then
     Result := 'Einstellungen für Artikelgruppe aussuchen'
   else if (Fenster = 'nachschlage') and (Kontext = 'artikelgruppe') then
@@ -368,6 +373,14 @@ begin
     if Kontrolle = 'PanelKi' then Exit('ki');
   end
   else if Fenster = 'artikelwahl' then
+  begin
+    if Kontrolle = 'ButtonNeu' then Exit('neu');
+    if Kontrolle = 'ButtonAendern' then Exit('aendern');
+    if Kontrolle = 'ButtonKopieren' then Exit('kopieren');
+    if Kontrolle = 'ButtonLoeschen' then Exit('loeschen');
+    if Kontrolle = 'ButtonGruppen' then Exit('gruppen');
+  end
+  else if Fenster = 'stuecklistewahl' then
   begin
     if Kontrolle = 'ButtonNeu' then Exit('neu');
     if Kontrolle = 'ButtonAendern' then Exit('aendern');

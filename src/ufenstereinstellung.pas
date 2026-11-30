@@ -492,6 +492,13 @@ begin
           Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
     if Liste.Count > 0 then
       ElementeSchreiben('artikelwahl', Kontext, Liste);
+    Liste.Clear;
+    for i := 0 to High(Schalter) do
+      if Schalter[i].HelpKeyword = 'stuecklistewahl' then
+        Liste.Add(Copy(Schalter[i].Hint, 1, Pos('|', Schalter[i].Hint) - 1) + '=' +
+          Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
+    if Liste.Count > 0 then
+      ElementeSchreiben('stuecklistewahl', Kontext, Liste);
   finally
     Liste.Free;
   end;
@@ -721,13 +728,26 @@ begin
     SichtWahl := TTabSheet.Create(Form);
     SichtWahl.PageControl := Seiten;
     SichtWahl.Caption := 'Artikel aussuchen';
-    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'artikelwahl') then
+    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'artikelwahl') or
+       (Satz.Fenster = 'stuecklistewahl') then
     begin
-      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'neu', 16, 16, 110);
-      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'aendern', 134, 16, 110);
-      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'kopieren', 252, 16, 110);
-      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'loeschen', 370, 16, 110);
-      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'gruppen', 16, 56, 200);
+      if Satz.Fenster = 'stuecklistewahl' then
+      begin
+        SichtWahl.Caption := 'Stückliste aussuchen';
+        SchalterAuf(Form, SichtWahl, 'stuecklistewahl', 'neu', 16, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'stuecklistewahl', 'aendern', 134, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'stuecklistewahl', 'kopieren', 252, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'stuecklistewahl', 'loeschen', 370, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'stuecklistewahl', 'gruppen', 16, 56, 220);
+      end
+      else
+      begin
+        SchalterAuf(Form, SichtWahl, 'artikelwahl', 'neu', 16, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'artikelwahl', 'aendern', 134, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'artikelwahl', 'kopieren', 252, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'artikelwahl', 'loeschen', 370, 16, 110);
+        SchalterAuf(Form, SichtWahl, 'artikelwahl', 'gruppen', 16, 56, 200);
+      end;
     end
     else
       SeiteGrau(SichtWahl, 'Die Artikelsicht gilt im Beleg und beim Aussuchen.');
@@ -798,7 +818,7 @@ begin
     Seiten.ActivePage := FensterBlatt;
     if Satz.Fenster = 'beleg' then
       Seiten.ActivePage := SichtBeleg
-    else if Satz.Fenster = 'artikelwahl' then
+    else if (Satz.Fenster = 'artikelwahl') or (Satz.Fenster = 'stuecklistewahl') then
       Seiten.ActivePage := SichtWahl;
     Result := Form.ShowModal = mrOk;
     if Result then

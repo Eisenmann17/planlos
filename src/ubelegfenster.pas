@@ -448,7 +448,7 @@ begin
     ShowMessage('Dafür fehlt das Recht.');
     Exit;
   end;
-  if not StuecklisteWaehlen(Id) then
+  if not StuecklisteWaehlen(Id, FArt.Kuerzel) then
     Exit;
   if not StuecklisteLaden(Id, Liste) then
   begin

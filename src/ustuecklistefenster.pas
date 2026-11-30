@@ -1,6 +1,6 @@
 unit ustuecklistefenster;
 
-{ Stücklisten pflegen und an einer Belegposition nachrechnen.
+{ Stückliste aussuchen wie Artikel aussuchen, ändern in der eigenen Maske.
   Copyright (C) 2026 Günther Stadtler
   Lizenz: GNU GPL, Version 3. Text in der Datei LICENSE. }
 
@@ -20,13 +20,13 @@ type
     ButtonAbbrechen: TButton;
     LabelF10: TLabel;
     ButtonSpeichern: TButton;
-    PanelGruppe: TPanel;
-    PanelGruppenKnopf: TPanel;
-    ButtonGruppen: TButton;
-    GridGruppe: TStringGrid;
-    PanelRechts: TPanel;
-    GridListen: TStringGrid;
-    PanelMaske: TPanel;
+    PanelZeile: TPanel;
+    LabelF2: TLabel;
+    ButtonNeu: TButton;
+    LabelF8: TLabel;
+    ButtonLoeschen: TButton;
+    ButtonHoch: TButton;
+    ButtonRunter: TButton;
     LabelName: TLabel;
     EditName: TEdit;
     LabelEinheit: TLabel;
@@ -34,25 +34,11 @@ type
     LabelSumme: TLabel;
     LabelText: TLabel;
     MemoText: TMemo;
-    PanelZeile: TPanel;
-    LabelF2: TLabel;
-    ButtonNeu: TButton;
-    LabelF6: TLabel;
-    ButtonAendern: TButton;
-    LabelF8: TLabel;
-    ButtonLoeschen: TButton;
-    ButtonHoch: TButton;
-    ButtonRunter: TButton;
     GridZeilen: TStringGrid;
     procedure FormErzeugen(Sender: TObject);
     procedure FormZeigen(Sender: TObject);
-    procedure FormGroesse(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure GruppenKlick(Sender: TObject);
-    procedure GruppeKlick(Sender: TObject);
-    procedure AuswahlKlick(Sender: TObject);
     procedure ZeileKlick(Sender: TObject);
-    procedure AendernKlick(Sender: TObject);
     procedure ZeileWegKlick(Sender: TObject);
     procedure HochKlick(Sender: TObject);
     procedure RunterKlick(Sender: TObject);
@@ -60,22 +46,15 @@ type
     procedure AbbrechenKlick(Sender: TObject);
     procedure ZelleFertig(Sender: TObject);
   private
-    FGruppen: array of string;
-    FIds: array of Int64;
     FId: Int64;
     FGruppe: string;
     FZeilen: TStueckZeilen;
     FNurZeilen: Boolean;
     FFuellen: Boolean;
-    procedure GruppenLaden;
-    procedure ListeLaden;
     procedure Gitter;
     procedure SummeZeigen;
     procedure AusMaske;
-    procedure InMaske(const Liste: TStueckliste);
-    procedure Leeren;
     procedure Verschieben(Delta: Integer);
-    function GewaehlteGruppe(out Gruppenname: string; out Alle: Boolean): Boolean;
   public
     procedure FuerZeilen(const Bezeichnung, Einheit: string;
       const Zeilen: TStueckZeilen);
@@ -84,7 +63,8 @@ type
   end;
 
 procedure StuecklisteStammZeigen;
-function StuecklisteWaehlen(out Id: Int64): Boolean;
+function StuecklisteWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
+function StuecklisteBearbeiten(Id: Int64; const Gruppe: string): Int64;
 function StuecklisteZeilenBearbeiten(var Bezeichnung, Einheit, Positionstext: string;
   var Zeilen: TStueckZeilen): Boolean;
 
@@ -93,69 +73,113 @@ implementation
 {$R *.lfm}
 
 uses
-  Math, uartikel, ubeleg, usuche, ufenster;
+  ufenster, ufensterdaten, usuche, ubeleg, uartikel;
 
-procedure StuecklisteStammZeigen;
+type
+  TStueckWahl = class(TForm)
+    procedure Erzeugen(Sender: TObject);
+    procedure Zeigen(Sender: TObject);
+    procedure Groesse(Sender: TObject);
+    procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure GruppeKlick(Sender: TObject);
+    procedure ListeKlick(Sender: TObject);
+    procedure ListeDoppel(Sender: TObject);
+    procedure NeuKlick(Sender: TObject);
+    procedure KopierenKlick(Sender: TObject);
+    procedure AendernKlick(Sender: TObject);
+    procedure LoeschenKlick(Sender: TObject);
+    procedure GruppenKlick(Sender: TObject);
+    procedure UebernehmenKlick(Sender: TObject);
+    procedure AbbrechenKlick(Sender: TObject);
+  private
+    FKontext: string;
+    FAuswahl: Boolean;
+    FId: Int64;
+    FGruppen: array of string;
+    FIds: array of Int64;
+    FFuellen: Boolean;
+    EditFilter: TEdit;
+    PanelGruppe: TPanel;
+    GridGruppe: TStringGrid;
+    ButtonGruppen: TButton;
+    PanelListe: TPanel;
+    GridListe: TStringGrid;
+    ButtonNeu: TButton;
+    ButtonKopieren: TButton;
+    ButtonAendern: TButton;
+    ButtonLoeschen: TButton;
+    ButtonUebernehmen: TButton;
+    procedure GruppenLaden;
+    procedure ListeLaden;
+    procedure KnoepfeSetzen;
+    function GewaehlteId: Int64;
+    function GewaehlteGruppe(out Gruppenname: string; out Alle: Boolean): Boolean;
+  public
+    property Gewaehlt: Int64 read FId;
+  end;
+
+function WahlZeigen(const Kontext: string; Auswahl: Boolean; out Id: Int64): Boolean;
 var
-  Fenster: TStuecklisteFenster;
+  Fenster: TStueckWahl;
 begin
-  Fenster := TStuecklisteFenster.Create(Application);
+  Id := 0;
+  Fenster := TStueckWahl.CreateNew(Application);
   try
-    Fenster.ShowModal;
+    Fenster.FKontext := Kontext;
+    Fenster.FAuswahl := Auswahl;
+    Fenster.Erzeugen(nil);
+    Fenster.OnShow := @Fenster.Zeigen;
+    Fenster.OnResize := @Fenster.Groesse;
+    Fenster.OnKeyDown := @Fenster.Taste;
+    Fenster.KeyPreview := True;
+    Fenster.Position := poScreenCenter;
+    Fenster.Width := 780;
+    Fenster.Height := 520;
+    Fenster.Caption := 'Stückliste aussuchen';
+    FensterMerken(Fenster, 'stuecklistewahl', Kontext);
+    Result := Fenster.ShowModal = mrOk;
+    if Result then
+      Id := Fenster.Gewaehlt;
   finally
     Fenster.Free;
   end;
 end;
 
-function StuecklisteWaehlen(out Id: Int64): Boolean;
+procedure StuecklisteStammZeigen;
 var
-  Formular: TForm;
-  Liste: TListBox;
-  Knopf, Abbruch: TButton;
-  Namen, Nummern: TStringList;
+  Id: Int64;
 begin
-  Result := False;
-  Id := 0;
-  Namen := TStringList.Create;
-  Nummern := TStringList.Create;
-  Formular := TForm.CreateNew(nil);
+  WahlZeigen('', False, Id);
+end;
+
+function StuecklisteWaehlen(out Id: Int64; const Kontext: string): Boolean;
+begin
+  Result := WahlZeigen(Kontext, True, Id) and (Id > 0);
+end;
+
+function StuecklisteBearbeiten(Id: Int64; const Gruppe: string): Int64;
+var
+  Fenster: TStuecklisteFenster;
+  Liste: TStueckliste;
+begin
+  Result := 0;
+  Fenster := TStuecklisteFenster.Create(Application);
   try
-    StuecklistenHolen(Namen, Nummern);
-    Formular.Caption := 'Stückliste aussuchen';
-    Formular.Position := poDesigned;
-    Formular.Width := 360;
-    Formular.Height := 320;
-    Formular.KeyPreview := True;
-    Liste := TListBox.Create(Formular);
-    Liste.Parent := Formular;
-    Liste.Align := alClient;
-    Liste.Items.Assign(Namen);
-    Abbruch := TButton.Create(Formular);
-    Abbruch.Parent := Formular;
-    Abbruch.Caption := 'abbrechen';
-    Abbruch.Cancel := True;
-    Abbruch.Left := 8;
-    Abbruch.Top := 250;
-    Abbruch.ModalResult := mrCancel;
-    Knopf := TButton.Create(Formular);
-    Knopf.Parent := Formular;
-    Knopf.Caption := 'übernehmen';
-    Knopf.Left := 240;
-    Knopf.Top := 250;
-    Knopf.Width := 100;
-    Knopf.ModalResult := mrOk;
-    Liste.Align := alNone;
-    Liste.SetBounds(8, 8, 340, 230);
-    if (Formular.ShowModal = mrOk) and (Liste.ItemIndex >= 0) and
-       (Liste.ItemIndex < Nummern.Count) then
+    Fenster.FGruppe := Gruppe;
+    if (Id > 0) and StuecklisteLaden(Id, Liste) then
     begin
-      Id := StrToInt64Def(Nummern[Liste.ItemIndex], 0);
-      Result := Id > 0;
+      Fenster.FId := Liste.Id;
+      Fenster.FGruppe := Liste.Gruppe;
+      Fenster.EditName.Text := Liste.Bezeichnung;
+      Fenster.EditEinheit.Text := Liste.Einheit;
+      Fenster.MemoText.Text := Liste.Positionstext;
+      Fenster.FZeilen := Liste.Zeilen;
     end;
+    if Fenster.ShowModal = mrOk then
+      Result := Fenster.FId;
   finally
-    Formular.Free;
-    Nummern.Free;
-    Namen.Free;
+    Fenster.Free;
   end;
 end;
 
@@ -187,81 +211,12 @@ begin
   GridZeilen.Cells[3, 0] := 'EK';
   GridZeilen.Cells[4, 0] := 'Aufschlag';
   GridZeilen.Cells[5, 0] := 'VK';
-  GridZeilen.ColWidths[0] := 180;
+  GridZeilen.ColWidths[0] := 220;
   GridZeilen.ColWidths[1] := 70;
   GridZeilen.ColWidths[2] := 70;
   GridZeilen.ColWidths[3] := 70;
   GridZeilen.ColWidths[4] := 70;
   GridZeilen.ColWidths[5] := 70;
-end;
-
-function TStuecklisteFenster.GewaehlteGruppe(out Gruppenname: string; out Alle: Boolean): Boolean;
-var
-  Zeile: Integer;
-begin
-  Gruppenname := '';
-  Alle := True;
-  Zeile := GridGruppe.Row - 1;
-  Result := (Zeile >= 0) and (Zeile <= High(FGruppen));
-  if not Result then
-    Exit;
-  Alle := FGruppen[Zeile] = #1;
-  if not Alle then
-    Gruppenname := FGruppen[Zeile];
-end;
-
-procedure TStuecklisteFenster.GruppenLaden;
-var
-  Namen: TStringList;
-  i: Integer;
-begin
-  Namen := TStringList.Create;
-  try
-    StueckGruppenHolen(Namen);
-    GridGruppe.RowCount := Namen.Count + 2;
-    GridGruppe.Cells[0, 0] := 'Gruppe';
-    GridGruppe.Cells[0, 1] := 'Alle';
-    SetLength(FGruppen, Namen.Count + 1);
-    FGruppen[0] := #1;
-    for i := 0 to Namen.Count - 1 do
-    begin
-      FGruppen[i + 1] := Namen[i];
-      GridGruppe.Cells[0, i + 2] := Namen[i];
-    end;
-    if GridGruppe.Row < 1 then
-      GridGruppe.Row := 1;
-  finally
-    Namen.Free;
-  end;
-end;
-
-procedure TStuecklisteFenster.ListeLaden;
-var
-  Namen, Nummern: TStringList;
-  i: Integer;
-  Gruppe: string;
-  Alle: Boolean;
-begin
-  Namen := TStringList.Create;
-  Nummern := TStringList.Create;
-  try
-    if not GewaehlteGruppe(Gruppe, Alle) then
-      Alle := True;
-    StuecklistenDerGruppe(Gruppe, Alle, Namen, Nummern);
-    GridListen.RowCount := Max(2, Namen.Count + 1);
-    GridListen.Cells[0, 0] := 'Stückliste';
-    for i := 1 to GridListen.RowCount - 1 do
-      GridListen.Cells[0, i] := '';
-    SetLength(FIds, Nummern.Count);
-    for i := 0 to Nummern.Count - 1 do
-    begin
-      FIds[i] := StrToInt64Def(Nummern[i], 0);
-      GridListen.Cells[0, i + 1] := Namen[i];
-    end;
-  finally
-    Nummern.Free;
-    Namen.Free;
-  end;
 end;
 
 procedure TStuecklisteFenster.Gitter;
@@ -331,34 +286,6 @@ begin
   end;
 end;
 
-procedure TStuecklisteFenster.InMaske(const Liste: TStueckliste);
-begin
-  FId := Liste.Id;
-  FGruppe := Liste.Gruppe;
-  EditName.Text := Liste.Bezeichnung;
-  EditEinheit.Text := Liste.Einheit;
-  MemoText.Text := Liste.Positionstext;
-  FZeilen := Liste.Zeilen;
-  Gitter;
-end;
-
-procedure TStuecklisteFenster.Leeren;
-var
-  Gruppe: string;
-  Alle: Boolean;
-begin
-  FId := 0;
-  if GewaehlteGruppe(Gruppe, Alle) and not Alle then
-    FGruppe := Gruppe
-  else
-    FGruppe := '';
-  EditName.Text := '';
-  EditEinheit.Text := '';
-  MemoText.Text := '';
-  SetLength(FZeilen, 0);
-  Gitter;
-end;
-
 procedure TStuecklisteFenster.FuerZeilen(const Bezeichnung, Einheit: string;
   const Zeilen: TStueckZeilen);
 begin
@@ -381,67 +308,19 @@ end;
 
 procedure TStuecklisteFenster.FormZeigen(Sender: TObject);
 begin
-  PanelGruppe.Width := 200;
-  GruppenLaden;
+  FensterMerken(Self, 'stueckliste', '');
   if FNurZeilen then
   begin
     Caption := 'Stückliste der Position';
-    PanelGruppe.Visible := False;
-    GridListen.Visible := False;
     ButtonSpeichern.Caption := 'übernehmen';
     ButtonAbbrechen.Caption := 'abbrechen';
-    Gitter;
   end
+  else if FId = 0 then
+    Caption := 'Stückliste neu'
   else
-  begin
-    ListeLaden;
-    Leeren;
-  end;
-  FormGroesse(nil);
-end;
-
-procedure TStuecklisteFenster.FormGroesse(Sender: TObject);
-begin
-  if FNurZeilen or not GridListen.Visible then
-    Exit;
-  GridListen.Height := Max(90, PanelRechts.ClientHeight div 3);
-end;
-
-procedure TStuecklisteFenster.GruppenKlick(Sender: TObject);
-var
-  Id: Int64;
-begin
-  ListenWahl('stuecklistengruppe', True, Id);
-  GruppenLaden;
-  ListeLaden;
-end;
-
-procedure TStuecklisteFenster.GruppeKlick(Sender: TObject);
-begin
-  if FNurZeilen then
-    Exit;
-  ListeLaden;
-  Leeren;
-end;
-
-procedure TStuecklisteFenster.AuswahlKlick(Sender: TObject);
-var
-  Liste: TStueckliste;
-  Zeile: Integer;
-begin
-  if FNurZeilen then
-    Exit;
-  Zeile := GridListen.Row - 1;
-  if (Zeile < 0) or (Zeile > High(FIds)) or (FIds[Zeile] = 0) then
-  begin
-    Leeren;
-    Exit;
-  end;
-  if StuecklisteLaden(FIds[Zeile], Liste) then
-  begin
-    InMaske(Liste);
-    KiKontextSetzen(Self, 'stueckliste', IntToStr(FId));
-  end;
+    Caption := 'Stückliste ändern';
+  Gitter;
+  KiKontextSetzen(Self, 'stueckliste', IntToStr(FId));
 end;
 
 procedure TStuecklisteFenster.ZeileKlick(Sender: TObject);
@@ -452,32 +331,14 @@ begin
   Gitter;
   GridZeilen.Row := GridZeilen.RowCount - 1;
   GridZeilen.Col := 0;
-  GridZeilen.SetFocus;
+  if GridZeilen.CanFocus then
+    GridZeilen.SetFocus;
 end;
 
 procedure TStuecklisteFenster.ZeileWegKlick(Sender: TObject);
 var
   Index, i: Integer;
-  Fehler: string;
 begin
-  if ActiveControl = GridListen then
-  begin
-    if FId = 0 then
-    begin
-      Leeren;
-      Exit;
-    end;
-    if MessageDlg('Stückliste löschen?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
-      Exit;
-    if not StuecklisteLoeschen(FId, Fehler) then
-      ShowMessage(Fehler)
-    else
-    begin
-      Leeren;
-      ListeLaden;
-    end;
-    Exit;
-  end;
   AusMaske;
   Index := GridZeilen.Row - 1;
   if (Index < 0) or (Index > High(FZeilen)) then
@@ -488,21 +349,6 @@ begin
     FZeilen[i] := FZeilen[i + 1];
   SetLength(FZeilen, Length(FZeilen) - 1);
   Gitter;
-end;
-
-procedure TStuecklisteFenster.AendernKlick(Sender: TObject);
-begin
-  if ActiveControl = GridListen then
-  begin
-    AuswahlKlick(nil);
-    EditName.SetFocus;
-    Exit;
-  end;
-  if GridZeilen.Row > 0 then
-  begin
-    GridZeilen.SetFocus;
-    GridZeilen.Col := 0;
-  end;
 end;
 
 procedure TStuecklisteFenster.Verschieben(Delta: Integer);
@@ -536,26 +382,21 @@ procedure TStuecklisteFenster.SpeichernKlick(Sender: TObject);
 var
   Liste: TStueckliste;
   Fehler: string;
-  Gruppe: string;
-  Alle: Boolean;
 begin
   AusMaske;
+  if Trim(EditName.Text) = '' then
+  begin
+    ShowMessage('Die Stückliste braucht einen Namen.');
+    Exit;
+  end;
   if FNurZeilen then
   begin
-    if Trim(EditName.Text) = '' then
-    begin
-      ShowMessage('Die Stückliste braucht einen Namen.');
-      Exit;
-    end;
     ModalResult := mrOk;
     Exit;
   end;
   Liste.Id := FId;
   Liste.Bezeichnung := Trim(EditName.Text);
-  if GewaehlteGruppe(Gruppe, Alle) and not Alle then
-    Liste.Gruppe := Gruppe
-  else
-    Liste.Gruppe := FGruppe;
+  Liste.Gruppe := FGruppe;
   Liste.Einheit := Trim(EditEinheit.Text);
   Liste.Positionstext := MemoText.Text;
   Liste.Zeilen := FZeilen;
@@ -565,9 +406,7 @@ begin
     Exit;
   end;
   FId := Liste.Id;
-  FGruppe := Liste.Gruppe;
-  ListeLaden;
-  Gitter;
+  ModalResult := mrOk;
 end;
 
 procedure TStuecklisteFenster.AbbrechenKlick(Sender: TObject);
@@ -593,15 +432,7 @@ begin
   end
   else if Key = VK_F2 then
   begin
-    if ActiveControl = GridListen then
-      Leeren
-    else
-      ZeileKlick(nil);
-    Key := 0;
-  end
-  else if Key = VK_F6 then
-  begin
-    AendernKlick(nil);
+    ZeileKlick(nil);
     Key := 0;
   end
   else if Key = VK_F8 then
@@ -626,6 +457,447 @@ begin
   end
   else if Key = VK_F12 then
     Key := 0;
+end;
+
+function Schild(Eltern: TWinControl; const Text: string; Links: Integer): TLabel;
+begin
+  Result := TLabel.Create(Eltern);
+  Result.Parent := Eltern;
+  Result.Caption := Text;
+  Result.Alignment := taCenter;
+  Result.AutoSize := False;
+  Result.Font.Color := clTeal;
+  Result.SetBounds(Links, 0, 72, 14);
+end;
+
+procedure TStueckWahl.Erzeugen(Sender: TObject);
+var
+  Unten, GruppenKnopf, ListenKnopf: TPanel;
+  Abbruch: TButton;
+begin
+  EditFilter := TEdit.Create(Self);
+  EditFilter.Parent := Self;
+  EditFilter.Align := alTop;
+  EditFilter.TextHint := 'Stückliste';
+  EditFilter.BorderSpacing.Left := 8;
+  EditFilter.BorderSpacing.Top := 8;
+  EditFilter.BorderSpacing.Right := 36;
+  EditFilter.BorderSpacing.Bottom := 4;
+  EditFilter.OnKeyDown := @FilterTaste;
+
+  Unten := TPanel.Create(Self);
+  Unten.Parent := Self;
+  Unten.Align := alBottom;
+  Unten.Height := 40;
+  Unten.BevelOuter := bvNone;
+  Schild(Unten, 'ESC', 8);
+  Abbruch := TButton.Create(Self);
+  Abbruch.Parent := Unten;
+  Abbruch.SetBounds(8, 16, 92, 22);
+  Abbruch.Cancel := True;
+  Abbruch.Caption := 'abbrechen';
+  Abbruch.OnClick := @AbbrechenKlick;
+  Schild(Unten, 'F10', 660).Anchors := [akTop, akRight];
+  ButtonUebernehmen := TButton.Create(Self);
+  ButtonUebernehmen.Parent := Unten;
+  ButtonUebernehmen.Name := 'ButtonUebernehmen';
+  ButtonUebernehmen.SetBounds(660, 16, 96, 22);
+  ButtonUebernehmen.Anchors := [akTop, akRight];
+  ButtonUebernehmen.Caption := 'übernehmen';
+  ButtonUebernehmen.OnClick := @UebernehmenKlick;
+
+  PanelGruppe := TPanel.Create(Self);
+  PanelGruppe.Parent := Self;
+  PanelGruppe.Align := alLeft;
+  PanelGruppe.Width := 220;
+  PanelGruppe.BevelOuter := bvNone;
+  GruppenKnopf := TPanel.Create(Self);
+  GruppenKnopf.Parent := PanelGruppe;
+  GruppenKnopf.Align := alBottom;
+  GruppenKnopf.Height := 40;
+  GruppenKnopf.BevelOuter := bvNone;
+  ButtonGruppen := TButton.Create(Self);
+  ButtonGruppen.Parent := GruppenKnopf;
+  ButtonGruppen.Name := 'ButtonGruppen';
+  ButtonGruppen.SetBounds(8, 12, 200, 22);
+  ButtonGruppen.Caption := 'Stücklistengruppen pflegen';
+  ButtonGruppen.OnClick := @GruppenKlick;
+  GridGruppe := TStringGrid.Create(Self);
+  GridGruppe.Parent := PanelGruppe;
+  GridGruppe.Align := alClient;
+  GridGruppe.ColCount := 1;
+  GridGruppe.FixedCols := 0;
+  GridGruppe.RowCount := 2;
+  GridGruppe.Options := [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine,
+    goRowSelect, goColSizing, goThumbTracking];
+  GridGruppe.OnClick := @GruppeKlick;
+
+  PanelListe := TPanel.Create(Self);
+  PanelListe.Parent := Self;
+  PanelListe.Align := alClient;
+  PanelListe.BevelOuter := bvNone;
+  ListenKnopf := TPanel.Create(Self);
+  ListenKnopf.Parent := PanelListe;
+  ListenKnopf.Align := alBottom;
+  ListenKnopf.Height := 40;
+  ListenKnopf.BevelOuter := bvNone;
+  ListenKnopf.OnResize := @Groesse;
+  Schild(ListenKnopf, 'F2', 8);
+  ButtonNeu := TButton.Create(Self);
+  ButtonNeu.Parent := ListenKnopf;
+  ButtonNeu.Name := 'ButtonNeu';
+  ButtonNeu.SetBounds(8, 16, 72, 22);
+  ButtonNeu.Caption := 'Neu';
+  ButtonNeu.OnClick := @NeuKlick;
+  Schild(ListenKnopf, 'F5', 88);
+  ButtonKopieren := TButton.Create(Self);
+  ButtonKopieren.Parent := ListenKnopf;
+  ButtonKopieren.Name := 'ButtonKopieren';
+  ButtonKopieren.SetBounds(88, 16, 80, 22);
+  ButtonKopieren.Caption := 'Kopieren';
+  ButtonKopieren.OnClick := @KopierenKlick;
+  Schild(ListenKnopf, 'F6', 176);
+  ButtonAendern := TButton.Create(Self);
+  ButtonAendern.Parent := ListenKnopf;
+  ButtonAendern.Name := 'ButtonAendern';
+  ButtonAendern.SetBounds(176, 16, 72, 22);
+  ButtonAendern.Caption := 'Ändern';
+  ButtonAendern.OnClick := @AendernKlick;
+  Schild(ListenKnopf, 'F8', 256);
+  ButtonLoeschen := TButton.Create(Self);
+  ButtonLoeschen.Parent := ListenKnopf;
+  ButtonLoeschen.Name := 'ButtonLoeschen';
+  ButtonLoeschen.SetBounds(256, 16, 72, 22);
+  ButtonLoeschen.Caption := 'Löschen';
+  ButtonLoeschen.OnClick := @LoeschenKlick;
+  GridListe := TStringGrid.Create(Self);
+  GridListe.Parent := PanelListe;
+  GridListe.Align := alClient;
+  GridListe.ColCount := 2;
+  GridListe.FixedCols := 0;
+  GridListe.RowCount := 2;
+  GridListe.Options := [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine,
+    goRowSelect, goColSizing, goThumbTracking];
+  GridListe.OnClick := @ListeKlick;
+  GridListe.OnDblClick := @ListeDoppel;
+end;
+
+procedure TStueckWahl.KnoepfeSetzen;
+
+  procedure An(Knopf: TButton; const Element: string);
+  var
+    Zustand: string;
+  begin
+    Zustand := ElementZustand('stuecklistewahl', FKontext, Element);
+    if Zustand = '' then
+      Zustand := 'sichtbar';
+    Knopf.Visible := Zustand <> 'unsichtbar';
+    Knopf.Enabled := Zustand <> 'ausgegraut';
+  end;
+
+begin
+  An(ButtonNeu, 'neu');
+  An(ButtonAendern, 'aendern');
+  An(ButtonKopieren, 'kopieren');
+  An(ButtonLoeschen, 'loeschen');
+  An(ButtonGruppen, 'gruppen');
+  SichtAnwenden(Self, 'stuecklistewahl', FKontext);
+end;
+
+function TStueckWahl.GewaehlteGruppe(out Gruppenname: string; out Alle: Boolean): Boolean;
+var
+  Zeile: Integer;
+begin
+  Gruppenname := '';
+  Alle := True;
+  Zeile := GridGruppe.Row - 1;
+  Result := (Zeile >= 0) and (Zeile <= High(FGruppen));
+  if not Result then
+    Exit;
+  Alle := FGruppen[Zeile] = #1;
+  if not Alle then
+    Gruppenname := FGruppen[Zeile];
+end;
+
+procedure TStueckWahl.GruppenLaden;
+var
+  Namen: TStringList;
+  i, Bisher: Integer;
+begin
+  Bisher := GridGruppe.Row;
+  Namen := TStringList.Create;
+  try
+    StueckGruppenHolen(Namen);
+    FFuellen := True;
+    try
+      GridGruppe.RowCount := Namen.Count + 2;
+      GridGruppe.Cells[0, 0] := 'Gruppe';
+      GridGruppe.Cells[0, 1] := 'Alle';
+      SetLength(FGruppen, Namen.Count + 1);
+      FGruppen[0] := #1;
+      for i := 0 to Namen.Count - 1 do
+      begin
+        FGruppen[i + 1] := Namen[i];
+        GridGruppe.Cells[0, i + 2] := Namen[i];
+      end;
+      if (Bisher >= 1) and (Bisher < GridGruppe.RowCount) then
+        GridGruppe.Row := Bisher
+      else
+        GridGruppe.Row := 1;
+    finally
+      FFuellen := False;
+    end;
+  finally
+    Namen.Free;
+  end;
+end;
+
+procedure TStueckWahl.ListeLaden;
+var
+  Namen, Nummern: TStringList;
+  i, Zahl: Integer;
+  Gruppe, Gesucht: string;
+  Alle: Boolean;
+begin
+  Namen := TStringList.Create;
+  Nummern := TStringList.Create;
+  try
+    if not GewaehlteGruppe(Gruppe, Alle) then
+      Alle := True;
+    StuecklistenDerGruppe(Gruppe, Alle, Namen, Nummern);
+    Gesucht := LowerCase(Trim(EditFilter.Text));
+    Zahl := 0;
+    SetLength(FIds, Nummern.Count);
+    GridListe.RowCount := 2;
+    GridListe.Cells[0, 0] := 'Stückliste';
+    GridListe.Cells[1, 0] := 'Gruppe';
+    GridListe.Cells[0, 1] := '';
+    GridListe.Cells[1, 1] := '';
+    for i := 0 to Nummern.Count - 1 do
+    begin
+      if (Gesucht <> '') and (Pos(Gesucht, LowerCase(Namen[i])) = 0) then
+        Continue;
+      Inc(Zahl);
+      if GridListe.RowCount < Zahl + 1 then
+        GridListe.RowCount := Zahl + 1;
+      FIds[Zahl - 1] := StrToInt64Def(Nummern[i], 0);
+      GridListe.Cells[0, Zahl] := Namen[i];
+      if Alle then
+        GridListe.Cells[1, Zahl] := ''
+      else
+        GridListe.Cells[1, Zahl] := Gruppe;
+    end;
+    SetLength(FIds, Zahl);
+    if Zahl = 0 then
+      GridListe.RowCount := 2;
+    GridListe.ColWidths[1] := 120;
+    if GridListe.ClientWidth > 160 then
+      GridListe.ColWidths[0] := GridListe.ClientWidth - 140;
+  finally
+    Nummern.Free;
+    Namen.Free;
+  end;
+  KiKontextSetzen(Self, 'stuecklistewahl', IntToStr(GewaehlteId));
+end;
+
+function TStueckWahl.GewaehlteId: Int64;
+var
+  Zeile: Integer;
+begin
+  Zeile := GridListe.Row - 1;
+  if (Zeile < 0) or (Zeile > High(FIds)) then
+    Result := 0
+  else
+    Result := FIds[Zeile];
+end;
+
+procedure TStueckWahl.Zeigen(Sender: TObject);
+begin
+  FensterSicher('stuecklistewahl', FKontext);
+  PanelGruppe.Width := 220;
+  KnoepfeSetzen;
+  GruppenLaden;
+  ListeLaden;
+  if EditFilter.CanFocus then
+    EditFilter.SetFocus;
+end;
+
+procedure TStueckWahl.Groesse(Sender: TObject);
+begin
+  if GridListe = nil then
+    Exit;
+  if GridListe.ClientWidth > 160 then
+    GridListe.ColWidths[0] := GridListe.ClientWidth - 140;
+  if (ButtonGruppen <> nil) and (ButtonGruppen.Parent <> nil) then
+    ButtonGruppen.Width := ButtonGruppen.Parent.ClientWidth - 16;
+end;
+
+procedure TStueckWahl.FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    ListeLaden;
+    Key := 0;
+  end;
+end;
+
+procedure TStueckWahl.GruppeKlick(Sender: TObject);
+begin
+  if FFuellen then
+    Exit;
+  ListeLaden;
+end;
+
+procedure TStueckWahl.ListeKlick(Sender: TObject);
+begin
+  KiKontextSetzen(Self, 'stuecklistewahl', IntToStr(GewaehlteId));
+end;
+
+procedure TStueckWahl.ListeDoppel(Sender: TObject);
+begin
+  UebernehmenKlick(nil);
+end;
+
+procedure TStueckWahl.NeuKlick(Sender: TObject);
+var
+  Neu: Int64;
+  Gruppe: string;
+  Alle: Boolean;
+begin
+  if not ButtonNeu.Enabled then
+    Exit;
+  if not GewaehlteGruppe(Gruppe, Alle) or Alle then
+    Gruppe := '';
+  Neu := StuecklisteBearbeiten(0, Gruppe);
+  if Neu > 0 then
+  begin
+    ListeLaden;
+    KiKontextSetzen(Self, 'stuecklistewahl', IntToStr(Neu));
+  end;
+end;
+
+procedure TStueckWahl.AendernKlick(Sender: TObject);
+var
+  Id: Int64;
+begin
+  if not ButtonAendern.Enabled then
+    Exit;
+  Id := GewaehlteId;
+  if Id <= 0 then
+  begin
+    ShowMessage('Bitte zuerst eine Stückliste auswählen.');
+    Exit;
+  end;
+  if StuecklisteBearbeiten(Id, '') > 0 then
+    ListeLaden;
+end;
+
+procedure TStueckWahl.KopierenKlick(Sender: TObject);
+var
+  Id: Int64;
+  Liste: TStueckliste;
+  Fehler: string;
+begin
+  if not ButtonKopieren.Enabled then
+    Exit;
+  Id := GewaehlteId;
+  if Id <= 0 then
+  begin
+    ShowMessage('Bitte zuerst eine Stückliste auswählen.');
+    Exit;
+  end;
+  if not StuecklisteLaden(Id, Liste) then
+    Exit;
+  Liste.Id := 0;
+  Liste.Bezeichnung := Liste.Bezeichnung + ' Kopie';
+  if not StuecklisteSpeichern(Liste, Fehler) then
+    ShowMessage(Fehler)
+  else
+    ListeLaden;
+end;
+
+procedure TStueckWahl.LoeschenKlick(Sender: TObject);
+var
+  Id: Int64;
+  Fehler, Listenname: string;
+begin
+  if not ButtonLoeschen.Enabled then
+    Exit;
+  Id := GewaehlteId;
+  if Id <= 0 then
+  begin
+    ShowMessage('Bitte zuerst eine Stückliste auswählen.');
+    Exit;
+  end;
+  Listenname := GridListe.Cells[0, GridListe.Row];
+  if MessageDlg('Stückliste „' + Listenname + '“ löschen?', mtConfirmation,
+    [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+  if not StuecklisteLoeschen(Id, Fehler) then
+    ShowMessage(Fehler)
+  else
+    ListeLaden;
+end;
+
+procedure TStueckWahl.GruppenKlick(Sender: TObject);
+var
+  Id: Int64;
+begin
+  if not ButtonGruppen.Enabled then
+    Exit;
+  ListenWahl('stuecklistengruppe', True, Id);
+  GruppenLaden;
+  ListeLaden;
+end;
+
+procedure TStueckWahl.UebernehmenKlick(Sender: TObject);
+begin
+  FId := GewaehlteId;
+  if FAuswahl and (FId <= 0) then
+  begin
+    ShowMessage('Bitte zuerst eine Stückliste auswählen.');
+    Exit;
+  end;
+  ModalResult := mrOk;
+end;
+
+procedure TStueckWahl.AbbrechenKlick(Sender: TObject);
+begin
+  ModalResult := mrCancel;
+end;
+
+procedure TStueckWahl.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Key = VK_ESCAPE) or (Key = VK_F12) then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+  end
+  else if (Key = VK_F10) and (Shift = []) then
+  begin
+    UebernehmenKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F2) and (Shift = []) then
+  begin
+    NeuKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F5) and (Shift = []) then
+  begin
+    KopierenKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F6) and (Shift = []) then
+  begin
+    AendernKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_F8) and (Shift = []) then
+  begin
+    LoeschenKlick(nil);
+    Key := 0;
+  end;
 end;
 
 end.
