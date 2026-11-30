@@ -80,6 +80,7 @@ type
     procedure FormGeaendert(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure LogoKlappen(Sender: TObject);
+    procedure BildWaehlen(Sender: TObject);
     procedure KopfKlappen(Sender: TObject);
     procedure InternKlappen(Sender: TObject);
     procedure SummeKlappen(Sender: TObject);
@@ -133,6 +134,7 @@ type
     PanelLogo: TPanel;
     LabelLogo: TLabel;
     ImageKopf: TImage;
+    ButtonBild: TButton;
     PanelKi: TPanel;
     FFolge: array of TButton;
     FFolgeAngelegt: Boolean;
@@ -406,6 +408,20 @@ begin
   ImageKopf.Proportional := True;
   ImageKopf.Stretch := True;
   ImageKopf.Center := True;
+  LabelBriefkopf.Parent := PanelLogo;
+  LabelBriefkopf.SetBounds(260, 24, 70, 16);
+  ComboBriefkopf.Parent := PanelLogo;
+  ComboBriefkopf.Anchors := [akLeft, akTop];
+  ComboBriefkopf.SetBounds(260, 42, 160, 21);
+  CheckBriefkopf.Parent := PanelLogo;
+  CheckBriefkopf.Anchors := [akLeft, akTop];
+  CheckBriefkopf.SetBounds(432, 42, 90, 19);
+  ButtonBild := TButton.Create(Self);
+  ButtonBild.Parent := PanelLogo;
+  ButtonBild.Name := 'ButtonBild';
+  ButtonBild.SetBounds(260, 70, 90, 22);
+  ButtonBild.Caption := 'Bild…';
+  ButtonBild.OnClick := @BildWaehlen;
   PanelKi := TPanel.Create(Self);
   PanelKi.Parent := PanelKopf;
   PanelKi.Name := 'PanelKi';
@@ -451,6 +467,35 @@ begin
   ArtikelHolen;
 end;
 
+function SummeInText(const Text, Titel, Wert: string; An: Boolean): string;
+var
+  Zeilen: TStringList;
+  i: Integer;
+  Gefunden: Boolean;
+begin
+  Zeilen := TStringList.Create;
+  try
+    Zeilen.Text := Text;
+    Gefunden := False;
+    for i := Zeilen.Count - 1 downto 0 do
+      if Copy(Zeilen[i], 1, Length(Titel)) = Titel then
+      begin
+        if An and not Gefunden then
+        begin
+          Zeilen[i] := Titel + Wert;
+          Gefunden := True;
+        end
+        else
+          Zeilen.Delete(i);
+      end;
+    if An and not Gefunden then
+      Zeilen.Add(Titel + Wert);
+    Result := Trim(Zeilen.Text);
+  finally
+    Zeilen.Free;
+  end;
+end;
+
 procedure TBelegfenster.StueckUebernehmen(Index: Integer; const Bezeichnung,
   Einheit, Positionstext: string; const Zeilen: TStueckZeilen);
 begin
@@ -470,6 +515,12 @@ begin
   FZeilen[Index].AufschlagBp := 0;
   FZeilen[Index].RabattBp := 0;
   FZeilen[Index].EinzelpreisCent := SummeVkCent(Zeilen);
+  FZeilen[Index].Text := SummeInText(FZeilen[Index].Text, 'Gewicht: ',
+    MilliAlsText(SummeGewichtMilli(Zeilen)) + ' kg',
+    GewichtInBeleg and (SummeGewichtMilli(Zeilen) <> 0));
+  FZeilen[Index].Text := SummeInText(FZeilen[Index].Text, 'Stunden: ',
+    MilliAlsText(SummeStundenMilli(Zeilen)),
+    StundenInBeleg and (SummeStundenMilli(Zeilen) <> 0));
   FZeile := Index;
   Gitter;
   SummenZeigen;
@@ -708,7 +759,7 @@ begin
   begin
     PanelLogo.Visible := True;
     if FLogoOffen then
-      PanelLogo.Height := 96
+      PanelLogo.Height := 108
     else
       PanelLogo.Height := 17;
     PanelLogo.Top := 0;
@@ -768,17 +819,29 @@ begin
   EditBearbeiter.Visible := KopfAuf and FArt.ZeigeBearbeiter;
   LabelZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
   EditZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
-  LabelBriefkopf.Visible := KopfAuf;
-  ComboBriefkopf.Visible := KopfAuf;
-  CheckBriefkopf.Visible := KopfAuf;
+  LabelBriefkopf.Visible := FLogoOffen;
+  ComboBriefkopf.Visible := FLogoOffen;
+  CheckBriefkopf.Visible := FLogoOffen;
+  if ButtonBild <> nil then
+    ButtonBild.Visible := FLogoOffen;
+  if ImageKopf <> nil then
+    ImageKopf.Visible := FLogoOffen;
   if PanelKi <> nil then
     PanelKi.Visible := KopfAuf;
   if KopfAuf then
     SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
-  if ImageKopf <> nil then
-    ImageKopf.Visible := FLogoOffen and ImageKopf.Visible;
-  if not KopfAuf and (ImageKopf <> nil) then
-    ImageKopf.Visible := FLogoOffen;
+  if not FLogoOffen then
+  begin
+    LabelBriefkopf.Visible := False;
+    ComboBriefkopf.Visible := False;
+    CheckBriefkopf.Visible := False;
+    if ButtonBild <> nil then
+      ButtonBild.Visible := False;
+    if ImageKopf <> nil then
+      ImageKopf.Visible := False;
+  end
+  else if ButtonBild <> nil then
+    ButtonBild.Visible := ComboBriefkopf.Visible;
   if FArt.ZeichenText <> '' then
     LabelZeichen.Caption := FArt.ZeichenText;
   LabelProjekt.Visible := InternAuf and FArt.ZeigeProjekt;
@@ -1225,8 +1288,15 @@ begin
   if ImageKopf = nil then
     Exit;
   ImageKopf.Picture.Clear;
-  if (Length(FBriefIds) = 0) or not GrafikVonBriefkopf(FKopf.BriefkopfId, Art, Daten) or
-     (Length(Daten) = 0) then
+  Daten := '';
+  if (FKopf.LogoGrafikId <= 0) or
+     not GrafikInhalt(FKopf.LogoGrafikId, Art, Daten) or (Daten = '') then
+  begin
+    Daten := '';
+    if Length(FBriefIds) > 0 then
+      GrafikVonBriefkopf(FKopf.BriefkopfId, Art, Daten);
+  end;
+  if Daten = '' then
     Exit;
   if Art = 'png' then
     Bild := TPortableNetworkGraphic.Create
@@ -1246,6 +1316,48 @@ begin
     Bild.Free;
     Strom.Free;
   end;
+end;
+
+procedure TBelegfenster.BildWaehlen(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Strom: TFileStream;
+  Daten: RawByteString;
+  Art, Fehler, Bildname: string;
+  Id: Int64;
+begin
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'Logo';
+    Dialog.Filter := 'Bilder (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg';
+    if not Dialog.Execute then
+      Exit;
+    Strom := TFileStream.Create(Dialog.FileName, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Daten, Strom.Size);
+      if Length(Daten) > 0 then
+        Strom.ReadBuffer(Daten[1], Length(Daten));
+    finally
+      Strom.Free;
+    end;
+  finally
+    Dialog.Free;
+  end;
+  Art := GrafikArtErkennen(Daten);
+  if Art = '' then
+  begin
+    ShowMessage('Erlaubt sind PNG und JPG.');
+    Exit;
+  end;
+  Id := 0;
+  Bildname := 'Logo ' + FormatDateTime('yyyymmddhhnnss', Now);
+  if not GrafikSpeichern(Id, Bildname, Art, Daten, Fehler) then
+  begin
+    ShowMessage(Fehler);
+    Exit;
+  end;
+  FKopf.LogoGrafikId := Id;
+  GrafikImKopf;
 end;
 
 procedure TBelegfenster.BriefkopfWahl(Sender: TObject);
@@ -1612,7 +1724,9 @@ begin
       Vorlage.Absender := Absender;
     if Fusszeile <> '' then
       Vorlage.Fusszeile := Fusszeile;
-    GrafikVonBriefkopf(FKopf.BriefkopfId, Vorlage.GrafikArt, Vorlage.GrafikDaten);
+    if (FKopf.LogoGrafikId <= 0) or
+       not GrafikInhalt(FKopf.LogoGrafikId, Vorlage.GrafikArt, Vorlage.GrafikDaten) then
+      GrafikVonBriefkopf(FKopf.BriefkopfId, Vorlage.GrafikArt, Vorlage.GrafikDaten);
   end
   else if not FKopf.BriefkopfAn then
   begin

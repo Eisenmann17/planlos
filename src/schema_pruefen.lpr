@@ -136,8 +136,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 21 then
-        Fehlschlag('Das Schema soll auf Version 21 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 22 then
+        Fehlschlag('Das Schema soll auf Version 22 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
         'AND kontext = ''angebot''') <> 3 then
@@ -177,6 +177,17 @@ begin
         Fehlschlag('8,5 kg mal 2,40 Euro plus 20 Prozent sind nicht 24,48 Euro.');
       if ZeilenVkCent(500, 4500, 0) <> 2250 then
         Fehlschlag('0,5 Stunden mal 45 Euro sind nicht 22,50 Euro.');
+      SetLength(Stueck.Zeilen, 2);
+      Stueck.Zeilen[0].Bezeichnung := 'Stahl';
+      Stueck.Zeilen[0].MengeMilli := 2000;
+      Stueck.Zeilen[0].GewichtMilli := 8500;
+      Stueck.Zeilen[1].Bezeichnung := 'Schweißen';
+      Stueck.Zeilen[1].MengeMilli := 500;
+      Stueck.Zeilen[1].Einheit := 'Stunden';
+      if SummeGewichtMilli(Stueck.Zeilen) <> 8500 then
+        Fehlschlag('Manuelles Gewicht wird nicht summiert.');
+      if SummeStundenMilli(Stueck.Zeilen) <> 500 then
+        Fehlschlag('Stunden werden nicht summiert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM briefkopf') < 2 then
         Fehlschlag('Es sollen zwei Briefköpfe angelegt sein.');
       if not RechnerAuswerten('1,5 + 2,5', Rabatt, FolgeFehler) or
@@ -964,7 +975,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 21 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 22 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -972,7 +983,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-21-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-22-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else
