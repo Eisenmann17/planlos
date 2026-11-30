@@ -40,7 +40,7 @@ implementation
 {$R *.lfm}
 
 uses
-  unachschlage;
+  unachschlage, ufenster;
 
 function NachschlageBearbeiten(const Art: string; Id: Int64): Int64;
 var
@@ -62,6 +62,7 @@ procedure TNachschlageFenster.FormZeigen(Sender: TObject);
 var
   Wert: string;
 begin
+  FensterMerken(Self, 'nachschlage', FArt);
   Caption := NachschlageBeschriftung(FArt);
   if (Length(Caption) > 1) and (Caption[Length(Caption)] = ':') then
     Caption := Copy(Caption, 1, Length(Caption) - 1);
@@ -75,6 +76,11 @@ begin
   Wert := NachschlageName(FId);
   EditName.Text := Wert;
   LabelNr.Caption := 'Nr ' + IntToStr(FId);
+  if (FArt = 'artikelgruppe') or (FArt = 'stuecklistengruppe') then
+  begin
+    EditName.Enabled := False;
+    EditName.Color := clBtnFace;
+  end;
 end;
 
 procedure TNachschlageFenster.AbbrechenKlick(Sender: TObject);
@@ -105,7 +111,13 @@ begin
     ModalResult := mrCancel;
     Key := 0;
   end
-  else if (Key = VK_RETURN) or (Key = VK_F10) then
+  else if Key = VK_F10 then
+  begin
+    SpeichernKlick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_RETURN) and (FArt <> 'artikelgruppe') and
+          (FArt <> 'stuecklistengruppe') then
   begin
     SpeichernKlick(nil);
     Key := 0;

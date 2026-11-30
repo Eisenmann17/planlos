@@ -284,6 +284,8 @@ begin
     (Pos('not found', Klein) = 0);
 end;
 
+function EinstellungsTitel(const Fenster, Kontext: string): string; forward;
+
 procedure StellungOeffnen(Formular: TCustomForm; Admin: Boolean);
 var
   Merk: TMerk;
@@ -295,8 +297,10 @@ begin
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
   Merk := MerkSuchen(Formular);
-  if not FensterMitVorgabe(Merk.Fenster, Merk.Kontext, Formular.Left, Formular.Top,
-    Formular.Width, Formular.Height, Satz, Fehler) then
+  if Merk.Fenster = 'artikel' then
+    Exit;
+  FensterSicher(Merk.Fenster, Merk.Kontext);
+  if not FensterLesen(Merk.Fenster, Merk.Kontext, Satz) then
   begin
     Satz.Fenster := Merk.Fenster;
     Satz.Kontext := Merk.Kontext;
@@ -304,30 +308,45 @@ begin
     Satz.Oben := Formular.Top;
     Satz.Breite := Formular.Width;
     Satz.Hoehe := Formular.Height;
-    if MeldungErnst(Fehler) then
-      ShowMessage(Fehler);
-  end;
-  if Merk.Fenster = 'artikel' then
-  begin
-    if not Admin then
-      Exit;
-  end
-  else if (not Admin) and ((Merk.Fenster = 'beleg') or
-    (Merk.Fenster = 'artikelwahl')) then
-  begin
-    if SichtEinstellungZeigen(Merk.Fenster, Merk.Kontext) then
-      SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
-    Exit;
   end;
   Namen := SpaltenNamen(Formular);
   try
     Offen := True;
-    if FensterEinstellungZeigen(Satz, Admin, Namen) then
+    if EinstellungenZeigen(EinstellungsTitel(Merk.Fenster, Merk.Kontext), Satz,
+      Admin, Namen, Formular) then
+    begin
+      if (Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') then
+        SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
       SpaltenAnwenden(Formular, Satz.Spalten);
+    end;
   finally
     Offen := False;
     Namen.Free;
   end;
+end;
+
+function EinstellungsTitel(const Fenster, Kontext: string): string;
+begin
+  if Fenster = 'beleg' then
+    Result := 'Einstellungen für Beleg'
+  else if (Fenster = 'artikelwahl') and (Kontext = '') then
+    Result := 'Einstellungen für Artikel aussuchen, Stammdaten'
+  else if Fenster = 'artikelwahl' then
+    Result := 'Einstellungen für Artikel aussuchen, Beleg'
+  else if (Fenster = 'suche') and (Kontext = 'artikelgruppe') then
+    Result := 'Einstellungen für Artikelgruppe aussuchen'
+  else if (Fenster = 'nachschlage') and (Kontext = 'artikelgruppe') then
+    Result := 'Einstellungen für Artikelgruppe ändern'
+  else if (Fenster = 'suche') and (Kontext = 'stuecklistengruppe') then
+    Result := 'Einstellungen für Stücklistengruppe aussuchen'
+  else if (Fenster = 'nachschlage') and (Kontext = 'stuecklistengruppe') then
+    Result := 'Einstellungen für Stücklistengruppe ändern'
+  else if Fenster = 'suche' then
+    Result := 'Einstellungen für ' + Kontext + ' aussuchen'
+  else if Fenster = 'nachschlage' then
+    Result := 'Einstellungen für ' + Kontext + ' ändern'
+  else
+    Result := 'Einstellungen für ' + Fenster;
 end;
 
 function ElementFuer(const Fenster, Kontrolle: string): string;
@@ -476,15 +495,43 @@ begin
       Exit;
   Knopf := TButton.Create(Formular);
   Knopf.Name := 'ButtonKi';
-  Knopf.Parent := Formular;
   Knopf.Caption := '🎤';
-  Knopf.Width := 26;
-  Knopf.Height := 22;
-  Knopf.Anchors := [akTop, akRight];
-  Knopf.Top := 2;
-  Knopf.Left := Formular.ClientWidth - Knopf.Width - 6;
   Knopf.OnClick := @Haken.MikrofonKlick;
-  Knopf.BringToFront;
+  if Formular.FindComponent('PanelKiZeile') <> nil then
+  begin
+    Knopf.Parent := TWinControl(Formular.FindComponent('PanelKiZeile'));
+    Knopf.Align := alRight;
+    Knopf.Width := 28;
+    Knopf.BorderSpacing.Top := 4;
+    Knopf.BorderSpacing.Right := 6;
+    Knopf.BorderSpacing.Bottom := 4;
+  end
+  else
+  begin
+    Knopf.Parent := Formular;
+    Knopf.Width := 26;
+    Knopf.Height := 22;
+    Knopf.Anchors := [akTop, akRight];
+    Knopf.Top := 2;
+    Knopf.Left := Formular.ClientWidth - Knopf.Width - 6;
+    Knopf.BringToFront;
+  end;
+  for i := 0 to Formular.ControlCount - 1 do
+  begin
+    if (Formular.Controls[i] is TEdit) and
+       (TEdit(Formular.Controls[i]).Align = alTop) and
+       (Formular.Controls[i].Name <> 'EditKi') then
+    begin
+      if TEdit(Formular.Controls[i]).BorderSpacing.Right < 36 then
+        TEdit(Formular.Controls[i]).BorderSpacing.Right := 36;
+      if TEdit(Formular.Controls[i]).BorderSpacing.Left < 8 then
+        TEdit(Formular.Controls[i]).BorderSpacing.Left := 8;
+    end;
+    if (Formular.Controls[i] is TStringGrid) and
+       (TStringGrid(Formular.Controls[i]).Align = alClient) and
+       (TStringGrid(Formular.Controls[i]).BorderSpacing.Left < 8) then
+      TStringGrid(Formular.Controls[i]).BorderSpacing.Left := 8;
+  end;
 end;
 
 function KnopfFinden(Formular: TCustomForm; const Name: string): TButton;
@@ -511,6 +558,8 @@ var
   Formular: TCustomForm;
   Knopf: TButton;
   Punkt: TPoint;
+  SatzF5: TFensterSatz;
+  FehlerF5: string;
 begin
   if Offen or not (Sender is TControl) then
     Exit;
@@ -537,7 +586,21 @@ begin
     Key := 0;
     Exit;
   end;
-  if (Key = VK_F6) and (ssCtrl in Shift) then
+  if (Key = VK_F5) and (ssCtrl in Shift) then
+  begin
+    if Formular.ClassName <> 'TAnmeldeFenster' then
+    begin
+      if MerkSuchen(Formular) = nil then
+        FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
+      if not FensterMitVorgabe(MerkSuchen(Formular).Fenster,
+        MerkSuchen(Formular).Kontext, Formular.Left, Formular.Top,
+        Formular.Width, Formular.Height, SatzF5, FehlerF5) and
+        MeldungErnst(FehlerF5) then
+        ShowMessage(FehlerF5);
+    end;
+    Key := 0;
+  end
+  else if (Key = VK_F6) and (ssCtrl in Shift) then
   begin
     StellungOeffnen(Formular, False);
     Key := 0;

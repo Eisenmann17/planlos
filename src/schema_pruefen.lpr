@@ -47,6 +47,7 @@ var
   Strom: TStringStream;
   StandardAn: Boolean;
   Stueck, StueckGelesen: TStueckliste;
+  ProbePos: array[0..1] of TBelegPosition;
   LayoutHinweis: string;
   SeitenZahl, iPos: Integer;
   DatumJahr, DatumMonat, DatumTag: Word;
@@ -135,8 +136,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 19 then
-        Fehlschlag('Das Schema soll auf Version 19 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 20 then
+        Fehlschlag('Das Schema soll auf Version 20 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
         'AND kontext = ''angebot''') <> 3 then
@@ -145,6 +146,14 @@ begin
       if TextzeilenLesen('beleg', 'angebot') <> 5 then
         Fehlschlag('Die Mindesthöhe des Positionstextes bleibt nicht gespeichert.');
       TextzeilenSchreiben('beleg', 'angebot', 3);
+      ProbePos[0] := Default(TBelegPosition);
+      ProbePos[0].MengeMilli := 1000;
+      ProbePos[0].EinzelpreisCent := 1000;
+      ProbePos[1] := ProbePos[0];
+      ProbePos[1].EinzelpreisCent := 5000;
+      ProbePos[1].Optional := True;
+      if SummeRechnen(ProbePos, False).NettoCent <> 1000 then
+        Fehlschlag('Optionale Positionen zählen in die Summe.');
       Stueck := Default(TStueckliste);
       Stueck.Bezeichnung := 'Prüfungsliste';
       Stueck.Einheit := 'Stück';
@@ -955,7 +964,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 19 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 20 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -963,7 +972,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-19-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-20-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else

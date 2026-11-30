@@ -208,6 +208,7 @@ type
     procedure NeuKnoepfe;
     procedure ExplorerLaden;
     procedure JahreFuellen;
+    procedure KiLeiste;
     function GewaehlteArt: string;
     procedure Selbsttest;
   public
@@ -361,27 +362,61 @@ end;
 
 procedure THauptfenster.JahreFuellen;
 var
-  Jahre: TStringList;
+  Jahr: Integer;
   Laufend: string;
 begin
   ComboJahr.Items.Clear;
+  for Jahr := 2000 to 2040 do
+    ComboJahr.Items.Add(IntToStr(Jahr));
   Laufend := FormatDateTime('yyyy', Date);
-  if DbFehler = '' then
-  begin
-    Jahre := TStringList.Create;
-    try
-      ExplorerWerte('jahr', '', Jahre);
-      ComboJahr.Items.Assign(Jahre);
-    finally
-      Jahre.Free;
-    end;
-  end;
-  if ComboJahr.Items.IndexOf(Laufend) < 0 then
-    ComboJahr.Items.Add(Laufend);
   ComboJahr.ItemIndex := ComboJahr.Items.IndexOf(Laufend);
   if ComboJahr.ItemIndex < 0 then
-    ComboJahr.ItemIndex := 0;
+    ComboJahr.ItemIndex := ComboJahr.Items.Count - 1;
   ComboMonat.ItemIndex := StrToIntDef(FormatDateTime('m', Date), 1) - 1;
+end;
+
+procedure THauptfenster.KiLeiste;
+var
+  Leiste: TPanel;
+  Eingabe: TEdit;
+  Knopf: TButton;
+begin
+  if FindComponent('PanelKiZeile') <> nil then
+    Exit;
+  DisableAlign;
+  try
+    Leiste := TPanel.Create(Self);
+    Leiste.Name := 'PanelKiZeile';
+    Leiste.Parent := Self;
+    Leiste.Align := alTop;
+    Leiste.Height := 30;
+    Leiste.BevelOuter := bvNone;
+    Leiste.Caption := '';
+    Eingabe := TEdit.Create(Self);
+    Eingabe.Name := 'EditKi';
+    Eingabe.Parent := Leiste;
+    Eingabe.Align := alClient;
+    Eingabe.BorderSpacing.Left := 8;
+    Eingabe.BorderSpacing.Right := 4;
+    Eingabe.BorderSpacing.Top := 4;
+    Eingabe.BorderSpacing.Bottom := 4;
+    Eingabe.TextHint := 'KI kommt später';
+    Eingabe.ReadOnly := True;
+    PageControl1.Align := alClient;
+  finally
+    EnableAlign;
+  end;
+  Knopf := TButton(FindComponent('ButtonKi'));
+  if Knopf <> nil then
+  begin
+    Knopf.Parent := Leiste;
+    Knopf.Align := alRight;
+    Knopf.Width := 28;
+    Knopf.Anchors := [akTop, akRight, akBottom];
+    Knopf.BorderSpacing.Top := 4;
+    Knopf.BorderSpacing.Right := 6;
+    Knopf.BorderSpacing.Bottom := 4;
+  end;
 end;
 
 function THauptfenster.GewaehlteArt: string;
@@ -471,9 +506,9 @@ begin
   ButtonFilterWahl.Visible := ModulFilter in [1, 2, 4];
   ButtonFilterWahl.Caption := 'wählen';
   case ModulFilter of
-    1: ButtonFilterWahl.Top := 34;
-    2: ButtonFilterWahl.Top := 58;
-    4: ButtonFilterWahl.Top := 106;
+    1: ButtonFilterWahl.Top := 32;
+    2: ButtonFilterWahl.Top := 56;
+    4: ButtonFilterWahl.Top := 104;
   end;
   ExplorerLaden;
 end;
@@ -519,13 +554,42 @@ begin
   end;
   if SonstigesWahl = 1 then
   begin
-    Id := AdressSucheWaehlen('mitarbeiter');
-    if Id = 0 then
-    begin
-      AlleWieder;
-      Exit;
+    Werte := TStringList.Create;
+    Anzeige := TStringList.Create;
+    try
+      PlanlosDB.AlleZeilen(
+        'SELECT name, adresse_id FROM benutzer WHERE aktiv = 1 ORDER BY name',
+        nil, Werte, Anzeige);
+      Werte.Clear;
+      for i := 0 to Anzeige.Count - 1 do
+      begin
+        Index := Pos(#9, Anzeige[i]);
+        if Index > 1 then
+          Werte.Add(Copy(Anzeige[i], 1, Index - 1) + #9 +
+            Copy(Anzeige[i], Index + 1, MaxInt));
+      end;
+      Anzeige.Clear;
+      for i := 0 to Werte.Count - 1 do
+      begin
+        Index := Pos(#9, Werte[i]);
+        Anzeige.Add(Copy(Werte[i], 1, Index - 1));
+      end;
+      if Anzeige.Count = 0 then
+      begin
+        ShowMessage('Es ist kein Benutzer angelegt.');
+        AlleWieder;
+        Exit;
+      end;
+      if not ListeWaehlen('Bearbeiter', Anzeige, Index) then
+      begin
+        AlleWieder;
+        Exit;
+      end;
+      BearbeiterId := StrToInt64Def(Copy(Werte[Index], Pos(#9, Werte[Index]) + 1, MaxInt), 0);
+    finally
+      Anzeige.Free;
+      Werte.Free;
     end;
-    BearbeiterId := Id;
     ExplorerLaden;
     Exit;
   end;
@@ -1232,6 +1296,7 @@ begin
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;
+    KiLeiste;
     KiKontextSetzen(Self, 'explorer', GewaehlteArt);
   end;
   ExplorerLaden;

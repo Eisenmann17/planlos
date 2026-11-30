@@ -257,6 +257,7 @@ begin
   FHinweis.AutoSize := False;
   FHinweis.Layout := tlCenter;
   FHinweis.BorderSpacing.Left := 8;
+  FHinweis.BorderSpacing.Right := 36;
 
   FFilter := TEdit.Create(Self);
   FFilter.Parent := Self;
@@ -264,11 +265,15 @@ begin
   FFilter.Hint := 'Name, Firma oder Ort';
   FFilter.ShowHint := True;
   FFilter.TextHint := 'Name, Firma oder Ort';
+  FFilter.BorderSpacing.Left := 8;
+  FFilter.BorderSpacing.Right := 36;
   FFilter.OnKeyDown := @FilterTaste;
 
   FListe := TStringGrid.Create(Self);
   FListe.Parent := Self;
   FListe.Align := alClient;
+  FListe.BorderSpacing.Left := 8;
+  FListe.BorderSpacing.Right := 8;
   FListe.FixedCols := 0;
   FListe.FixedRows := 1;
   FListe.RowCount := 1;
@@ -1095,7 +1100,10 @@ begin
   end;
   if Key = VK_F10 then
   begin
-    AktionAusfuehren('schliessen');
+    if FModal then
+      AktionAusfuehren('uebernehmen')
+    else
+      AktionAusfuehren('schliessen');
     Key := 0;
     Exit;
   end;

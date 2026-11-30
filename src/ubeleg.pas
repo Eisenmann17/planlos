@@ -71,6 +71,7 @@ type
     EinzelpreisCent: Int64;
     MwstSatz: Integer;
     Unterzeilen: TStueckZeilen;
+    Optional: Boolean;
   end;
 
   TBelegKopf = record
@@ -159,7 +160,8 @@ function BelegSpeichern(var Kopf: TBelegKopf; const Positionen: array of TBelegP
   out Fehler: string): Int64;
 function BelegLaden(Id: Int64; out Kopf: TBelegKopf; out Positionen: TPosListe): Boolean;
 function FolgebelegErzeugen(QuellId: Int64; const ZielKuerzel: string;
-  out Fehler: string): Int64;
+  out Fehler: string; OhneOptionale: Boolean = False;
+  OptionaleMitzaehlen: Boolean = False): Int64;
 function BelegNummer(Id: Int64): string;
 function BelegArtKuerzel(Id: Int64): string;
 function BelegAnzahl(const Kuerzel, Suchtext: string): Integer;
@@ -358,6 +360,8 @@ begin
   Result.GewinnCent := 0;
   for i := 0 to High(Positionen) do
   begin
+    if Positionen[i].Optional then
+      Continue;
     Result.EkCent := Result.EkCent + PositionEk(Positionen[i]);
     Result.VkCent := Result.VkCent + PositionNetto(Positionen[i]);
   end;
@@ -501,6 +505,8 @@ begin
   SetLength(Result.Gruppen, 0);
   for i := 0 to High(Positionen) do
   begin
+    if Positionen[i].Optional then
+      Continue;
     Netto := PositionNetto(Positionen[i]);
     Result.NettoCent := Result.NettoCent + Netto;
     if MwstRechnen then
@@ -946,6 +952,10 @@ begin
       Parameter.Values['eek'] := Positionen[i].EinheitEk;
       Parameter.Values['auf'] := IntToStr(Positionen[i].AufschlagBp);
       Parameter.Values['rabatt'] := IntToStr(Positionen[i].RabattBp);
+      if Positionen[i].Optional then
+        Parameter.Values['optional'] := '1'
+      else
+        Parameter.Values['optional'] := '0';
       if Positionen[i].ArtikelId > 0 then
         ArtikelSql := IntToStr(Positionen[i].ArtikelId)
       else
@@ -953,9 +963,9 @@ begin
       PlanlosDB.Ausfuehren(
         'INSERT INTO belegposition (beleg_id, position_nr, artikel_id, positionstext, ' +
         'menge_milli, einheit, einzelpreis_cent, mwst_satz, gruppe, artikelname, ' +
-        'ek_cent, einheit_ek, aufschlag_bp, rabatt_bp) VALUES (:beleg, :nr, ' +
+        'ek_cent, einheit_ek, aufschlag_bp, rabatt_bp, optional) VALUES (:beleg, :nr, ' +
         ArtikelSql + ', :text, :menge, :einheit, :preis, :satz, :gruppe, :artikelname, ' +
-        ':ek, :eek, :auf, :rabatt)', Parameter);
+        ':ek, :eek, :auf, :rabatt, :optional)', Parameter);
       PosId := StrToInt64Def(PlanlosDB.Skalar('SELECT last_insert_rowid()'), 0);
       if (PosId > 0) and (Length(Positionen[i].Unterzeilen) > 0) then
         UnterzeilenSpeichern(PosId, Positionen[i].Unterzeilen);
@@ -1057,7 +1067,7 @@ begin
     PlanlosDB.AlleZeilen(
       'SELECT id, position_nr, artikel_id, positionstext, menge_milli, einheit, ' +
       'einzelpreis_cent, mwst_satz, gruppe, artikelname, ek_cent, einheit_ek, ' +
-      'aufschlag_bp, rabatt_bp FROM belegposition WHERE beleg_id = :id ' +
+      'aufschlag_bp, rabatt_bp, optional FROM belegposition WHERE beleg_id = :id ' +
       'ORDER BY position_nr, id', Parameter, Spalten, Zeilen);
     SetLength(Positionen, Zeilen.Count);
     for i := 0 to Zeilen.Count - 1 do
@@ -1085,6 +1095,8 @@ begin
         Positionen[i].AufschlagBp := StrToIntDef(Teile[12], 0);
       if Teile.Count > 13 then
         Positionen[i].RabattBp := StrToIntDef(Teile[13], 0);
+      if Teile.Count > 14 then
+        Positionen[i].Optional := Teile[14] = '1';
       if Positionen[i].Id > 0 then
         UnterzeilenLaden(Positionen[i].Id, Positionen[i].Unterzeilen);
     end;
@@ -1183,12 +1195,13 @@ begin
 end;
 
 function FolgebelegErzeugen(QuellId: Int64; const ZielKuerzel: string;
-  out Fehler: string): Int64;
+  out Fehler: string; OhneOptionale: Boolean = False;
+  OptionaleMitzaehlen: Boolean = False): Int64;
 var
   Kopf: TBelegKopf;
   Positionen: TPosListe;
   Parameter: TStringList;
-  Erlaubt: Integer;
+  Erlaubt, i, Ziel: Integer;
 begin
   Result := 0;
   Fehler := '';
@@ -1219,6 +1232,20 @@ begin
   Kopf.Nummer := '';
   Kopf.Modulart := ZielKuerzel;
   Kopf.BezugId := QuellId;
+  if OhneOptionale or OptionaleMitzaehlen then
+  begin
+    Ziel := 0;
+    for i := 0 to High(Positionen) do
+    begin
+      if Positionen[i].Optional and OhneOptionale then
+        Continue;
+      if OptionaleMitzaehlen then
+        Positionen[i].Optional := False;
+      Positionen[Ziel] := Positionen[i];
+      Inc(Ziel);
+    end;
+    SetLength(Positionen, Ziel);
+  end;
   Result := BelegSpeichern(Kopf, Positionen, Fehler);
 end;
 
