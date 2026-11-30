@@ -79,6 +79,7 @@ type
     procedure FormZerstoeren(Sender: TObject);
     procedure FormGeaendert(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure LogoKlappen(Sender: TObject);
     procedure KopfKlappen(Sender: TObject);
     procedure InternKlappen(Sender: TObject);
     procedure SummeKlappen(Sender: TObject);
@@ -118,6 +119,7 @@ type
     FZeile: Integer;
     FUeberschrift: TLabel;
     FKopfOffen: Boolean;
+    FLogoOffen: Boolean;
     FInternOffen: Boolean;
     FSummeOffen: Boolean;
     FFussOffen: Boolean;
@@ -128,12 +130,15 @@ type
     FBriefIds: array of Int64;
     EditPosText: TMemo;
     CheckOptional: TCheckBox;
+    PanelLogo: TPanel;
+    LabelLogo: TLabel;
     ImageKopf: TImage;
     PanelKi: TPanel;
     FFolge: array of TButton;
     FFolgeAngelegt: Boolean;
     function BenutzerName: string;
     function Darf(const Aktion: string): Boolean;
+    function KlappGelesen(const Element: string; Vorgabe: Boolean): Boolean;
     function ZeileNeu: Boolean;
     function ZeileLoeschen: Boolean;
     function Gewaehlt: Integer;
@@ -376,10 +381,28 @@ begin
   CheckOptional.Caption := 'optional';
   CheckOptional.SetBounds(500, 16, 88, 22);
   CheckOptional.OnClick := @OptionalKlick;
+  PanelLogo := TPanel.Create(Self);
+  PanelLogo.Parent := Self;
+  PanelLogo.Name := 'PanelLogo';
+  PanelLogo.BevelOuter := bvNone;
+  PanelLogo.Caption := '';
+  PanelLogo.Height := 17;
+  PanelLogo.Align := alTop;
+  PanelLogo.Top := 0;
+  LabelLogo := TLabel.Create(Self);
+  LabelLogo.Parent := PanelLogo;
+  LabelLogo.Name := 'LabelLogo';
+  LabelLogo.Align := alTop;
+  LabelLogo.Height := 17;
+  LabelLogo.AutoSize := False;
+  LabelLogo.Caption := '▸ Briefkopf/Logo';
+  LabelLogo.Font.Color := clNavy;
+  LabelLogo.Font.Style := [fsBold];
+  LabelLogo.OnClick := @LogoKlappen;
   ImageKopf := TImage.Create(Self);
-  ImageKopf.Parent := PanelKopf;
+  ImageKopf.Parent := PanelLogo;
   ImageKopf.Name := 'ImageKopf';
-  ImageKopf.SetBounds(360, 46, 110, 40);
+  ImageKopf.SetBounds(8, 22, 240, 68);
   ImageKopf.Proportional := True;
   ImageKopf.Stretch := True;
   ImageKopf.Center := True;
@@ -581,19 +604,42 @@ begin
     FensterMerken(Self, 'beleg', FArt.Kuerzel);
 end;
 
+function TBelegfenster.KlappGelesen(const Element: string; Vorgabe: Boolean): Boolean;
+var
+  Zustand: string;
+begin
+  Zustand := ElementZustand('beleg', FArt.Kuerzel, Element);
+  if Zustand = 'auf' then
+    Result := True
+  else if Zustand = 'zu' then
+    Result := False
+  else
+    Result := Vorgabe;
+end;
+
 procedure TBelegfenster.KlappenLesen;
 begin
-  FKopfOffen := KlappOffen(BenutzerName, FArt.Id, 'kopf', FArt.KopfAn);
-  FInternOffen := KlappOffen(BenutzerName, FArt.Id, 'intern', FArt.InternAn);
-  FSummeOffen := KlappOffen(BenutzerName, FArt.Id, 'summe', FArt.SummeAn);
-  FFussOffen := KlappOffen(BenutzerName, FArt.Id, 'fuss', FArt.FussAn);
+  FLogoOffen := KlappGelesen('klapp_logo', False);
+  FKopfOffen := KlappGelesen('klapp_kopf',
+    KlappOffen(BenutzerName, FArt.Id, 'kopf', FArt.KopfAn));
+  FInternOffen := KlappGelesen('klapp_intern',
+    KlappOffen(BenutzerName, FArt.Id, 'intern', FArt.InternAn));
+  FSummeOffen := KlappGelesen('klapp_summe',
+    KlappOffen(BenutzerName, FArt.Id, 'summe', FArt.SummeAn));
+  FFussOffen := KlappGelesen('klapp_fuss',
+    KlappOffen(BenutzerName, FArt.Id, 'fuss', FArt.FussAn));
 end;
 
 procedure TBelegfenster.Klappe(const Bereich: string);
 var
   Offen: Boolean;
 begin
-  if Bereich = 'kopf' then
+  if Bereich = 'logo' then
+  begin
+    FLogoOffen := not FLogoOffen;
+    Offen := FLogoOffen;
+  end
+  else if Bereich = 'kopf' then
   begin
     if not FArt.Kopf then
       Exit;
@@ -622,7 +668,16 @@ begin
     Offen := FFussOffen;
   end;
   KlappMerken(BenutzerName, FArt.Id, Bereich, Offen);
+  if Offen then
+    ElementSetzen('beleg', FArt.Kuerzel, 'klapp_' + Bereich, 'auf')
+  else
+    ElementSetzen('beleg', FArt.Kuerzel, 'klapp_' + Bereich, 'zu');
   Anordnen;
+end;
+
+procedure TBelegfenster.LogoKlappen(Sender: TObject);
+begin
+  Klappe('logo');
 end;
 
 procedure TBelegfenster.KopfKlappen(Sender: TObject);
@@ -649,6 +704,17 @@ procedure TBelegfenster.Anordnen;
 var
   Unten, SummeH, FussH: Integer;
 begin
+  if PanelLogo <> nil then
+  begin
+    PanelLogo.Visible := True;
+    if FLogoOffen then
+      PanelLogo.Height := 96
+    else
+      PanelLogo.Height := 17;
+    PanelLogo.Top := 0;
+    if LabelLogo <> nil then
+      LabelLogo.Caption := Pfeil(FLogoOffen) + 'Briefkopf/Logo';
+  end;
   PanelKopf.Visible := FArt.Kopf;
   if FArt.Kopf then
     PanelKopf.Height := BereichHoehe('kopf', FKopfOffen);
@@ -705,12 +771,14 @@ begin
   LabelBriefkopf.Visible := KopfAuf;
   ComboBriefkopf.Visible := KopfAuf;
   CheckBriefkopf.Visible := KopfAuf;
-  if ImageKopf <> nil then
-    ImageKopf.Visible := KopfAuf;
   if PanelKi <> nil then
     PanelKi.Visible := KopfAuf;
   if KopfAuf then
     SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
+  if ImageKopf <> nil then
+    ImageKopf.Visible := FLogoOffen and ImageKopf.Visible;
+  if not KopfAuf and (ImageKopf <> nil) then
+    ImageKopf.Visible := FLogoOffen;
   if FArt.ZeichenText <> '' then
     LabelZeichen.Caption := FArt.ZeichenText;
   LabelProjekt.Visible := InternAuf and FArt.ZeigeProjekt;

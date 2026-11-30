@@ -65,7 +65,7 @@ object Belegfenster: TBelegfenster
       Font.Color = clNavy
       Font.Style = [fsBold]
       ParentFont = False
-      OnDblClick = KopfKlappen
+      OnClick = KopfKlappen
     end
     object MemoAdresse: TMemo
       Left = 8
@@ -197,7 +197,7 @@ object Belegfenster: TBelegfenster
       Font.Color = clNavy
       Font.Style = [fsBold]
       ParentFont = False
-      OnDblClick = InternKlappen
+      OnClick = InternKlappen
     end
     object LabelProjekt: TLabel
       Left = 8
@@ -312,7 +312,8 @@ object Belegfenster: TBelegfenster
         Font.Color = clNavy
         Font.Style = [fsBold]
         ParentFont = False
-        OnDblClick = SummeKlappen
+        Align = alTop
+        OnClick = SummeKlappen
       end
       object LabelExtern: TLabel
         Left = 8
@@ -372,7 +373,7 @@ object Belegfenster: TBelegfenster
         Font.Color = clNavy
         Font.Style = [fsBold]
         ParentFont = False
-        OnDblClick = FussKlappen
+        OnClick = FussKlappen
       end
       object LabelFusstext: TLabel
         Left = 8
