@@ -155,6 +155,7 @@ type
     procedure MenueGrafik(Sender: TObject);
     procedure MenueBelegart(Sender: TObject);
     procedure MenueFensterliste(Sender: TObject);
+    procedure MenueDbPflege(Sender: TObject);
     procedure BelegartenSchluss(Sender: TObject);
     procedure MenueAngebot(Sender: TObject);
     procedure MenueAuftrag(Sender: TObject);
@@ -227,7 +228,7 @@ implementation
 
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ubriefkopffenster, ugrafikfenster,
-  ustuecklistefenster, ufensterliste, ufenster;
+  ustuecklistefenster, ufensterliste, ufenster, udbpflege;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -1208,6 +1209,11 @@ end;
 procedure THauptfenster.MenueBelegart(Sender: TObject);
 begin
   AdressSucheZeigen('modulart', @BelegartenSchluss);
+end;
+
+procedure THauptfenster.MenueDbPflege(Sender: TObject);
+begin
+  DatenbankpflegeZeigen;
 end;
 
 procedure THauptfenster.MenueFensterliste(Sender: TObject);

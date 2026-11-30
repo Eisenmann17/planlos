@@ -724,6 +724,15 @@ object Hauptfenster: THauptfenster
           OnClick = MenueAlleZu
           TabOrder = 6
         end
+        object ButtonDbPflege: TButton
+          Left = 500
+          Height = 25
+          Top = 40
+          Width = 160
+          Caption = 'Datenbankpflege'
+          OnClick = MenueDbPflege
+          TabOrder = 7
+        end
       end
       object MemoHilfe: TMemo
         Left = 8

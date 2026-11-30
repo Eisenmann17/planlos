@@ -340,6 +340,8 @@ begin
     Result := 'Einstellungen für Stückliste aussuchen, Beleg'
   else if Fenster = 'stueckliste' then
     Result := 'Einstellungen für Stückliste ändern'
+  else if Fenster = 'dbpflege' then
+    Result := 'Einstellungen für Datenbankpflege'
   else if (Fenster = 'suche') and (Kontext = 'artikelgruppe') then
     Result := 'Einstellungen für Artikelgruppe aussuchen'
   else if (Fenster = 'nachschlage') and (Kontext = 'artikelgruppe') then
@@ -389,6 +391,10 @@ begin
     if Kontrolle = 'ButtonKopieren' then Exit('kopieren');
     if Kontrolle = 'ButtonLoeschen' then Exit('loeschen');
     if Kontrolle = 'ButtonGruppen' then Exit('gruppen');
+  end
+  else if Fenster = 'dbpflege' then
+  begin
+    if Kontrolle = 'CheckBearbeiten' then Exit('bearbeiten');
   end
   else if Fenster = 'artikel' then
   begin
