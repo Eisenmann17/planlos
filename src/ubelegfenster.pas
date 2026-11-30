@@ -127,6 +127,7 @@ type
     FMindestZeilen: Integer;
     FBriefIds: array of Int64;
     EditPosText: TMemo;
+    CheckOptional: TCheckBox;
     ImageKopf: TImage;
     PanelKi: TPanel;
     FFolge: array of TButton;
@@ -158,11 +159,15 @@ type
     function IstTextzeile(GridZeile: Integer): Boolean;
     procedure ZelleZeichnen(Sender: TObject; aCol, aRow: Integer; aRect: TRect;
       aState: TGridDrawState);
+    procedure ZelleVorbereiten(Sender: TObject; aCol, aRow: Integer;
+      aState: TGridDrawState);
     procedure GitterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure TextfeldTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure TextfeldNachziehen(Data: PtrInt);
     procedure TextfeldSpeichern;
     procedure TextfeldZeigen;
+    procedure OptionalKlick(Sender: TObject);
+    procedure OptionalZeigen;
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
     function SpeichernStill(out Fehler: string): Int64;
@@ -339,6 +344,7 @@ begin
   GridPos.Cells[CSumme, 0] := 'Summe';
   GridPos.OnDblClick := @StueckAendern;
   GridPos.OnDrawCell := @ZelleZeichnen;
+  GridPos.OnPrepareCanvas := @ZelleVorbereiten;
   GridPos.OnKeyDown := @GitterTaste;
   GridPos.Options := GridPos.Options + [goTabs];
   EditPosText := TMemo.Create(Self);
@@ -349,6 +355,11 @@ begin
   EditPosText.WordWrap := True;
   EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
+  CheckOptional := TCheckBox.Create(Self);
+  CheckOptional.Parent := PanelLeiste;
+  CheckOptional.Caption := 'optional';
+  CheckOptional.SetBounds(500, 16, 88, 22);
+  CheckOptional.OnClick := @OptionalKlick;
   ImageKopf := TImage.Create(Self);
   ImageKopf.Parent := PanelKopf;
   ImageKopf.Name := 'ImageKopf';
@@ -760,7 +771,10 @@ begin
   TextZeile := Daten + 1;
   if GridPos.RowCount <= TextZeile then
     GridPos.RowCount := TextZeile + 1;
-  GridPos.Cells[CPos, Daten] := IntToStr(Index + 1);
+  if FZeilen[Index].Optional then
+    GridPos.Cells[CPos, Daten] := IntToStr(Index + 1) + ' opt'
+  else
+    GridPos.Cells[CPos, Daten] := IntToStr(Index + 1);
   GridPos.Cells[CGruppe, Daten] := FZeilen[Index].Gruppe;
   if FZeilen[Index].ArtikelName <> '' then
     Artikeltext := FZeilen[Index].ArtikelName
@@ -830,6 +844,7 @@ begin
         FZeile := 0;
       GridPos.Row := FZeile * 2 + 1;
     end;
+    OptionalZeigen;
   finally
     FFuellen := False;
   end;
@@ -910,6 +925,7 @@ begin
     Exit;
   PosTextSichern;
   FZeile := PositionsIndex(aRow);
+  OptionalZeigen;
   Application.QueueAsyncCall(@TextfeldNachziehen, 0);
 end;
 
@@ -1317,6 +1333,19 @@ begin
   Key := 0;
 end;
 
+procedure TBelegfenster.ZelleVorbereiten(Sender: TObject; aCol, aRow: Integer;
+  aState: TGridDrawState);
+var
+  Index: Integer;
+begin
+  Index := PositionsIndex(aRow);
+  if (Index < 0) or (Index > High(FZeilen)) or not FZeilen[Index].Optional then
+    Exit;
+  GridPos.Canvas.Font.Style := [fsItalic];
+  if not (gdSelected in aState) then
+    GridPos.Canvas.Font.Color := clGrayText;
+end;
+
 procedure TBelegfenster.ZelleZeichnen(Sender: TObject; aCol, aRow: Integer;
   aRect: TRect; aState: TGridDrawState);
 var
@@ -1341,6 +1370,8 @@ begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   Anzeige := Zusatztext(FZeilen[Index]);
+  if (Anzeige = '') and FZeilen[Index].Optional then
+    Anzeige := 'optional';
   if Anzeige = '' then
     Exit;
   Bereich.Left := aRect.Left + 4;
@@ -1349,8 +1380,12 @@ begin
   Bereich.Bottom := aRect.Bottom - 1;
   if Bereich.Right <= Bereich.Left then
     Exit;
+  if FZeilen[Index].Optional then
+    GridPos.Canvas.Font.Style := [fsItalic];
   if gdSelected in aState then
     GridPos.Canvas.Font.Color := clHighlightText
+  else if FZeilen[Index].Optional then
+    GridPos.Canvas.Font.Color := clGrayText
   else
     GridPos.Canvas.Font.Color := clWindowText;
   GridPos.Canvas.Brush.Style := bsClear;
@@ -1716,10 +1751,42 @@ begin
   ModalResult := mrCancel;
 end;
 
+procedure TBelegfenster.OptionalKlick(Sender: TObject);
+var
+  Index: Integer;
+begin
+  if FFuellen or (CheckOptional = nil) then
+    Exit;
+  Index := Gewaehlt;
+  if (Index < 0) or (Index > High(FZeilen)) then
+    Exit;
+  FZeilen[Index].Optional := CheckOptional.Checked;
+  ZeileSchreiben(Index);
+  SummenZeigen;
+end;
+
+procedure TBelegfenster.OptionalZeigen;
+var
+  Index: Integer;
+begin
+  if CheckOptional = nil then
+    Exit;
+  Index := Gewaehlt;
+  FFuellen := True;
+  try
+    CheckOptional.Enabled := (Index >= 0) and ZeileNeu;
+    CheckOptional.Checked := CheckOptional.Enabled and FZeilen[Index].Optional;
+  finally
+    FFuellen := False;
+  end;
+end;
+
 procedure TBelegfenster.Folge(const ZielKuerzel: string);
 var
   Fehler: string;
   Neu, Bisher: Int64;
+  i: Integer;
+  Ohne, Echt: Boolean;
 begin
   Bisher := SpeichernStill(Fehler);
   if Bisher = 0 then
@@ -1732,7 +1799,21 @@ begin
     ShowMessage(Fehler);
     Exit;
   end;
-  Neu := FolgebelegErzeugen(Bisher, ZielKuerzel, Fehler);
+  Ohne := False;
+  Echt := False;
+  if ZielKuerzel = 'rechnung' then
+    for i := 0 to High(FZeilen) do
+      if FZeilen[i].Optional and not PositionLeer(FZeilen[i]) then
+      begin
+        if MessageDlg(
+          'Optionale Positionen in die Rechnung übernehmen? Sie zählen dann mit.',
+          mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+          Echt := True
+        else
+          Ohne := True;
+        Break;
+      end;
+  Neu := FolgebelegErzeugen(Bisher, ZielKuerzel, Fehler, Ohne, Echt);
   if Neu = 0 then
     ShowMessage(Fehler)
   else

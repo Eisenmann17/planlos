@@ -695,7 +695,7 @@ begin
       LaufendCent := 0;
       for Index := 0 to High(Positionen) do
       begin
-        if PosText(Positionen[Index]) = '' then
+        if Positionen[Index].Optional or (PosText(Positionen[Index]) = '') then
           Continue;
         if Oben + ZeileMm > Grenze then
         begin
@@ -782,6 +782,29 @@ begin
             end;
           end;
       end;
+      for Index := 0 to High(Positionen) do
+        if Positionen[Index].Optional and (PosText(Positionen[Index]) <> '') then
+        begin
+          if Oben + ZeileMm > Grenze then
+          begin
+            NeueSeite;
+            Oben := 18;
+          end;
+          Text(Links, Oben, 10,
+            'Optionale Positionen – nicht in der Gesamtsumme enthalten', True);
+          Oben := Oben + ZeileMm;
+          Break;
+        end;
+      for Index := 0 to High(Positionen) do
+        if Positionen[Index].Optional and (PosText(Positionen[Index]) <> '') then
+        begin
+          Text(Links, Oben, 9, IntToStr(Index + 1), False);
+          Text(Links + 12, Oben, 9, Copy(PosText(Positionen[Index]), 1, 42), False);
+          RechtsText(Rechts - 28, Oben, 9,
+            CentAlsText(Positionen[Index].EinzelpreisCent), False);
+          RechtsText(Rechts, Oben, 9, CentAlsText(PositionNetto(Positionen[Index])), False);
+          Oben := Oben + ZeileMm;
+        end;
       b := BereichBei('fusstext');
       s := FeldBei(b, 'fusstext');
       if s >= 0 then
@@ -993,7 +1016,7 @@ begin
       LaufendCent := 0;
       for Index := 0 to High(Positionen) do
       begin
-        if PosText(Positionen[Index]) = '' then
+        if Positionen[Index].Optional or (PosText(Positionen[Index]) = '') then
           Continue;
         if Oben + ZeileMm > Grenze then
         begin
@@ -1047,6 +1070,24 @@ begin
           end;
         RechtsText(Rechts, Oben, 11, 'Brutto ' + CentAlsText(Summe.BruttoCent) + ' EUR', True);
         Oben := Oben + 8;
+        for Index := 0 to High(Positionen) do
+          if Positionen[Index].Optional and (PosText(Positionen[Index]) <> '') then
+          begin
+            Text(Links, Oben, 10,
+              'Optionale Positionen – nicht in der Gesamtsumme enthalten', True);
+            Oben := Oben + ZeileMm;
+            Break;
+          end;
+        for Index := 0 to High(Positionen) do
+          if Positionen[Index].Optional and (PosText(Positionen[Index]) <> '') then
+          begin
+            Text(Links, Oben, 9, IntToStr(Index + 1), False);
+            Text(Links + 12, Oben, 9, Copy(PosText(Positionen[Index]), 1, 40), False);
+            RechtsText(Rechts - 28, Oben, 9,
+              CentAlsText(Positionen[Index].EinzelpreisCent), False);
+            RechtsText(Rechts, Oben, 9, CentAlsText(PositionNetto(Positionen[Index])), False);
+            Oben := Oben + ZeileMm;
+          end;
       Rest := Kopf.Fusstext;
       while Rest <> '' do
       begin

@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, CheckLst,
-  Graphics, LCLType, ComCtrls, ufensterdaten;
+  Graphics, LCLType, ComCtrls, ufensterdaten, udatenbank;
 
 type
   TFensterEinstellung = class(TForm)
@@ -45,6 +45,8 @@ type
 function FensterEinstellungZeigen(var Satz: TFensterSatz; Admin: Boolean;
   const SpaltenNamen: TStrings): Boolean;
 function SichtEinstellungZeigen(const Fenster, Kontext: string): Boolean;
+function EinstellungenZeigen(const Titel: string; var Satz: TFensterSatz;
+  Admin: Boolean; SpaltenNamen: TStrings; Formular: TCustomForm): Boolean;
 
 implementation
 
@@ -403,6 +405,404 @@ begin
       Seiten.ActivePageIndex := 1;
     Unten.BringToFront;
     Result := Form.ShowModal = mrOk;
+  finally
+    Form.Free;
+  end;
+end;
+
+type
+  TEinstellFenster = class(TForm)
+  public
+    Kontext: string;
+    FensterName: string;
+    IstAdmin: Boolean;
+    Satz: TFensterSatz;
+    Formular: TCustomForm;
+    Schalter: array of TButton;
+    ZeilenFeld: TEdit;
+    EditSortierung: TEdit;
+    EditFilter: TEdit;
+    MemoSql: TMemo;
+    ListSpalten: TCheckListBox;
+    EditLinks: TEdit;
+    EditOben: TEdit;
+    EditBreite: TEdit;
+    EditHoehe: TEdit;
+    EditSchrittX: TEdit;
+    EditSchrittY: TEdit;
+    CheckKaskade: TCheckBox;
+    procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure SchalterKlick(Sender: TObject);
+    procedure SpeichernKlick(Sender: TObject);
+    procedure AbbrechenKlick(Sender: TObject);
+    procedure SitzKlick(Sender: TObject);
+  end;
+
+procedure TEinstellFenster.SchalterKlick(Sender: TObject);
+var
+  Knopf: TButton;
+  Zustand, Element: string;
+  Trennung: Integer;
+begin
+  Knopf := TButton(Sender);
+  Trennung := Pos('|', Knopf.Hint);
+  Element := Copy(Knopf.Hint, 1, Trennung - 1);
+  Zustand := NaechsterZustand(Copy(Knopf.Hint, Trennung + 1, MaxInt));
+  Knopf.Hint := Element + '|' + Zustand;
+  Knopf.Caption := ElementTitel(Element) + ': ' + ZustandsText(Zustand);
+end;
+
+procedure TEinstellFenster.SitzKlick(Sender: TObject);
+var
+  Fehler: string;
+  Gemerkter: TFensterSatz;
+begin
+  if Formular = nil then
+    Exit;
+  EditLinks.Text := IntToStr(Formular.Left);
+  EditOben.Text := IntToStr(Formular.Top);
+  EditBreite.Text := IntToStr(Formular.Width);
+  EditHoehe.Text := IntToStr(Formular.Height);
+  CheckKaskade.Checked := False;
+  if not FensterMitVorgabe(Satz.Fenster, Satz.Kontext, Formular.Left, Formular.Top,
+    Formular.Width, Formular.Height, Gemerkter, Fehler) then
+    ShowMessage(Fehler)
+  else
+    Satz := Gemerkter;
+end;
+
+procedure TEinstellFenster.SpeichernKlick(Sender: TObject);
+var
+  Liste: TStringList;
+  i: Integer;
+  Fehler, Spalten: string;
+begin
+  Liste := TStringList.Create;
+  try
+    for i := 0 to High(Schalter) do
+      if Schalter[i].HelpKeyword = 'beleg' then
+        Liste.Add(Copy(Schalter[i].Hint, 1, Pos('|', Schalter[i].Hint) - 1) + '=' +
+          Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
+    if Liste.Count > 0 then
+      ElementeSchreiben('beleg', Kontext, Liste);
+    Liste.Clear;
+    for i := 0 to High(Schalter) do
+      if Schalter[i].HelpKeyword = 'artikelwahl' then
+        Liste.Add(Copy(Schalter[i].Hint, 1, Pos('|', Schalter[i].Hint) - 1) + '=' +
+          Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
+    if Liste.Count > 0 then
+      ElementeSchreiben('artikelwahl', Kontext, Liste);
+  finally
+    Liste.Free;
+  end;
+  if ZeilenFeld <> nil then
+    TextzeilenSchreiben('beleg', Kontext, StrToIntDef(Trim(ZeilenFeld.Text), 3));
+  if EditSortierung <> nil then
+    Satz.Sortierung := Trim(EditSortierung.Text);
+  if EditFilter <> nil then
+    Satz.Filter := Trim(EditFilter.Text);
+  if (ListSpalten <> nil) and (ListSpalten.Items.Count > 0) then
+  begin
+    Spalten := '';
+    for i := 0 to ListSpalten.Items.Count - 1 do
+      if ListSpalten.Checked[i] then
+      begin
+        if Spalten <> '' then
+          Spalten := Spalten + ',';
+        Spalten := Spalten + ListSpalten.Items[i];
+      end;
+    Satz.Spalten := Spalten;
+  end;
+  if (MemoSql <> nil) and IstAdmin then
+    Satz.SqlText := Trim(MemoSql.Text);
+  if CheckKaskade.Checked then
+  begin
+    Satz.Breite := 0;
+    Satz.Hoehe := 0;
+  end
+  else
+  begin
+    Satz.Links := StrToIntDef(Trim(EditLinks.Text), Satz.Links);
+    Satz.Oben := StrToIntDef(Trim(EditOben.Text), Satz.Oben);
+    Satz.Breite := StrToIntDef(Trim(EditBreite.Text), Satz.Breite);
+    Satz.Hoehe := StrToIntDef(Trim(EditHoehe.Text), Satz.Hoehe);
+  end;
+  if not FensterSpeichern(Satz, Fehler, IstAdmin) then
+  begin
+    ShowMessage(Fehler);
+    Exit;
+  end;
+  if (EditSchrittX <> nil) and (PlanlosDB <> nil) and PlanlosDB.Verbunden then
+  begin
+    PlanlosDB.ParameterSetzen('schritt_links',
+      IntToStr(StrToIntDef(Trim(EditSchrittX.Text), 9)));
+    PlanlosDB.ParameterSetzen('schritt_oben',
+      IntToStr(StrToIntDef(Trim(EditSchrittY.Text), 26)));
+  end;
+  ModalResult := mrOk;
+end;
+
+procedure TEinstellFenster.AbbrechenKlick(Sender: TObject);
+begin
+  ModalResult := mrCancel;
+end;
+
+procedure TEinstellFenster.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+  end
+  else if Key = VK_F10 then
+  begin
+    SpeichernKlick(nil);
+    Key := 0;
+  end;
+end;
+
+procedure SchalterAuf(Form: TEinstellFenster; Eltern: TWinControl;
+  const FensterDerSchalter, Element: string; Links, Oben, Breite: Integer);
+var
+  Zustand: string;
+  Knopf: TButton;
+  n: Integer;
+begin
+  if FensterDerSchalter = 'artikel' then
+    Zustand := ElementZustand(FensterDerSchalter, '', Element)
+  else
+    Zustand := ElementZustand(FensterDerSchalter, Form.Kontext, Element);
+  if Zustand = '' then
+    Zustand := 'sichtbar';
+  Knopf := TButton.Create(Form);
+  Knopf.Parent := Eltern;
+  Knopf.HelpKeyword := FensterDerSchalter;
+  Knopf.Hint := Element + '|' + Zustand;
+  Knopf.ShowHint := False;
+  Knopf.SetBounds(Links, Oben, Breite, 28);
+  Knopf.Caption := ElementTitel(Element) + ': ' + ZustandsText(Zustand);
+  Knopf.OnClick := @Form.SchalterKlick;
+  n := Length(Form.Schalter);
+  SetLength(Form.Schalter, n + 1);
+  Form.Schalter[n] := Knopf;
+end;
+
+procedure SeiteGrau(Eltern: TWinControl; const Hinweis: string);
+var
+  Text: TLabel;
+begin
+  Eltern.Enabled := False;
+  Text := TLabel.Create(Eltern);
+  Text.Parent := Eltern;
+  Text.SetBounds(16, 16, 420, 40);
+  Text.Caption := Hinweis;
+  Text.Enabled := False;
+end;
+
+function EinstellungenZeigen(const Titel: string; var Satz: TFensterSatz;
+  Admin: Boolean; SpaltenNamen: TStrings; Formular: TCustomForm): Boolean;
+var
+  Form: TEinstellFenster;
+  Seiten: TPageControl;
+  Daten, SichtBeleg, SichtWahl, FensterBlatt: TTabSheet;
+  Unten: TPanel;
+  Abbrechen, Speichern, Sitz: TButton;
+  Beschriftung: TLabel;
+  i: Integer;
+  Sichtbar: string;
+begin
+  Form := TEinstellFenster.CreateNew(Application);
+  try
+    Form.Kontext := Satz.Kontext;
+    Form.FensterName := Satz.Fenster;
+    Form.IstAdmin := Admin;
+    Form.Satz := Satz;
+    Form.Formular := Formular;
+    Form.Caption := Titel;
+    Form.Width := 640;
+    Form.Height := 460;
+    Form.Position := poScreenCenter;
+    Form.KeyPreview := True;
+    Form.OnKeyDown := @Form.Taste;
+    Unten := TPanel.Create(Form);
+    Unten.Parent := Form;
+    Unten.Align := alBottom;
+    Unten.Height := 40;
+    Unten.BevelOuter := bvNone;
+    Abbrechen := TButton.Create(Form);
+    Abbrechen.Parent := Unten;
+    Abbrechen.SetBounds(8, 8, 92, 24);
+    Abbrechen.Caption := 'abbrechen';
+    Abbrechen.Cancel := True;
+    Abbrechen.OnClick := @Form.AbbrechenKlick;
+    Speichern := TButton.Create(Form);
+    Speichern.Parent := Unten;
+    Speichern.Name := 'ButtonSpeichern';
+    Speichern.SetBounds(520, 8, 100, 24);
+    Speichern.Anchors := [akTop, akRight];
+    Speichern.Caption := 'speichern';
+    Speichern.OnClick := @Form.SpeichernKlick;
+    Seiten := TPageControl.Create(Form);
+    Seiten.Parent := Form;
+    Seiten.Align := alClient;
+    Daten := TTabSheet.Create(Form);
+    Daten.PageControl := Seiten;
+    Daten.Caption := 'Daten';
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := Daten;
+    Beschriftung.SetBounds(16, 12, 80, 16);
+    Beschriftung.Caption := 'Sortierung';
+    Form.EditSortierung := TEdit.Create(Form);
+    Form.EditSortierung.Parent := Daten;
+    Form.EditSortierung.SetBounds(110, 8, 280, 22);
+    Form.EditSortierung.Text := Satz.Sortierung;
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := Daten;
+    Beschriftung.SetBounds(16, 40, 80, 16);
+    Beschriftung.Caption := 'Filter';
+    Form.EditFilter := TEdit.Create(Form);
+    Form.EditFilter.Parent := Daten;
+    Form.EditFilter.SetBounds(110, 36, 280, 22);
+    Form.EditFilter.Text := Satz.Filter;
+    if (SpaltenNamen <> nil) and (SpaltenNamen.Count > 0) then
+    begin
+      Form.ListSpalten := TCheckListBox.Create(Form);
+      Form.ListSpalten.Parent := Daten;
+      Form.ListSpalten.SetBounds(16, 68, 280, 140);
+      Sichtbar := ',' + Satz.Spalten + ',';
+      for i := 0 to SpaltenNamen.Count - 1 do
+      begin
+        Form.ListSpalten.Items.Add(SpaltenNamen[i]);
+        Form.ListSpalten.Checked[i] := (Satz.Spalten = '') or
+          (Pos(',' + SpaltenNamen[i] + ',', Sichtbar) > 0);
+      end;
+    end
+    else
+      SeiteGrau(Daten, 'An dieser Stelle gibt es keine Spaltenliste.');
+    Form.MemoSql := TMemo.Create(Form);
+    Form.MemoSql.Parent := Daten;
+    Form.MemoSql.SetBounds(310, 68, 280, 80);
+    Form.MemoSql.Text := Satz.SqlText;
+    Form.MemoSql.Enabled := Admin;
+    if not Admin then
+    begin
+      Beschriftung := TLabel.Create(Form);
+      Beschriftung.Parent := Daten;
+      Beschriftung.SetBounds(310, 48, 280, 16);
+      Beschriftung.Caption := 'Abfrage nur in der Verwaltung';
+      Beschriftung.Enabled := False;
+    end;
+    SichtBeleg := TTabSheet.Create(Form);
+    SichtBeleg.PageControl := Seiten;
+    SichtBeleg.Caption := 'Beleg';
+    if Satz.Fenster = 'beleg' then
+    begin
+      Beschriftung := TLabel.Create(Form);
+      Beschriftung.Parent := SichtBeleg;
+      Beschriftung.SetBounds(16, 8, 200, 16);
+      Beschriftung.Caption := 'Positionstext, Zeilen';
+      Form.ZeilenFeld := TEdit.Create(Form);
+      Form.ZeilenFeld.Parent := SichtBeleg;
+      Form.ZeilenFeld.SetBounds(220, 4, 40, 22);
+      Form.ZeilenFeld.Text := IntToStr(TextzeilenLesen('beleg', Satz.Kontext));
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'briefkopf', 16, 36, 140);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'kopftext', 168, 36, 140);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'ki', 320, 36, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'neu', 16, 80, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'kopieren', 124, 80, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'aendern', 232, 80, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'loeschen', 340, 80, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'suchen', 16, 120, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'speichern', 124, 120, 100);
+      SchalterAuf(Form, SichtBeleg, 'beleg', 'ausgabe', 232, 120, 100);
+    end
+    else
+      SeiteGrau(SichtBeleg, 'Die Belegsicht gilt nur im Beleg.');
+    SichtWahl := TTabSheet.Create(Form);
+    SichtWahl.PageControl := Seiten;
+    SichtWahl.Caption := 'Artikel aussuchen';
+    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'artikelwahl') then
+    begin
+      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'neu', 16, 16, 110);
+      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'aendern', 134, 16, 110);
+      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'kopieren', 252, 16, 110);
+      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'loeschen', 370, 16, 110);
+      SchalterAuf(Form, SichtWahl, 'artikelwahl', 'gruppen', 16, 56, 200);
+    end
+    else
+      SeiteGrau(SichtWahl, 'Die Artikelsicht gilt im Beleg und beim Aussuchen.');
+    FensterBlatt := TTabSheet.Create(Form);
+    FensterBlatt.PageControl := Seiten;
+    FensterBlatt.Caption := 'Fenster';
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(16, 16, 60, 16);
+    Beschriftung.Caption := 'Links';
+    Form.EditLinks := TEdit.Create(Form);
+    Form.EditLinks.Parent := FensterBlatt;
+    Form.EditLinks.SetBounds(80, 12, 60, 22);
+    Form.EditLinks.Text := IntToStr(Satz.Links);
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(150, 16, 40, 16);
+    Beschriftung.Caption := 'Oben';
+    Form.EditOben := TEdit.Create(Form);
+    Form.EditOben.Parent := FensterBlatt;
+    Form.EditOben.SetBounds(196, 12, 60, 22);
+    Form.EditOben.Text := IntToStr(Satz.Oben);
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(270, 16, 50, 16);
+    Beschriftung.Caption := 'Breite';
+    Form.EditBreite := TEdit.Create(Form);
+    Form.EditBreite.Parent := FensterBlatt;
+    Form.EditBreite.SetBounds(324, 12, 60, 22);
+    Form.EditBreite.Text := IntToStr(Satz.Breite);
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(396, 16, 40, 16);
+    Beschriftung.Caption := 'Höhe';
+    Form.EditHoehe := TEdit.Create(Form);
+    Form.EditHoehe.Parent := FensterBlatt;
+    Form.EditHoehe.SetBounds(440, 12, 60, 22);
+    Form.EditHoehe.Text := IntToStr(Satz.Hoehe);
+    Form.CheckKaskade := TCheckBox.Create(Form);
+    Form.CheckKaskade.Parent := FensterBlatt;
+    Form.CheckKaskade.SetBounds(16, 48, 220, 22);
+    Form.CheckKaskade.Caption := 'kaskadiert';
+    Form.CheckKaskade.Checked := (Satz.Breite <= 40) or (Satz.Hoehe <= 40);
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(16, 84, 140, 16);
+    Beschriftung.Caption := 'Abstand links';
+    Form.EditSchrittX := TEdit.Create(Form);
+    Form.EditSchrittX.Parent := FensterBlatt;
+    Form.EditSchrittX.SetBounds(160, 80, 50, 22);
+    Form.EditSchrittX.Text := IntToStr(KaskadenSchritt('schritt_links', 9));
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(230, 84, 140, 16);
+    Beschriftung.Caption := 'Abstand unten';
+    Form.EditSchrittY := TEdit.Create(Form);
+    Form.EditSchrittY.Parent := FensterBlatt;
+    Form.EditSchrittY.SetBounds(370, 80, 50, 22);
+    Form.EditSchrittY.Text := IntToStr(KaskadenSchritt('schritt_oben', 26));
+    Sitz := TButton.Create(Form);
+    Sitz.Parent := FensterBlatt;
+    Sitz.SetBounds(16, 120, 200, 28);
+    Sitz.Caption := 'aktuellen Sitz speichern';
+    Sitz.OnClick := @Form.SitzKlick;
+    if (SpaltenNamen = nil) or (SpaltenNamen.Count = 0) then
+      Daten.Enabled := Satz.Fenster = 'suche';
+    Unten.BringToFront;
+    Seiten.ActivePage := FensterBlatt;
+    if Satz.Fenster = 'beleg' then
+      Seiten.ActivePage := SichtBeleg
+    else if Satz.Fenster = 'artikelwahl' then
+      Seiten.ActivePage := SichtWahl;
+    Result := Form.ShowModal = mrOk;
+    if Result then
+      Satz := Form.Satz;
   finally
     Form.Free;
   end;
