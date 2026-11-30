@@ -46,6 +46,8 @@ function KnopfSichtbar(const Fenster, Kontext, Name: string): Boolean;
 { '', sichtbar, unsichtbar oder ausgegraut. Leer heißt: kein Eintrag. }
 function ElementZustand(const Fenster, Kontext, Element: string): string;
 procedure ElementeSchreiben(const Fenster, Kontext: string; Elemente: TStrings);
+{ Eine Zeile setzen, ohne die übrigen Elemente zu löschen. auf/zu für Klappen. }
+procedure ElementSetzen(const Fenster, Kontext, Element, Zustand: string);
 { Mindesthöhe der Positionstext-Zeile im Beleg. Standard ist 3. }
 function TextzeilenLesen(const Fenster, Kontext: string): Integer;
 procedure TextzeilenSchreiben(const Fenster, Kontext: string; Zeilen: Integer);
@@ -380,6 +382,38 @@ begin
   end;
 end;
 
+procedure ElementSetzen(const Fenster, Kontext, Element, Zustand: string);
+var
+  Satz: TFensterSatz;
+  Fehler: string;
+  Parameter: TStringList;
+begin
+  if (Element = '') or ((Zustand <> 'auf') and (Zustand <> 'zu') and
+     (Zustand <> 'sichtbar') and (Zustand <> 'unsichtbar') and
+     (Zustand <> 'ausgegraut')) then
+    Exit;
+  FensterSicher(Fenster, Kontext);
+  if not FensterLesen(Fenster, Kontext, Satz) then
+  begin
+    if not FensterMitVorgabe(Fenster, Kontext, 0, 0, 0, 0, Satz, Fehler) then
+      Exit;
+  end;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Satz.Id);
+    Parameter.Values['element'] := Element;
+    Parameter.Values['zustand'] := Zustand;
+    if PlanlosDB.Ausfuehren(
+      'UPDATE fensterelement SET zustand = :zustand WHERE einstellung_id = :id ' +
+      'AND element = :element', Parameter) < 1 then
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO fensterelement (einstellung_id, element, zustand) ' +
+        'VALUES (:id, :element, :zustand)', Parameter);
+  finally
+    Parameter.Free;
+  end;
+end;
+
 procedure ElementeSchreiben(const Fenster, Kontext: string; Elemente: TStrings);
 var
   Satz: TFensterSatz;
@@ -398,7 +432,8 @@ begin
   try
     Parameter.Values['id'] := IntToStr(Satz.Id);
     PlanlosDB.Ausfuehren(
-      'DELETE FROM fensterelement WHERE einstellung_id = :id', Parameter);
+      'DELETE FROM fensterelement WHERE einstellung_id = :id ' +
+      'AND zustand NOT IN (''auf'', ''zu'')', Parameter);
     if Elemente = nil then
       Exit;
     for i := 0 to Elemente.Count - 1 do
