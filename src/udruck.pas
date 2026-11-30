@@ -50,7 +50,7 @@ function BelegPdfSchreiben(const Kopf: TBelegKopf;
 implementation
 
 uses
-  Math, fppdf, FPImage, FPReadJPEG, FPReadPNG, udatenbank, udrucklayout;
+  Math, fppdf, FPImage, FPReadJPEG, FPReadPNG, udatenbank, udrucklayout, ustueckliste;
 
 procedure GrafikAufSeite(Doc: TPDFDocument; Seite: TPDFPage;
   const Vorlage: TDruckvorlage; Links: Single);
@@ -385,7 +385,7 @@ var
   Normal, Fett: Integer;
   Oben, Grenze, Links, Rechts, Laufend, SpalteX: Single;
   LaufendCent: Int64;
-  Index, g, s, b: Integer;
+  Index, g, s, b, u: Integer;
   RestText, Stueck: string;
   Summe: TBelegSumme;
   SpaltenX: array of Single;
@@ -731,6 +731,16 @@ begin
             Oben := Oben + 4;
           end;
         end;
+        if StueckZeilenImDruck then
+          for u := 0 to High(Positionen[Index].Unterzeilen) do
+            if Trim(Positionen[Index].Unterzeilen[u].Bezeichnung) <> '' then
+            begin
+              if s >= 0 then
+                Text(SpaltenX[s], Oben, 8, Positionen[Index].Unterzeilen[u].Bezeichnung, False)
+              else
+                Text(Links + 12, Oben, 8, Positionen[Index].Unterzeilen[u].Bezeichnung, False);
+              Oben := Oben + 4;
+            end;
       end;
       Summe := SummeRechnen(Positionen, Kopf.MwstRechnen);
       if Oben + 30 > Grenze then
@@ -837,7 +847,7 @@ var
   Normal, Fett: Integer;
   Oben, Grenze, Links, Rechts, Laufend: Single;
   LaufendCent: Int64;
-  Index, g: Integer;
+  Index, g, u: Integer;
   Rest, Zeile, Hinweis: string;
   Summe: TBelegSumme;
   Layout: TDruckLayout;
@@ -1047,6 +1057,13 @@ begin
             Oben := Oben + 4;
           end;
         end;
+        if StueckZeilenImDruck then
+          for u := 0 to High(Positionen[Index].Unterzeilen) do
+            if Trim(Positionen[Index].Unterzeilen[u].Bezeichnung) <> '' then
+            begin
+              Text(Links + 12, Oben, 8, Positionen[Index].Unterzeilen[u].Bezeichnung, False);
+              Oben := Oben + 4;
+            end;
       end;
       Summe := SummeRechnen(Positionen, Kopf.MwstRechnen);
         if Oben + 30 > Grenze then

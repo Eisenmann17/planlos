@@ -299,6 +299,22 @@ begin
     Result := '';
 end;
 
+function TextMitZeilen(const Text: string; const Zeilen: TStueckZeilen): string;
+var
+  i: Integer;
+begin
+  Result := Text;
+  if not StueckZeilenImBeleg then
+    Exit;
+  for i := 0 to High(Zeilen) do
+    if Trim(Zeilen[i].Bezeichnung) <> '' then
+    begin
+      if Result <> '' then
+        Result := Result + LineEnding;
+      Result := Result + '· ' + Zeilen[i].Bezeichnung;
+    end;
+end;
+
 function TBelegfenster.Gewaehlt: Integer;
 begin
   Result := PositionsIndex(GridPos.Row);
@@ -791,8 +807,9 @@ begin
   GridPos.Cells[CSumme, Daten] := CentAlsText(PositionNetto(FZeilen[Index]));
   for Spalte := 0 to GridPos.ColCount - 1 do
     GridPos.Cells[Spalte, TextZeile] := '';
-  GridPos.Cells[CGruppe, TextZeile] := Zusatztext(FZeilen[Index]);
-  GridPos.RowHeights[TextZeile] := TextzeilenHoehe(Zusatztext(FZeilen[Index]),
+  GridPos.Cells[CGruppe, TextZeile] := TextMitZeilen(Zusatztext(FZeilen[Index]),
+    FZeilen[Index].Unterzeilen);
+  GridPos.RowHeights[TextZeile] := TextzeilenHoehe(GridPos.Cells[CGruppe, TextZeile],
     FMindestZeilen);
 end;
 
@@ -1369,7 +1386,7 @@ begin
   Index := PositionsIndex(aRow);
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
-  Anzeige := Zusatztext(FZeilen[Index]);
+  Anzeige := TextMitZeilen(Zusatztext(FZeilen[Index]), FZeilen[Index].Unterzeilen);
   if (Anzeige = '') and FZeilen[Index].Optional then
     Anzeige := 'optional';
   if Anzeige = '' then

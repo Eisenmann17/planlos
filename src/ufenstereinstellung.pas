@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, CheckLst,
-  Graphics, LCLType, ComCtrls, ufensterdaten, udatenbank;
+  Graphics, LCLType, ComCtrls, ufensterdaten, udatenbank, ustueckliste;
 
 type
   TFensterEinstellung = class(TForm)
@@ -431,6 +431,8 @@ type
     EditSchrittX: TEdit;
     EditSchrittY: TEdit;
     CheckKaskade: TCheckBox;
+    CheckZeilenBeleg: TCheckBox;
+    CheckZeilenDruck: TCheckBox;
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SchalterKlick(Sender: TObject);
     procedure SpeichernKlick(Sender: TObject);
@@ -499,6 +501,19 @@ begin
           Copy(Schalter[i].Hint, Pos('|', Schalter[i].Hint) + 1, MaxInt));
     if Liste.Count > 0 then
       ElementeSchreiben('stuecklistewahl', Kontext, Liste);
+    if CheckZeilenBeleg <> nil then
+    begin
+      Liste.Clear;
+      if CheckZeilenBeleg.Checked then
+        Liste.Add('zeilen_beleg=sichtbar')
+      else
+        Liste.Add('zeilen_beleg=unsichtbar');
+      if CheckZeilenDruck.Checked then
+        Liste.Add('zeilen_druck=sichtbar')
+      else
+        Liste.Add('zeilen_druck=unsichtbar');
+      ElementeSchreiben('stueckliste', '', Liste);
+    end;
   finally
     Liste.Free;
   end;
@@ -723,6 +738,21 @@ begin
       SchalterAuf(Form, SichtBeleg, 'beleg', 'speichern', 124, 120, 100);
       SchalterAuf(Form, SichtBeleg, 'beleg', 'ausgabe', 232, 120, 100);
     end
+    else if Satz.Fenster = 'stueckliste' then
+    begin
+      SichtBeleg.Caption := 'Stückliste';
+      Form.CheckZeilenBeleg := TCheckBox.Create(Form);
+      Form.CheckZeilenBeleg.Parent := SichtBeleg;
+      Form.CheckZeilenBeleg.SetBounds(16, 16, 420, 22);
+      Form.CheckZeilenBeleg.Caption := 'Enthaltene Artikel im Beleg auflisten';
+      Form.CheckZeilenBeleg.Checked := StueckZeilenImBeleg;
+      Form.CheckZeilenDruck := TCheckBox.Create(Form);
+      Form.CheckZeilenDruck.Parent := SichtBeleg;
+      Form.CheckZeilenDruck.SetBounds(16, 44, 420, 22);
+      Form.CheckZeilenDruck.Caption :=
+        'Enthaltene Artikel im Ausdruck auflisten, ohne Einzelpreise';
+      Form.CheckZeilenDruck.Checked := StueckZeilenImDruck;
+    end
     else
       SeiteGrau(SichtBeleg, 'Die Belegsicht gilt nur im Beleg.');
     SichtWahl := TTabSheet.Create(Form);
@@ -816,7 +846,7 @@ begin
       Daten.Enabled := Satz.Fenster = 'suche';
     Unten.BringToFront;
     Seiten.ActivePage := FensterBlatt;
-    if Satz.Fenster = 'beleg' then
+    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'stueckliste') then
       Seiten.ActivePage := SichtBeleg
     else if (Satz.Fenster = 'artikelwahl') or (Satz.Fenster = 'stuecklistewahl') then
       Seiten.ActivePage := SichtWahl;

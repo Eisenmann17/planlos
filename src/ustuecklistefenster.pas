@@ -23,6 +23,8 @@ type
     PanelZeile: TPanel;
     LabelF2: TLabel;
     ButtonNeu: TButton;
+    LabelF6: TLabel;
+    ButtonAendern: TButton;
     LabelF8: TLabel;
     ButtonLoeschen: TButton;
     ButtonHoch: TButton;
@@ -31,7 +33,9 @@ type
     EditName: TEdit;
     LabelEinheit: TLabel;
     EditEinheit: TEdit;
+    PanelSumme: TPanel;
     LabelSumme: TLabel;
+    PanelKopf: TPanel;
     LabelText: TLabel;
     MemoText: TMemo;
     GridZeilen: TStringGrid;
@@ -39,6 +43,7 @@ type
     procedure FormZeigen(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ZeileKlick(Sender: TObject);
+    procedure AendernKlick(Sender: TObject);
     procedure ZeileWegKlick(Sender: TObject);
     procedure HochKlick(Sender: TObject);
     procedure RunterKlick(Sender: TObject);
@@ -49,6 +54,7 @@ type
     FId: Int64;
     FGruppe: string;
     FZeilen: TStueckZeilen;
+    FArtikelIds: array of Int64;
     FNurZeilen: Boolean;
     FFuellen: Boolean;
     procedure Gitter;
@@ -73,7 +79,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ufenster, ufensterdaten, usuche, ubeleg, uartikel;
+  ufenster, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster;
 
 type
   TStueckWahl = class(TForm)
@@ -110,6 +116,7 @@ type
     ButtonAendern: TButton;
     ButtonLoeschen: TButton;
     ButtonUebernehmen: TButton;
+    FLabelF10: TLabel;
     procedure GruppenLaden;
     procedure ListeLaden;
     procedure KnoepfeSetzen;
@@ -252,9 +259,16 @@ begin
 end;
 
 procedure TStuecklisteFenster.SummeZeigen;
+var
+  Gewicht: Int64;
+  Anzeige: string;
 begin
-  LabelSumme.Caption := 'Verkaufspreis je Einheit: ' +
+  Anzeige := 'EK-Summe ' + CentAlsText(SummeEkCent(FZeilen)) + ' €    VK-Summe ' +
     CentAlsText(SummeVkCent(FZeilen)) + ' €';
+  Gewicht := SummeGewichtMilli(FZeilen);
+  if Gewicht > 0 then
+    Anzeige := Anzeige + '    Gewicht ' + MilliAlsText(Gewicht) + ' kg';
+  LabelSumme.Caption := Anzeige;
 end;
 
 procedure TStuecklisteFenster.AusMaske;
@@ -262,28 +276,37 @@ var
   i: Integer;
   Cent, Milli: Int64;
   Bp: Integer;
+  Neu: TStueckZeilen;
+  Ids: array of Int64;
 begin
-  SetLength(FZeilen, 0);
+  SetLength(Neu, 0);
+  SetLength(Ids, 0);
   for i := 1 to GridZeilen.RowCount - 1 do
   begin
     if Trim(GridZeilen.Cells[0, i]) = '' then
       Continue;
-    SetLength(FZeilen, Length(FZeilen) + 1);
-    FZeilen[High(FZeilen)].Bezeichnung := Trim(GridZeilen.Cells[0, i]);
+    SetLength(Neu, Length(Neu) + 1);
+    SetLength(Ids, Length(Ids) + 1);
+    Neu[High(Neu)].Bezeichnung := Trim(GridZeilen.Cells[0, i]);
+    if i - 1 <= High(FArtikelIds) then
+      Neu[High(Neu)].ArtikelId := FArtikelIds[i - 1];
     if MilliAusText(GridZeilen.Cells[1, i], Milli) then
-      FZeilen[High(FZeilen)].MengeMilli := Milli
+      Neu[High(Neu)].MengeMilli := Milli
     else
-      FZeilen[High(FZeilen)].MengeMilli := 0;
-    FZeilen[High(FZeilen)].Einheit := Trim(GridZeilen.Cells[2, i]);
+      Neu[High(Neu)].MengeMilli := 0;
+    Neu[High(Neu)].Einheit := Trim(GridZeilen.Cells[2, i]);
     if CentAusText(GridZeilen.Cells[3, i], Cent) then
-      FZeilen[High(FZeilen)].EkCent := Cent
+      Neu[High(Neu)].EkCent := Cent
     else
-      FZeilen[High(FZeilen)].EkCent := 0;
+      Neu[High(Neu)].EkCent := 0;
     if AufschlagAusText(GridZeilen.Cells[4, i], Bp) then
-      FZeilen[High(FZeilen)].AufschlagBp := Bp
+      Neu[High(Neu)].AufschlagBp := Bp
     else
-      FZeilen[High(FZeilen)].AufschlagBp := 0;
+      Neu[High(Neu)].AufschlagBp := 0;
+    Ids[High(Ids)] := Neu[High(Neu)].ArtikelId;
   end;
+  FZeilen := Neu;
+  FArtikelIds := Ids;
 end;
 
 procedure TStuecklisteFenster.FuerZeilen(const Bezeichnung, Einheit: string;
@@ -307,6 +330,8 @@ begin
 end;
 
 procedure TStuecklisteFenster.FormZeigen(Sender: TObject);
+var
+  Index: Integer;
 begin
   FensterMerken(Self, 'stueckliste', '');
   if FNurZeilen then
@@ -319,20 +344,59 @@ begin
     Caption := 'Stückliste neu'
   else
     Caption := 'Stückliste ändern';
+  SetLength(FArtikelIds, Length(FZeilen));
+  for Index := 0 to High(FZeilen) do
+    FArtikelIds[Index] := FZeilen[Index].ArtikelId;
   Gitter;
   KiKontextSetzen(Self, 'stueckliste', IntToStr(FId));
 end;
 
 procedure TStuecklisteFenster.ZeileKlick(Sender: TObject);
+var
+  Id: Int64;
+  Artikel: TArtikel;
 begin
+  if not ArtikelWaehlen(Id, 'stueckliste') then
+    Exit;
+  if not ArtikelLaden(Id, Artikel) then
+    Exit;
   AusMaske;
   SetLength(FZeilen, Length(FZeilen) + 1);
+  SetLength(FArtikelIds, Length(FZeilen));
+  FZeilen[High(FZeilen)].ArtikelId := Artikel.Id;
+  FZeilen[High(FZeilen)].Bezeichnung := Artikel.Bezeichnung;
   FZeilen[High(FZeilen)].MengeMilli := 1000;
+  FZeilen[High(FZeilen)].Einheit := Artikel.EinheitMenge;
+  FZeilen[High(FZeilen)].EkCent := Artikel.EkCent;
+  FZeilen[High(FZeilen)].AufschlagBp := Artikel.AufschlagBp;
+  FArtikelIds[High(FArtikelIds)] := Artikel.Id;
   Gitter;
   GridZeilen.Row := GridZeilen.RowCount - 1;
-  GridZeilen.Col := 0;
-  if GridZeilen.CanFocus then
-    GridZeilen.SetFocus;
+end;
+
+procedure TStuecklisteFenster.AendernKlick(Sender: TObject);
+var
+  Index: Integer;
+  Artikel: TArtikel;
+begin
+  AusMaske;
+  Index := GridZeilen.Row - 1;
+  if (Index < 0) or (Index > High(FZeilen)) or (FZeilen[Index].ArtikelId <= 0) then
+  begin
+    ShowMessage('Die Zeile hat keinen Artikel aus den Stammdaten.');
+    Exit;
+  end;
+  if ArtikelBearbeiten(FZeilen[Index].ArtikelId) <= 0 then
+    Exit;
+  if not ArtikelLaden(FZeilen[Index].ArtikelId, Artikel) then
+    Exit;
+  FZeilen[Index].Bezeichnung := Artikel.Bezeichnung;
+  FZeilen[Index].Einheit := Artikel.EinheitMenge;
+  FZeilen[Index].EkCent := Artikel.EkCent;
+  FZeilen[Index].AufschlagBp := Artikel.AufschlagBp;
+  Gitter;
+  if Index + 1 < GridZeilen.RowCount then
+    GridZeilen.Row := Index + 1;
 end;
 
 procedure TStuecklisteFenster.ZeileWegKlick(Sender: TObject);
@@ -364,6 +428,9 @@ begin
   Tausch := FZeilen[Index];
   FZeilen[Index] := FZeilen[Ziel];
   FZeilen[Ziel] := Tausch;
+  SetLength(FArtikelIds, Length(FZeilen));
+  for Index := 0 to High(FZeilen) do
+    FArtikelIds[Index] := FZeilen[Index].ArtikelId;
   Gitter;
   GridZeilen.Row := Ziel + 1;
 end;
@@ -435,6 +502,11 @@ begin
     ZeileKlick(nil);
     Key := 0;
   end
+  else if Key = VK_F6 then
+  begin
+    AendernKlick(nil);
+    Key := 0;
+  end
   else if Key = VK_F8 then
   begin
     ZeileWegKlick(nil);
@@ -484,27 +556,6 @@ begin
   EditFilter.BorderSpacing.Right := 36;
   EditFilter.BorderSpacing.Bottom := 4;
   EditFilter.OnKeyDown := @FilterTaste;
-
-  Unten := TPanel.Create(Self);
-  Unten.Parent := Self;
-  Unten.Align := alBottom;
-  Unten.Height := 40;
-  Unten.BevelOuter := bvNone;
-  Schild(Unten, 'ESC', 8);
-  Abbruch := TButton.Create(Self);
-  Abbruch.Parent := Unten;
-  Abbruch.SetBounds(8, 16, 92, 22);
-  Abbruch.Cancel := True;
-  Abbruch.Caption := 'abbrechen';
-  Abbruch.OnClick := @AbbrechenKlick;
-  Schild(Unten, 'F10', 660).Anchors := [akTop, akRight];
-  ButtonUebernehmen := TButton.Create(Self);
-  ButtonUebernehmen.Parent := Unten;
-  ButtonUebernehmen.Name := 'ButtonUebernehmen';
-  ButtonUebernehmen.SetBounds(660, 16, 96, 22);
-  ButtonUebernehmen.Anchors := [akTop, akRight];
-  ButtonUebernehmen.Caption := 'übernehmen';
-  ButtonUebernehmen.OnClick := @UebernehmenKlick;
 
   PanelGruppe := TPanel.Create(Self);
   PanelGruppe.Parent := Self;
@@ -580,6 +631,29 @@ begin
     goRowSelect, goColSizing, goThumbTracking];
   GridListe.OnClick := @ListeKlick;
   GridListe.OnDblClick := @ListeDoppel;
+
+  Unten := TPanel.Create(Self);
+  Unten.Parent := Self;
+  Unten.Align := alBottom;
+  Unten.Height := 40;
+  Unten.BevelOuter := bvNone;
+  Schild(Unten, 'ESC', 8);
+  Abbruch := TButton.Create(Self);
+  Abbruch.Parent := Unten;
+  Abbruch.SetBounds(8, 16, 92, 22);
+  Abbruch.Cancel := True;
+  Abbruch.Caption := 'abbrechen';
+  Abbruch.OnClick := @AbbrechenKlick;
+  FLabelF10 := Schild(Unten, 'F10', 8);
+  FLabelF10.Anchors := [akTop, akRight];
+  ButtonUebernehmen := TButton.Create(Self);
+  ButtonUebernehmen.Parent := Unten;
+  ButtonUebernehmen.Name := 'ButtonUebernehmen';
+  ButtonUebernehmen.SetBounds(8, 16, 120, 22);
+  ButtonUebernehmen.Anchors := [akTop, akRight];
+  ButtonUebernehmen.Caption := 'Übernehmen (F10)';
+  ButtonUebernehmen.OnClick := @UebernehmenKlick;
+  Unten.BringToFront;
 end;
 
 procedure TStueckWahl.KnoepfeSetzen;
@@ -718,6 +792,7 @@ begin
   KnoepfeSetzen;
   GruppenLaden;
   ListeLaden;
+  Groesse(nil);
   if EditFilter.CanFocus then
     EditFilter.SetFocus;
 end;
@@ -730,6 +805,16 @@ begin
     GridListe.ColWidths[0] := GridListe.ClientWidth - 140;
   if (ButtonGruppen <> nil) and (ButtonGruppen.Parent <> nil) then
     ButtonGruppen.Width := ButtonGruppen.Parent.ClientWidth - 16;
+  if (ButtonUebernehmen <> nil) and (ButtonUebernehmen.Parent <> nil) then
+  begin
+    ButtonUebernehmen.Left := ButtonUebernehmen.Parent.ClientWidth -
+      ButtonUebernehmen.Width - 8;
+    if FLabelF10 <> nil then
+    begin
+      FLabelF10.Left := ButtonUebernehmen.Left;
+      FLabelF10.Width := ButtonUebernehmen.Width;
+    end;
+  end;
 end;
 
 procedure TStueckWahl.FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);

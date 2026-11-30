@@ -136,8 +136,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 20 then
-        Fehlschlag('Das Schema soll auf Version 20 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 21 then
+        Fehlschlag('Das Schema soll auf Version 21 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
         'AND kontext = ''angebot''') <> 3 then
@@ -836,8 +836,8 @@ begin
       end;
       if (Copy(Inhalt, 1, 5) <> '%PDF-') or (Pos('Meier', Inhalt) = 0) or
          (Pos('Eiche', Inhalt) = 0) or (Pos('Geländer', Inhalt) = 0) or
-         (Pos('Flachstahl', Inhalt) > 0) then
-        Fehlschlag('Der Beispielbeleg lässt sich nicht drucken.');
+         (Pos('Flachstahl', Inhalt) = 0) then
+        Fehlschlag('Der Beispielbeleg soll die Stückliste als Unterzeile drucken.');
       Bild := TFPMemoryImage.Create(8, 4);
       Schreiber := TFPWriterPNG.Create;
       Strom := TStringStream.Create('');
@@ -964,7 +964,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 20 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 21 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -972,7 +972,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-20-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-21-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else

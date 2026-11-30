@@ -16,6 +16,7 @@ uses
 
 type
   TStueckZeile = record
+    ArtikelId: Int64;
     Bezeichnung: string;
     MengeMilli: Int64;
     Einheit: string;
@@ -37,6 +38,10 @@ type
 function ZeilenVkCent(MengeMilli, EkCent: Int64; AufschlagBp: Integer): Int64;
 function SummeVkCent(const Zeilen: array of TStueckZeile): Int64;
 function SummeEkCent(const Zeilen: array of TStueckZeile): Int64;
+function SummeGewichtMilli(const Zeilen: array of TStueckZeile): Int64;
+{ Global in der Fenstereinstellung der Stückliste. Fehlender Satz: Beleg aus, Druck an. }
+function StueckZeilenImBeleg: Boolean;
+function StueckZeilenImDruck: Boolean;
 function StuecklisteSpeichern(var Liste: TStueckliste; out Fehler: string): Boolean;
 function StuecklisteLaden(Id: Int64; out Liste: TStueckliste): Boolean;
 function StuecklisteLoeschen(Id: Int64; out Fehler: string): Boolean;
@@ -50,7 +55,7 @@ procedure UnterzeilenLaden(PositionId: Int64; out Zeilen: TStueckZeilen);
 implementation
 
 uses
-  udatenbank;
+  udatenbank, ufensterdaten, uartikel;
 
 function Bereit: Boolean;
 begin
@@ -94,6 +99,31 @@ begin
     Result := Result + ZeilenVkCent(Zeilen[i].MengeMilli, Zeilen[i].EkCent, 0);
 end;
 
+function SummeGewichtMilli(const Zeilen: array of TStueckZeile): Int64;
+var
+  i: Integer;
+  Artikel: TArtikel;
+begin
+  Result := 0;
+  for i := 0 to High(Zeilen) do
+    if (Zeilen[i].ArtikelId > 0) and ArtikelLaden(Zeilen[i].ArtikelId, Artikel) and
+       (Artikel.GewichtMilli <> 0) and (Zeilen[i].MengeMilli <> 0) then
+      Result := Result + (Abs(Zeilen[i].MengeMilli) * Artikel.GewichtMilli + 500) div 1000;
+end;
+
+function StueckZeilenImBeleg: Boolean;
+begin
+  Result := ElementZustand('stueckliste', '', 'zeilen_beleg') = 'sichtbar';
+end;
+
+function StueckZeilenImDruck: Boolean;
+var
+  Zustand: string;
+begin
+  Zustand := ElementZustand('stueckliste', '', 'zeilen_druck');
+  Result := Zustand <> 'unsichtbar';
+end;
+
 procedure ZeilenLesen(const SQL: string; const Schluessel: string; Id: Int64;
   out Zeilen: TStueckZeilen);
 var
@@ -133,6 +163,8 @@ begin
       Zeilen[i].Einheit := Teile[2];
       Zeilen[i].EkCent := StrToInt64Def(Teile[3], 0);
       Zeilen[i].AufschlagBp := StrToIntDef(Teile[4], 0);
+      if Teile.Count > 5 then
+        Zeilen[i].ArtikelId := StrToInt64Def(Teile[5], 0);
     end;
   finally
     Teile.Free;
@@ -167,10 +199,14 @@ begin
       Parameter.Values['einheit'] := Zeilen[i].Einheit;
       Parameter.Values['ek'] := IntToStr(Zeilen[i].EkCent);
       Parameter.Values['auf'] := IntToStr(Zeilen[i].AufschlagBp);
+      if Zeilen[i].ArtikelId > 0 then
+        Parameter.Values['artikel'] := IntToStr(Zeilen[i].ArtikelId)
+      else
+        Parameter.Values['artikel'] := '';
       PlanlosDB.Ausfuehren(
         'INSERT INTO ' + Tabelle + ' (' + Spalte + ', position_nr, bezeichnung, ' +
-        'menge_milli, einheit, ek_cent, aufschlag_bp) VALUES (:id, :nr, :name, ' +
-        ':menge, :einheit, :ek, :auf)', Parameter);
+        'menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id) VALUES (:id, :nr, ' +
+        ':name, :menge, :einheit, :ek, :auf, NULLIF(:artikel, ''''))', Parameter);
     end;
   finally
     Parameter.Free;
@@ -247,7 +283,7 @@ begin
     Liste.Einheit := Zeile.Values['einheit'];
     Liste.Positionstext := Zeile.Values['positionstext'];
     ZeilenLesen(
-      'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp ' +
+      'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id ' +
       'FROM stuecklistenposition WHERE stueckliste_id = :id ORDER BY position_nr, id',
       'id', Id, Liste.Zeilen);
     Result := True;
@@ -355,7 +391,7 @@ end;
 procedure UnterzeilenLaden(PositionId: Int64; out Zeilen: TStueckZeilen);
 begin
   ZeilenLesen(
-    'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp ' +
+    'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id ' +
     'FROM belegstueckliste WHERE belegposition_id = :id ORDER BY position_nr, id',
     'id', PositionId, Zeilen);
 end;

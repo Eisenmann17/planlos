@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 20) then
+  if (Version <= 0) or (Version >= 21) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-20-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-21-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -941,10 +941,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 20, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 21, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 20 then
-    Direkt('UPDATE schema_info SET version = 20 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 21 then
+    Direkt('UPDATE schema_info SET version = 21 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1033,6 +1033,7 @@ begin
     'einheit TEXT, ' +
     'ek_cent INTEGER NOT NULL DEFAULT 0, ' +
     'aufschlag_bp INTEGER NOT NULL DEFAULT 0)');
+  Spalte('stuecklistenposition', 'artikel_id', 'INTEGER');
   Direkt(
     'CREATE TABLE IF NOT EXISTS belegstueckliste (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1043,6 +1044,7 @@ begin
     'einheit TEXT, ' +
     'ek_cent INTEGER NOT NULL DEFAULT 0, ' +
     'aufschlag_bp INTEGER NOT NULL DEFAULT 0)');
+  Spalte('belegstueckliste', 'artikel_id', 'INTEGER');
 end;
 
 procedure TPlanlosDatenbank.ArtikelSchema;
