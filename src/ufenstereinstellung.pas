@@ -433,6 +433,10 @@ type
     CheckKaskade: TCheckBox;
     CheckZeilenBeleg: TCheckBox;
     CheckZeilenDruck: TCheckBox;
+    CheckGewichtSumme: TCheckBox;
+    CheckGewichtBeleg: TCheckBox;
+    CheckStundenSumme: TCheckBox;
+    CheckStundenBeleg: TCheckBox;
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SchalterKlick(Sender: TObject);
     procedure SpeichernKlick(Sender: TObject);
@@ -519,6 +523,22 @@ begin
         Liste.Add('zeilen_druck=sichtbar')
       else
         Liste.Add('zeilen_druck=unsichtbar');
+      if (CheckGewichtSumme <> nil) and CheckGewichtSumme.Checked then
+        Liste.Add('gewicht_summe=sichtbar')
+      else
+        Liste.Add('gewicht_summe=unsichtbar');
+      if (CheckGewichtBeleg <> nil) and CheckGewichtBeleg.Checked then
+        Liste.Add('gewicht_beleg=sichtbar')
+      else
+        Liste.Add('gewicht_beleg=unsichtbar');
+      if (CheckStundenSumme <> nil) and CheckStundenSumme.Checked then
+        Liste.Add('stunden_summe=sichtbar')
+      else
+        Liste.Add('stunden_summe=unsichtbar');
+      if (CheckStundenBeleg <> nil) and CheckStundenBeleg.Checked then
+        Liste.Add('stunden_beleg=sichtbar')
+      else
+        Liste.Add('stunden_beleg=unsichtbar');
       ElementeSchreiben('stueckliste', '', Liste);
     end;
   finally
@@ -764,6 +784,26 @@ begin
       Form.CheckZeilenDruck.Caption :=
         'Enthaltene Artikel im Ausdruck auflisten, ohne Einzelpreise';
       Form.CheckZeilenDruck.Checked := StueckZeilenImDruck;
+      Form.CheckGewichtSumme := TCheckBox.Create(Form);
+      Form.CheckGewichtSumme.Parent := SichtBeleg;
+      Form.CheckGewichtSumme.SetBounds(16, 72, 420, 22);
+      Form.CheckGewichtSumme.Caption := 'Gewicht summieren und anzeigen';
+      Form.CheckGewichtSumme.Checked := GewichtSummeAn;
+      Form.CheckGewichtBeleg := TCheckBox.Create(Form);
+      Form.CheckGewichtBeleg.Parent := SichtBeleg;
+      Form.CheckGewichtBeleg.SetBounds(16, 100, 420, 22);
+      Form.CheckGewichtBeleg.Caption := 'Gewicht in den Beleg übernehmen';
+      Form.CheckGewichtBeleg.Checked := GewichtInBeleg;
+      Form.CheckStundenSumme := TCheckBox.Create(Form);
+      Form.CheckStundenSumme.Parent := SichtBeleg;
+      Form.CheckStundenSumme.SetBounds(16, 128, 420, 22);
+      Form.CheckStundenSumme.Caption := 'Stunden summieren und anzeigen';
+      Form.CheckStundenSumme.Checked := StundenSummeAn;
+      Form.CheckStundenBeleg := TCheckBox.Create(Form);
+      Form.CheckStundenBeleg.Parent := SichtBeleg;
+      Form.CheckStundenBeleg.SetBounds(16, 156, 420, 22);
+      Form.CheckStundenBeleg.Caption := 'Stunden in den Beleg übernehmen';
+      Form.CheckStundenBeleg.Checked := StundenInBeleg;
     end
     else
       SeiteGrau(SichtBeleg, 'Die Belegsicht gilt nur im Beleg.');

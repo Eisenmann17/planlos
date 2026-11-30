@@ -22,6 +22,9 @@ type
     Einheit: string;
     EkCent: Int64;
     AufschlagBp: Integer;
+    { Bei einer Zeile ohne Artikel das Gesamtgewicht der Zeile in Tausendstel kg.
+      Mit Artikel gilt das Gewicht aus dem Artikel mal Menge. }
+    GewichtMilli: Int64;
   end;
 
   TStueckZeilen = array of TStueckZeile;
@@ -38,10 +41,18 @@ type
 function ZeilenVkCent(MengeMilli, EkCent: Int64; AufschlagBp: Integer): Int64;
 function SummeVkCent(const Zeilen: array of TStueckZeile): Int64;
 function SummeEkCent(const Zeilen: array of TStueckZeile): Int64;
+function ZeilenGewichtMilli(const Zeile: TStueckZeile): Int64;
 function SummeGewichtMilli(const Zeilen: array of TStueckZeile): Int64;
+function SummeStundenMilli(const Zeilen: array of TStueckZeile): Int64;
+function IstStundenZeile(const Zeile: TStueckZeile): Boolean;
 { Global in der Fenstereinstellung der Stückliste. Fehlender Satz: Beleg aus, Druck an. }
 function StueckZeilenImBeleg: Boolean;
 function StueckZeilenImDruck: Boolean;
+{ Fehlender Satz: Summen an, Übernahme in den Beleg aus. }
+function GewichtSummeAn: Boolean;
+function GewichtInBeleg: Boolean;
+function StundenSummeAn: Boolean;
+function StundenInBeleg: Boolean;
 function StuecklisteSpeichern(var Liste: TStueckliste; out Fehler: string): Boolean;
 function StuecklisteLaden(Id: Int64; out Liste: TStueckliste): Boolean;
 function StuecklisteLoeschen(Id: Int64; out Fehler: string): Boolean;
@@ -99,16 +110,87 @@ begin
     Result := Result + ZeilenVkCent(Zeilen[i].MengeMilli, Zeilen[i].EkCent, 0);
 end;
 
+function IstZeitEinheit(const Einheit: string): Boolean;
+var
+  Text: string;
+begin
+  Text := LowerCase(Trim(Einheit));
+  Result := (Text = 'h') or (Text = 'std') or (Text = 'stunde') or (Text = 'stunden');
+end;
+
+function ZeilenGewichtMilli(const Zeile: TStueckZeile): Int64;
+var
+  Artikel: TArtikel;
+begin
+  if (Zeile.ArtikelId > 0) and ArtikelLaden(Zeile.ArtikelId, Artikel) and
+     (Artikel.GewichtMilli <> 0) and (Zeile.MengeMilli <> 0) then
+    Result := (Abs(Zeile.MengeMilli) * Artikel.GewichtMilli + 500) div 1000
+  else if Zeile.ArtikelId > 0 then
+    Result := 0
+  else
+    Result := Zeile.GewichtMilli;
+end;
+
 function SummeGewichtMilli(const Zeilen: array of TStueckZeile): Int64;
 var
   i: Integer;
-  Artikel: TArtikel;
 begin
   Result := 0;
   for i := 0 to High(Zeilen) do
-    if (Zeilen[i].ArtikelId > 0) and ArtikelLaden(Zeilen[i].ArtikelId, Artikel) and
-       (Artikel.GewichtMilli <> 0) and (Zeilen[i].MengeMilli <> 0) then
-      Result := Result + (Abs(Zeilen[i].MengeMilli) * Artikel.GewichtMilli + 500) div 1000;
+    Result := Result + ZeilenGewichtMilli(Zeilen[i]);
+end;
+
+function IstStundenZeile(const Zeile: TStueckZeile): Boolean;
+var
+  Artikel: TArtikel;
+begin
+  if IstZeitEinheit(Zeile.Einheit) then
+    Exit(True);
+  Result := (Zeile.ArtikelId > 0) and ArtikelLaden(Zeile.ArtikelId, Artikel) and
+    (Artikel.Kostenart = 'D') and IstZeitEinheit(Artikel.EinheitMenge);
+end;
+
+function SummeStundenMilli(const Zeilen: array of TStueckZeile): Int64;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to High(Zeilen) do
+    if IstStundenZeile(Zeilen[i]) then
+      Result := Result + Zeilen[i].MengeMilli;
+end;
+
+function Schalter(const Element: string; StandardAn: Boolean): Boolean;
+var
+  Zustand: string;
+begin
+  Zustand := ElementZustand('stueckliste', '', Element);
+  if Zustand = 'sichtbar' then
+    Result := True
+  else if Zustand = 'unsichtbar' then
+    Result := False
+  else
+    Result := StandardAn;
+end;
+
+function GewichtSummeAn: Boolean;
+begin
+  Result := Schalter('gewicht_summe', True);
+end;
+
+function GewichtInBeleg: Boolean;
+begin
+  Result := Schalter('gewicht_beleg', False);
+end;
+
+function StundenSummeAn: Boolean;
+begin
+  Result := Schalter('stunden_summe', True);
+end;
+
+function StundenInBeleg: Boolean;
+begin
+  Result := Schalter('stunden_beleg', False);
 end;
 
 function StueckZeilenImBeleg: Boolean;
@@ -165,6 +247,8 @@ begin
       Zeilen[i].AufschlagBp := StrToIntDef(Teile[4], 0);
       if Teile.Count > 5 then
         Zeilen[i].ArtikelId := StrToInt64Def(Teile[5], 0);
+      if Teile.Count > 6 then
+        Zeilen[i].GewichtMilli := StrToInt64Def(Teile[6], 0);
     end;
   finally
     Teile.Free;
@@ -203,10 +287,12 @@ begin
         Parameter.Values['artikel'] := IntToStr(Zeilen[i].ArtikelId)
       else
         Parameter.Values['artikel'] := '';
+      Parameter.Values['gewicht'] := IntToStr(Zeilen[i].GewichtMilli);
       PlanlosDB.Ausfuehren(
         'INSERT INTO ' + Tabelle + ' (' + Spalte + ', position_nr, bezeichnung, ' +
-        'menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id) VALUES (:id, :nr, ' +
-        ':name, :menge, :einheit, :ek, :auf, NULLIF(:artikel, ''''))', Parameter);
+        'menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id, gewicht_milli) ' +
+        'VALUES (:id, :nr, :name, :menge, :einheit, :ek, :auf, ' +
+        'NULLIF(:artikel, ''''), :gewicht)', Parameter);
     end;
   finally
     Parameter.Free;
@@ -283,8 +369,9 @@ begin
     Liste.Einheit := Zeile.Values['einheit'];
     Liste.Positionstext := Zeile.Values['positionstext'];
     ZeilenLesen(
-      'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id ' +
-      'FROM stuecklistenposition WHERE stueckliste_id = :id ORDER BY position_nr, id',
+      'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id, ' +
+      'gewicht_milli FROM stuecklistenposition WHERE stueckliste_id = :id ' +
+      'ORDER BY position_nr, id',
       'id', Id, Liste.Zeilen);
     Result := True;
   finally
@@ -391,8 +478,9 @@ end;
 procedure UnterzeilenLaden(PositionId: Int64; out Zeilen: TStueckZeilen);
 begin
   ZeilenLesen(
-    'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id ' +
-    'FROM belegstueckliste WHERE belegposition_id = :id ORDER BY position_nr, id',
+    'SELECT bezeichnung, menge_milli, einheit, ek_cent, aufschlag_bp, artikel_id, ' +
+    'gewicht_milli FROM belegstueckliste WHERE belegposition_id = :id ' +
+    'ORDER BY position_nr, id',
     'id', PositionId, Zeilen);
 end;
 

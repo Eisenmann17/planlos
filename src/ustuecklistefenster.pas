@@ -50,6 +50,9 @@ type
     procedure SpeichernKlick(Sender: TObject);
     procedure AbbrechenKlick(Sender: TObject);
     procedure ZelleFertig(Sender: TObject);
+    procedure ZelleWaehlen(Sender: TObject; aCol, aRow: Integer;
+      var CanSelect: Boolean);
+    procedure EinheitWaehlen;
   private
     FId: Int64;
     FGruppe: string;
@@ -79,7 +82,8 @@ implementation
 {$R *.lfm}
 
 uses
-  ufenster, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster;
+  ufenster, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster,
+  udatenbank;
 
 type
   TStueckWahl = class(TForm)
@@ -212,18 +216,30 @@ end;
 
 procedure TStuecklisteFenster.FormErzeugen(Sender: TObject);
 begin
+  GridZeilen.ColCount := 8;
   GridZeilen.Cells[0, 0] := 'Bezeichnung';
   GridZeilen.Cells[1, 0] := 'Menge';
   GridZeilen.Cells[2, 0] := 'Einheit';
   GridZeilen.Cells[3, 0] := 'EK';
   GridZeilen.Cells[4, 0] := 'Aufschlag';
   GridZeilen.Cells[5, 0] := 'VK';
-  GridZeilen.ColWidths[0] := 220;
-  GridZeilen.ColWidths[1] := 70;
+  GridZeilen.Cells[6, 0] := 'Gewicht';
+  GridZeilen.Cells[7, 0] := 'Stunden';
+  GridZeilen.ColWidths[0] := 180;
+  GridZeilen.ColWidths[1] := 64;
   GridZeilen.ColWidths[2] := 70;
-  GridZeilen.ColWidths[3] := 70;
+  GridZeilen.ColWidths[3] := 64;
   GridZeilen.ColWidths[4] := 70;
-  GridZeilen.ColWidths[5] := 70;
+  GridZeilen.ColWidths[5] := 64;
+  GridZeilen.ColWidths[6] := 70;
+  GridZeilen.ColWidths[7] := 70;
+  GridZeilen.OnSelectCell := @ZelleWaehlen;
+  ButtonHoch.ParentFont := False;
+  ButtonHoch.Font.Height := -16;
+  ButtonHoch.Font.Style := [fsBold];
+  ButtonRunter.ParentFont := False;
+  ButtonRunter.Font.Height := -16;
+  ButtonRunter.Font.Style := [fsBold];
 end;
 
 procedure TStuecklisteFenster.Gitter;
@@ -235,7 +251,7 @@ begin
     if Length(FZeilen) = 0 then
     begin
       GridZeilen.RowCount := 2;
-      for i := 0 to 5 do
+      for i := 0 to 7 do
         GridZeilen.Cells[i, 1] := '';
     end
     else
@@ -250,6 +266,14 @@ begin
         GridZeilen.Cells[4, i + 1] := TextAusAufschlag(FZeilen[i].AufschlagBp);
         GridZeilen.Cells[5, i + 1] := CentAlsText(ZeilenVkCent(FZeilen[i].MengeMilli,
           FZeilen[i].EkCent, FZeilen[i].AufschlagBp));
+        if ZeilenGewichtMilli(FZeilen[i]) <> 0 then
+          GridZeilen.Cells[6, i + 1] := MilliAlsText(ZeilenGewichtMilli(FZeilen[i]))
+        else
+          GridZeilen.Cells[6, i + 1] := '';
+        if IstStundenZeile(FZeilen[i]) then
+          GridZeilen.Cells[7, i + 1] := MilliAlsText(FZeilen[i].MengeMilli)
+        else
+          GridZeilen.Cells[7, i + 1] := '';
       end;
     end;
   finally
@@ -265,9 +289,13 @@ var
 begin
   Anzeige := 'EK-Summe ' + CentAlsText(SummeEkCent(FZeilen)) + ' €    VK-Summe ' +
     CentAlsText(SummeVkCent(FZeilen)) + ' €';
-  Gewicht := SummeGewichtMilli(FZeilen);
-  if Gewicht > 0 then
+  if GewichtSummeAn then
+  begin
+    Gewicht := SummeGewichtMilli(FZeilen);
     Anzeige := Anzeige + '    Gewicht ' + MilliAlsText(Gewicht) + ' kg';
+  end;
+  if StundenSummeAn then
+    Anzeige := Anzeige + '    Stunden ' + MilliAlsText(SummeStundenMilli(FZeilen));
   LabelSumme.Caption := Anzeige;
 end;
 
@@ -303,6 +331,15 @@ begin
       Neu[High(Neu)].AufschlagBp := Bp
     else
       Neu[High(Neu)].AufschlagBp := 0;
+    if (Neu[High(Neu)].ArtikelId <= 0) and
+       MilliAusText(GridZeilen.Cells[6, i], Milli) then
+      Neu[High(Neu)].GewichtMilli := Milli
+    else
+      Neu[High(Neu)].GewichtMilli := 0;
+    if IstStundenZeile(Neu[High(Neu)]) and
+       (Trim(GridZeilen.Cells[7, i]) <> '') and
+       MilliAusText(GridZeilen.Cells[7, i], Milli) then
+      Neu[High(Neu)].MengeMilli := Milli;
     Ids[High(Ids)] := Neu[High(Neu)].ArtikelId;
   end;
   FZeilen := Neu;
@@ -489,12 +526,64 @@ begin
   Gitter;
 end;
 
+procedure TStuecklisteFenster.ZelleWaehlen(Sender: TObject; aCol, aRow: Integer;
+  var CanSelect: Boolean);
+var
+  Index: Integer;
+begin
+  CanSelect := True;
+  if not (goEditing in GridZeilen.Options) then
+    GridZeilen.Options := GridZeilen.Options + [goEditing];
+  Index := aRow - 1;
+  if (aCol = 5) or
+     ((aCol = 6) and (Index >= 0) and (Index <= High(FZeilen)) and
+      (FZeilen[Index].ArtikelId > 0)) or
+     ((aCol = 7) and ((Index < 0) or (Index > High(FZeilen)) or
+      not IstStundenZeile(FZeilen[Index]))) then
+    GridZeilen.Options := GridZeilen.Options - [goEditing];
+end;
+
+procedure TStuecklisteFenster.EinheitWaehlen;
+var
+  Id: Int64;
+  Einheitsname: string;
+  Zeile: Integer;
+begin
+  if (ActiveControl <> GridZeilen) or (GridZeilen.Col <> 2) then
+    Exit;
+  Id := AdressSucheWaehlen('einheit');
+  if Id <= 0 then
+    Exit;
+  if PlanlosDB = nil then
+    Exit;
+  Einheitsname := PlanlosDB.Skalar(
+    'SELECT bezeichnung FROM einheit WHERE id = ' + IntToStr(Id));
+  if Einheitsname = '' then
+    Exit;
+  Zeile := GridZeilen.Row;
+  if Zeile < 1 then
+    Exit;
+  GridZeilen.Cells[2, Zeile] := Einheitsname;
+  AusMaske;
+  Gitter;
+  if Zeile < GridZeilen.RowCount then
+  begin
+    GridZeilen.Col := 2;
+    GridZeilen.Row := Zeile;
+  end;
+end;
+
 procedure TStuecklisteFenster.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
   if Key = VK_ESCAPE then
   begin
     ModalResult := mrCancel;
+    Key := 0;
+  end
+  else if Key = VK_F4 then
+  begin
+    EinheitWaehlen;
     Key := 0;
   end
   else if Key = VK_F2 then
@@ -764,9 +853,9 @@ begin
     SetLength(FIds, Zahl);
     if Zahl = 0 then
       GridListe.RowCount := 2;
-    GridListe.ColWidths[1] := 120;
-    if GridListe.ClientWidth > 160 then
-      GridListe.ColWidths[0] := GridListe.ClientWidth - 140;
+    GridListe.ColWidths[1] := 220;
+    if GridListe.ClientWidth > 240 then
+      GridListe.ColWidths[0] := GridListe.ClientWidth - 240;
   finally
     Nummern.Free;
     Namen.Free;
@@ -802,7 +891,7 @@ begin
   if GridListe = nil then
     Exit;
   if GridListe.ClientWidth > 160 then
-    GridListe.ColWidths[0] := GridListe.ClientWidth - 140;
+    GridListe.ColWidths[0] := GridListe.ClientWidth - 240;
   if (ButtonGruppen <> nil) and (ButtonGruppen.Parent <> nil) then
     ButtonGruppen.Width := ButtonGruppen.Parent.ClientWidth - 16;
   if (ButtonUebernehmen <> nil) and (ButtonUebernehmen.Parent <> nil) then

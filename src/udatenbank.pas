@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 21) then
+  if (Version <= 0) or (Version >= 22) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-21-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-22-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -941,10 +941,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 21, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 22, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 21 then
-    Direkt('UPDATE schema_info SET version = 21 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 22 then
+    Direkt('UPDATE schema_info SET version = 22 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1008,6 +1008,7 @@ begin
     'WHERE NOT EXISTS (SELECT 1 FROM briefkopf WHERE id = 2)');
   Spalte('beleg', 'briefkopf_id', 'INTEGER');
   Spalte('beleg', 'briefkopf_an', 'INTEGER NOT NULL DEFAULT 1');
+  Spalte('beleg', 'logo_grafik_id', 'INTEGER');
   Spalte('briefkopf', 'grafik_id', 'INTEGER');
   Direkt(
     'CREATE TABLE IF NOT EXISTS grafik (' +
@@ -1034,6 +1035,7 @@ begin
     'ek_cent INTEGER NOT NULL DEFAULT 0, ' +
     'aufschlag_bp INTEGER NOT NULL DEFAULT 0)');
   Spalte('stuecklistenposition', 'artikel_id', 'INTEGER');
+  Spalte('stuecklistenposition', 'gewicht_milli', 'INTEGER NOT NULL DEFAULT 0');
   Direkt(
     'CREATE TABLE IF NOT EXISTS belegstueckliste (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1045,6 +1047,7 @@ begin
     'ek_cent INTEGER NOT NULL DEFAULT 0, ' +
     'aufschlag_bp INTEGER NOT NULL DEFAULT 0)');
   Spalte('belegstueckliste', 'artikel_id', 'INTEGER');
+  Spalte('belegstueckliste', 'gewicht_milli', 'INTEGER NOT NULL DEFAULT 0');
 end;
 
 procedure TPlanlosDatenbank.ArtikelSchema;
