@@ -76,6 +76,8 @@ function StuecklisteWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
 function StuecklisteBearbeiten(Id: Int64; const Gruppe: string): Int64;
 function StuecklisteZeilenBearbeiten(var Bezeichnung, Einheit, Positionstext: string;
   var Zeilen: TStueckZeilen): Boolean;
+function StueckEinstellen(Formular: TCustomForm): Boolean;
+function StueckgruppeBearbeiten(const Bezeichnung: string): Boolean;
 
 implementation
 
@@ -289,12 +291,12 @@ var
 begin
   Anzeige := 'EK-Summe ' + CentAlsText(SummeEkCent(FZeilen)) + ' €    VK-Summe ' +
     CentAlsText(SummeVkCent(FZeilen)) + ' €';
-  if GewichtSummeAn then
+  if GruppenFlag(FGruppe, 'gewicht_summe', GewichtSummeAn) then
   begin
     Gewicht := SummeGewichtMilli(FZeilen);
     Anzeige := Anzeige + '    Gewicht ' + MilliAlsText(Gewicht) + ' kg';
   end;
-  if StundenSummeAn then
+  if GruppenFlag(FGruppe, 'stunden_summe', StundenSummeAn) then
     Anzeige := Anzeige + '    Stunden ' + MilliAlsText(SummeStundenMilli(FZeilen));
   LabelSumme.Caption := Anzeige;
 end;
@@ -1016,10 +1018,15 @@ end;
 procedure TStueckWahl.GruppenKlick(Sender: TObject);
 var
   Id: Int64;
+  Gruppenname: string;
+  Alle: Boolean;
 begin
   if not ButtonGruppen.Enabled then
     Exit;
-  ListenWahl('stuecklistengruppe', True, Id);
+  if GewaehlteGruppe(Gruppenname, Alle) and not Alle then
+    StueckgruppeBearbeiten(Gruppenname)
+  else
+    ListenWahl('stuecklistengruppe', True, Id);
   GruppenLaden;
   ListeLaden;
 end;
@@ -1072,6 +1079,142 @@ begin
     LoeschenKlick(nil);
     Key := 0;
   end;
+end;
+
+function Haken(Eltern: TWinControl; const Text: string; Oben: Integer;
+  An: Boolean): TCheckBox;
+begin
+  Result := TCheckBox.Create(Eltern);
+  Result.Parent := Eltern;
+  Result.SetBounds(16, Oben, 420, 22);
+  Result.Caption := Text;
+  Result.Checked := An;
+end;
+
+function StueckgruppeBearbeiten(const Bezeichnung: string): Boolean;
+var
+  Form: TForm;
+  Name: TEdit;
+  GewichtSumme, GewichtBeleg, StundenSumme, StundenBeleg: TCheckBox;
+  ZeilenBeleg, ZeilenDruck: TCheckBox;
+  Parameter, Zeile: TStringList;
+  Wert: string;
+  function Spalte(const Feld: string; Standard: Boolean): Boolean;
+  begin
+    Wert := Zeile.Values[Feld];
+    if Wert = '' then
+      Result := Standard
+    else
+      Result := Wert <> '0';
+  end;
+begin
+  Result := False;
+  if Trim(Bezeichnung) = '' then
+  begin
+    ShowMessage('Bitte zuerst eine Stücklistengruppe wählen.');
+    Exit;
+  end;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  Form := TForm.CreateNew(nil);
+  try
+    Parameter.Values['name'] := Trim(Bezeichnung);
+    if PlanlosDB <> nil then
+      PlanlosDB.ErsteZeile(
+        'SELECT gewicht_summe, gewicht_beleg, stunden_summe, stunden_beleg, ' +
+        'zeilen_beleg, zeilen_druck FROM stuecklistengruppe WHERE bezeichnung = :name',
+        Parameter, Zeile);
+    Form.Caption := 'Einstellungen für Stücklistengruppe';
+    Form.Position := poScreenCenter;
+    Form.Width := 460;
+    Form.Height := 320;
+    Form.BorderStyle := bsDialog;
+    Name := TEdit.Create(Form);
+    Name.Parent := Form;
+    Name.SetBounds(16, 12, 420, 22);
+    Name.Text := Trim(Bezeichnung);
+    Name.ReadOnly := True;
+    GewichtSumme := Haken(Form, 'Gewicht summieren und anzeigen', 44,
+      Spalte('gewicht_summe', True));
+    GewichtBeleg := Haken(Form, 'Gewicht in den Beleg übernehmen', 70,
+      Spalte('gewicht_beleg', False));
+    StundenSumme := Haken(Form, 'Stunden summieren und anzeigen', 96,
+      Spalte('stunden_summe', True));
+    StundenBeleg := Haken(Form, 'Stunden in den Beleg übernehmen', 122,
+      Spalte('stunden_beleg', False));
+    ZeilenBeleg := Haken(Form, 'Enthaltene Artikel im Beleg auflisten', 148,
+      Spalte('zeilen_beleg', False));
+    ZeilenDruck := Haken(Form, 'Enthaltene Artikel im Ausdruck auflisten', 174,
+      Spalte('zeilen_druck', True));
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(250, 240, 180, 28);
+      Caption := 'speichern';
+      ModalResult := mrOk;
+      Default := True;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 240, 120, 28);
+      Caption := 'abbrechen';
+      ModalResult := mrCancel;
+      Cancel := True;
+    end;
+    if Form.ShowModal <> mrOk then
+      Exit;
+    Parameter.Values['gs'] := BoolToStr(GewichtSumme.Checked, '1', '0');
+    Parameter.Values['gb'] := BoolToStr(GewichtBeleg.Checked, '1', '0');
+    Parameter.Values['ss'] := BoolToStr(StundenSumme.Checked, '1', '0');
+    Parameter.Values['sb'] := BoolToStr(StundenBeleg.Checked, '1', '0');
+    Parameter.Values['zb'] := BoolToStr(ZeilenBeleg.Checked, '1', '0');
+    Parameter.Values['zd'] := BoolToStr(ZeilenDruck.Checked, '1', '0');
+    if PlanlosDB.Ausfuehren(
+      'UPDATE stuecklistengruppe SET gewicht_summe = :gs, gewicht_beleg = :gb, ' +
+      'stunden_summe = :ss, stunden_beleg = :sb, zeilen_beleg = :zb, ' +
+      'zeilen_druck = :zd WHERE bezeichnung = :name', Parameter) < 1 then
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO stuecklistengruppe (bezeichnung, gewicht_summe, gewicht_beleg, ' +
+        'stunden_summe, stunden_beleg, zeilen_beleg, zeilen_druck) VALUES (' +
+        ':name, :gs, :gb, :ss, :sb, :zb, :zd)', Parameter);
+    ElementSetzen('stueckliste', '', 'gewicht_summe',
+      BoolToStr(GewichtSumme.Checked, 'sichtbar', 'unsichtbar'));
+    ElementSetzen('stueckliste', '', 'gewicht_beleg',
+      BoolToStr(GewichtBeleg.Checked, 'sichtbar', 'unsichtbar'));
+    ElementSetzen('stueckliste', '', 'stunden_summe',
+      BoolToStr(StundenSumme.Checked, 'sichtbar', 'unsichtbar'));
+    ElementSetzen('stueckliste', '', 'stunden_beleg',
+      BoolToStr(StundenBeleg.Checked, 'sichtbar', 'unsichtbar'));
+    ElementSetzen('stueckliste', '', 'zeilen_beleg',
+      BoolToStr(ZeilenBeleg.Checked, 'sichtbar', 'unsichtbar'));
+    ElementSetzen('stueckliste', '', 'zeilen_druck',
+      BoolToStr(ZeilenDruck.Checked, 'sichtbar', 'unsichtbar'));
+    Result := True;
+  finally
+    Form.Free;
+    Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+function StueckEinstellen(Formular: TCustomForm): Boolean;
+var
+  Gruppenname: string;
+  Alle: Boolean;
+begin
+  Result := True;
+  if Formular is TStuecklisteFenster then
+    StueckgruppeBearbeiten(TStuecklisteFenster(Formular).FGruppe)
+  else if Formular is TStueckWahl then
+  begin
+    if TStueckWahl(Formular).GewaehlteGruppe(Gruppenname, Alle) and not Alle then
+      StueckgruppeBearbeiten(Gruppenname)
+    else
+      ShowMessage('Bitte links eine Stücklistengruppe wählen.');
+  end
+  else
+    Result := False;
 end;
 
 end.

@@ -53,6 +53,7 @@ function GewichtSummeAn: Boolean;
 function GewichtInBeleg: Boolean;
 function StundenSummeAn: Boolean;
 function StundenInBeleg: Boolean;
+function GruppenFlag(const Gruppe, Spalte: string; StandardAn: Boolean): Boolean;
 function StuecklisteSpeichern(var Liste: TStueckliste; out Fehler: string): Boolean;
 function StuecklisteLaden(Id: Int64; out Liste: TStueckliste): Boolean;
 function StuecklisteLoeschen(Id: Int64; out Fehler: string): Boolean;
@@ -191,6 +192,34 @@ end;
 function StundenInBeleg: Boolean;
 begin
   Result := Schalter('stunden_beleg', False);
+end;
+
+function GruppenFlag(const Gruppe, Spalte: string; StandardAn: Boolean): Boolean;
+var
+  Parameter, Zeile: TStringList;
+  Wert: string;
+begin
+  Result := StandardAn;
+  if (Trim(Gruppe) = '') or not Bereit then
+    Exit;
+  if (Spalte <> 'gewicht_summe') and (Spalte <> 'gewicht_beleg') and
+     (Spalte <> 'stunden_summe') and (Spalte <> 'stunden_beleg') and
+     (Spalte <> 'zeilen_beleg') and (Spalte <> 'zeilen_druck') then
+    Exit;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Parameter.Values['name'] := Trim(Gruppe);
+    PlanlosDB.ErsteZeile(
+      'SELECT ' + Spalte + ' AS wert FROM stuecklistengruppe WHERE bezeichnung = :name',
+      Parameter, Zeile);
+    Wert := Zeile.Values['wert'];
+    if Wert <> '' then
+      Result := Wert <> '0';
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
 end;
 
 function StueckZeilenImBeleg: Boolean;
@@ -460,8 +489,9 @@ begin
   Zeilen := TStringList.Create;
   try
     PlanlosDB.AlleZeilen(
-      'SELECT bezeichnung FROM nachschlage WHERE art = ''stuecklistengruppe'' ' +
-      'ORDER BY bezeichnung', nil, Spalten, Zeilen);
+      'SELECT bezeichnung FROM stuecklistengruppe ' +
+      'UNION SELECT bezeichnung FROM nachschlage WHERE art = ''stuecklistengruppe'' ' +
+      'ORDER BY 1', nil, Spalten, Zeilen);
     for i := 0 to Zeilen.Count - 1 do
       Namen.Add(Zeilen[i]);
   finally

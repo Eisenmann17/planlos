@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 22) then
+  if (Version <= 0) or (Version >= 23) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-22-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-23-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -941,10 +941,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 22, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 23, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 22 then
-    Direkt('UPDATE schema_info SET version = 22 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 23 then
+    Direkt('UPDATE schema_info SET version = 23 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1048,6 +1048,119 @@ begin
     'aufschlag_bp INTEGER NOT NULL DEFAULT 0)');
   Spalte('belegstueckliste', 'artikel_id', 'INTEGER');
   Spalte('belegstueckliste', 'gewicht_milli', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('modulart', 'textzeilen', 'INTEGER NOT NULL DEFAULT 3');
+  Spalte('modulart', 'fenster_logo_an', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('artikelgruppe', 'wahl_links', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('artikelgruppe', 'wahl_oben', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('artikelgruppe', 'wahl_breite', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('artikelgruppe', 'wahl_hoehe', 'INTEGER NOT NULL DEFAULT 0');
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS stuecklistengruppe (' +
+    'id INTEGER PRIMARY KEY, ' +
+    'bezeichnung TEXT NOT NULL UNIQUE, ' +
+    'gewicht_summe INTEGER NOT NULL DEFAULT 1, ' +
+    'gewicht_beleg INTEGER NOT NULL DEFAULT 0, ' +
+    'stunden_summe INTEGER NOT NULL DEFAULT 1, ' +
+    'stunden_beleg INTEGER NOT NULL DEFAULT 0, ' +
+    'zeilen_beleg INTEGER NOT NULL DEFAULT 0, ' +
+    'zeilen_druck INTEGER NOT NULL DEFAULT 1, ' +
+    'wahl_links INTEGER NOT NULL DEFAULT 0, ' +
+    'wahl_oben INTEGER NOT NULL DEFAULT 0, ' +
+    'wahl_breite INTEGER NOT NULL DEFAULT 0, ' +
+    'wahl_hoehe INTEGER NOT NULL DEFAULT 0)');
+  if ParameterLesen('einstellungen_v23', '') = '' then
+  begin
+    Direkt(
+      'INSERT INTO stuecklistengruppe (bezeichnung) ' +
+      'SELECT DISTINCT bezeichnung FROM nachschlage ' +
+      'WHERE art = ''stuecklistengruppe'' AND TRIM(bezeichnung) <> '''' ' +
+      'AND NOT EXISTS (SELECT 1 FROM stuecklistengruppe g ' +
+      'WHERE g.bezeichnung = nachschlage.bezeichnung)');
+    Direkt(
+      'INSERT INTO stuecklistengruppe (bezeichnung) ' +
+      'SELECT DISTINCT TRIM(gruppe) FROM stueckliste ' +
+      'WHERE TRIM(COALESCE(gruppe, '''')) <> '''' ' +
+      'AND NOT EXISTS (SELECT 1 FROM stuecklistengruppe g ' +
+      'WHERE g.bezeichnung = TRIM(stueckliste.gruppe))');
+    Direkt(
+      'UPDATE modulart SET textzeilen = (' +
+      'SELECT textzeilen FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel) ' +
+      'WHERE EXISTS (SELECT 1 FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel)');
+    Direkt(
+      'UPDATE modulart SET fenster_links = (SELECT links FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel), ' +
+      'fenster_oben = (SELECT oben FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel), ' +
+      'fenster_breite = (SELECT breite FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel), ' +
+      'fenster_hoehe = (SELECT hoehe FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel) ' +
+      'WHERE EXISTS (SELECT 1 FROM fenstereinstellung f ' +
+      'WHERE f.fenster = ''beleg'' AND f.kontext = modulart.kuerzel AND f.breite > 40)');
+    Direkt(
+      'UPDATE modulart SET fenster_kopf_an = CASE (' +
+      'SELECT e.zustand FROM fensterelement e JOIN fenstereinstellung f ' +
+      'ON f.id = e.einstellung_id WHERE f.fenster = ''beleg'' AND ' +
+      'f.kontext = modulart.kuerzel AND e.element = ''klapp_kopf'') ' +
+      'WHEN ''auf'' THEN 1 WHEN ''zu'' THEN 0 ELSE fenster_kopf_an END');
+    Direkt(
+      'UPDATE modulart SET fenster_intern_an = CASE (' +
+      'SELECT e.zustand FROM fensterelement e JOIN fenstereinstellung f ' +
+      'ON f.id = e.einstellung_id WHERE f.fenster = ''beleg'' AND ' +
+      'f.kontext = modulart.kuerzel AND e.element = ''klapp_intern'') ' +
+      'WHEN ''auf'' THEN 1 WHEN ''zu'' THEN 0 ELSE fenster_intern_an END');
+    Direkt(
+      'UPDATE modulart SET fenster_summe_an = CASE (' +
+      'SELECT e.zustand FROM fensterelement e JOIN fenstereinstellung f ' +
+      'ON f.id = e.einstellung_id WHERE f.fenster = ''beleg'' AND ' +
+      'f.kontext = modulart.kuerzel AND e.element = ''klapp_summe'') ' +
+      'WHEN ''auf'' THEN 1 WHEN ''zu'' THEN 0 ELSE fenster_summe_an END');
+    Direkt(
+      'UPDATE modulart SET fenster_fuss_an = CASE (' +
+      'SELECT e.zustand FROM fensterelement e JOIN fenstereinstellung f ' +
+      'ON f.id = e.einstellung_id WHERE f.fenster = ''beleg'' AND ' +
+      'f.kontext = modulart.kuerzel AND e.element = ''klapp_fuss'') ' +
+      'WHEN ''auf'' THEN 1 WHEN ''zu'' THEN 0 ELSE fenster_fuss_an END');
+    Direkt(
+      'UPDATE modulart SET fenster_logo_an = CASE (' +
+      'SELECT e.zustand FROM fensterelement e JOIN fenstereinstellung f ' +
+      'ON f.id = e.einstellung_id WHERE f.fenster = ''beleg'' AND ' +
+      'f.kontext = modulart.kuerzel AND e.element = ''klapp_logo'') ' +
+      'WHEN ''auf'' THEN 1 WHEN ''zu'' THEN 0 ELSE fenster_logo_an END');
+    Direkt(
+      'UPDATE stuecklistengruppe SET gewicht_summe = 0 WHERE EXISTS (' +
+      'SELECT 1 FROM fensterelement e JOIN fenstereinstellung f ON f.id = e.einstellung_id ' +
+      'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
+      'e.element = ''gewicht_summe'' AND e.zustand = ''unsichtbar'')');
+    Direkt(
+      'UPDATE stuecklistengruppe SET gewicht_beleg = 1 WHERE EXISTS (' +
+      'SELECT 1 FROM fensterelement e JOIN fenstereinstellung f ON f.id = e.einstellung_id ' +
+      'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
+      'e.element = ''gewicht_beleg'' AND e.zustand = ''sichtbar'')');
+    Direkt(
+      'UPDATE stuecklistengruppe SET stunden_summe = 0 WHERE EXISTS (' +
+      'SELECT 1 FROM fensterelement e JOIN fenstereinstellung f ON f.id = e.einstellung_id ' +
+      'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
+      'e.element = ''stunden_summe'' AND e.zustand = ''unsichtbar'')');
+    Direkt(
+      'UPDATE stuecklistengruppe SET stunden_beleg = 1 WHERE EXISTS (' +
+      'SELECT 1 FROM fensterelement e JOIN fenstereinstellung f ON f.id = e.einstellung_id ' +
+      'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
+      'e.element = ''stunden_beleg'' AND e.zustand = ''sichtbar'')');
+    Direkt(
+      'UPDATE stuecklistengruppe SET zeilen_beleg = 1 WHERE EXISTS (' +
+      'SELECT 1 FROM fensterelement e JOIN fenstereinstellung f ON f.id = e.einstellung_id ' +
+      'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
+      'e.element = ''zeilen_beleg'' AND e.zustand = ''sichtbar'')');
+    Direkt(
+      'UPDATE stuecklistengruppe SET zeilen_druck = 0 WHERE EXISTS (' +
+      'SELECT 1 FROM fensterelement e JOIN fenstereinstellung f ON f.id = e.einstellung_id ' +
+      'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
+      'e.element = ''zeilen_druck'' AND e.zustand = ''unsichtbar'')');
+    ParameterSetzen('einstellungen_v23', '1');
+  end;
 end;
 
 procedure TPlanlosDatenbank.ArtikelSchema;

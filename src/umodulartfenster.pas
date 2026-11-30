@@ -60,6 +60,9 @@ type
     CheckInternAn: TCheckBox;
     CheckSummeAn: TCheckBox;
     CheckFussAn: TCheckBox;
+    CheckLogoAn: TCheckBox;
+    LabelTextzeilen: TLabel;
+    EditTextzeilen: TEdit;
     CheckProjekt: TCheckBox;
     CheckInternAdresse: TCheckBox;
     CheckBezeichnung: TCheckBox;
@@ -103,13 +106,23 @@ type
   end;
 
 function BelegartBearbeiten(Id: Int64): Int64;
+function BelegartOeffnen(const Kuerzel: string): Boolean;
 
 implementation
 
 {$R *.lfm}
 
 uses
-  udatenbank, udrucklayoutfenster;
+  udatenbank, udrucklayoutfenster, ubeleg;
+
+function BelegartOeffnen(const Kuerzel: string): Boolean;
+var
+  Art: TBelegart;
+begin
+  Result := BelegartLaden(Kuerzel, Art) and (Art.Id > 0);
+  if Result then
+    BelegartBearbeiten(Art.Id);
+end;
 
 function BelegartBearbeiten(Id: Int64): Int64;
 var
@@ -231,6 +244,8 @@ begin
   CheckInternAn.Checked := Art.InternAn;
   CheckSummeAn.Checked := Art.SummeAn;
   CheckFussAn.Checked := Art.FussAn;
+  CheckLogoAn.Checked := Art.LogoAn;
+  EditTextzeilen.Text := IntToStr(Art.Textzeilen);
   CheckProjekt.Checked := Art.ZeigeProjekt;
   CheckInternAdresse.Checked := Art.ZeigeInternAdresse;
   CheckBezeichnung.Checked := Art.ZeigeBezeichnung;
@@ -288,6 +303,8 @@ begin
   Art.InternAn := CheckInternAn.Checked;
   Art.SummeAn := CheckSummeAn.Checked;
   Art.FussAn := CheckFussAn.Checked;
+  Art.LogoAn := CheckLogoAn.Checked;
+  Art.Textzeilen := Ganz(EditTextzeilen.Text, 3);
   Art.ZeigeProjekt := CheckProjekt.Checked;
   Art.ZeigeInternAdresse := CheckInternAdresse.Checked;
   Art.ZeigeBezeichnung := CheckBezeichnung.Checked;
