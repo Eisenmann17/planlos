@@ -297,7 +297,7 @@ begin
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
   Merk := MerkSuchen(Formular);
-  if (Merk.Fenster = 'artikel') or (Merk.Fenster = 'stueckliste') then
+  if Merk.Fenster = 'artikel' then
     Exit;
   FensterSicher(Merk.Fenster, Merk.Kontext);
   if not FensterLesen(Merk.Fenster, Merk.Kontext, Satz) then
@@ -338,6 +338,8 @@ begin
     Result := 'Einstellungen für Stückliste aussuchen, Stammdaten'
   else if Fenster = 'stuecklistewahl' then
     Result := 'Einstellungen für Stückliste aussuchen, Beleg'
+  else if Fenster = 'stueckliste' then
+    Result := 'Einstellungen für Stückliste ändern'
   else if (Fenster = 'suche') and (Kontext = 'artikelgruppe') then
     Result := 'Einstellungen für Artikelgruppe aussuchen'
   else if (Fenster = 'nachschlage') and (Kontext = 'artikelgruppe') then
