@@ -13,6 +13,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, Grids, Menus;
 
 procedure FensterMerken(Formular: TCustomForm; const Fenster, Kontext: string);
+function GemerktesFenster(const Fenster, Kontext: string): TCustomForm;
 procedure FensterAnwenden(Formular: TCustomForm);
 procedure FensterStaffeln(Formular: TCustomForm);
 { Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
@@ -88,6 +89,27 @@ begin
   end;
   Merk.Fenster := Fenster;
   Merk.Kontext := Kontext;
+end;
+
+function GemerktesFenster(const Fenster, Kontext: string): TCustomForm;
+var
+  i: Integer;
+  Merk: TMerk;
+begin
+  Result := nil;
+  if Merker = nil then
+    Exit;
+  for i := Merker.Count - 1 downto 0 do
+  begin
+    Merk := TMerk(Merker[i]);
+    if (Merk.Formular = nil) or (Merk.Fenster <> Fenster) then
+      Continue;
+    if (Kontext <> '') and (Merk.Kontext <> Kontext) then
+      Continue;
+    if not Merk.Formular.Visible then
+      Continue;
+    Exit(Merk.Formular);
+  end;
 end;
 
 function Hauptform: TForm;
@@ -390,8 +412,9 @@ begin
     if Kontrolle = 'ButtonSpeichern' then Exit('speichern');
     if Kontrolle = 'ButtonAusgabe' then Exit('ausgabe');
     if (Kontrolle = 'MemoKopf') or (Kontrolle = 'LabelKopftext') then Exit('kopftext');
-    if (Kontrolle = 'ComboBriefkopf') or (Kontrolle = 'LabelBriefkopf') or
-       (Kontrolle = 'CheckBriefkopf') or (Kontrolle = 'ImageKopf') then
+    if (Kontrolle = 'EditBriefkopf') or (Kontrolle = 'LabelBriefkopf') or
+       (Kontrolle = 'CheckBriefkopf') or (Kontrolle = 'ImageKopf') or
+       (Kontrolle = 'ButtonBild') then
       Exit('briefkopf');
     if Kontrolle = 'PanelKi' then Exit('ki');
   end

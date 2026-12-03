@@ -671,7 +671,7 @@ begin
   Art := BelegartOderHaupt(Wahl.FKontext);
   if not EinstellungBereit(QArtikelAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
     Exit;
-  EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator');
+  EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular);
 end;
 
 end.

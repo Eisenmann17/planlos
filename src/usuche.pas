@@ -376,7 +376,7 @@ var
 begin
   if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
     Exit;
-  if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator') then
+  if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Self) then
   begin
     if Satz.Filter <> '' then
       FFilter.Text := Satz.Filter;

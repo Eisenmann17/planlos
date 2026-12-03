@@ -86,6 +86,7 @@ type
     LabelVorlage: TLabel;
     ComboVorlage: TComboBox;
     ButtonLayout: TButton;
+    ButtonLage: TButton;
     PanelKnopf: TPanel;
     LabelEsc: TLabel;
     ButtonAbbrechen: TButton;
@@ -96,8 +97,10 @@ type
     procedure AbbrechenKlick(Sender: TObject);
     procedure SpeichernKlick(Sender: TObject);
     procedure LayoutKlick(Sender: TObject);
+    procedure LageKlick(Sender: TObject);
   private
     FId: Int64;
+    FKuerzel: string;
     FVorlagen: array of Int64;
     procedure FelderAusArt(const Art: TBelegartEinstellung);
     procedure ArtAusFeldern(out Art: TBelegartEinstellung);
@@ -113,7 +116,7 @@ implementation
 {$R *.lfm}
 
 uses
-  udatenbank, udrucklayoutfenster, ubeleg;
+  udatenbank, udrucklayoutfenster, ubeleg, ufenster;
 
 function BelegartOeffnen(const Kuerzel: string): Boolean;
 var
@@ -190,6 +193,22 @@ begin
     end;
 end;
 
+procedure TModulartFenster.LageKlick(Sender: TObject);
+var
+  Formular: TCustomForm;
+begin
+  Formular := GemerktesFenster('beleg', FKuerzel);
+  if Formular = nil then
+  begin
+    ShowMessage('Es ist kein Belegfenster dieser Art geöffnet.');
+    Exit;
+  end;
+  EditLinks.Text := IntToStr(Formular.Left);
+  EditOben.Text := IntToStr(Formular.Top);
+  EditBreite.Text := IntToStr(Formular.Width);
+  EditHoehe.Text := IntToStr(Formular.Height);
+end;
+
 procedure TModulartFenster.LayoutKlick(Sender: TObject);
 var
   Bisher, Neu: Int64;
@@ -231,6 +250,7 @@ begin
   CheckSuchen.Checked := Art.Suchen;
   CheckSpeichern.Checked := Art.Speichern;
   CheckAusgabe.Checked := Art.Ausgabe;
+  FKuerzel := Art.Kuerzel;
   EditLinks.Text := IntToStr(Art.Links);
   EditOben.Text := IntToStr(Art.Oben);
   EditBreite.Text := IntToStr(Art.Breite);

@@ -11,15 +11,16 @@ unit ueinstellfenster;
 interface
 
 uses
-  Classes, SysUtils, ueinstellung;
+  Classes, SysUtils, Forms, ueinstellung;
 
-function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean): Boolean;
+function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean;
+  Quellform: TCustomForm = nil): Boolean;
 function AllgemeinZeigen: Boolean;
 
 implementation
 
 uses
-  Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLType,
+  Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLType,
   ubenutzer, udatenbank;
 
 type
@@ -34,11 +35,13 @@ type
     Schalter: array of TButton;
     ElementTitel: TStringList;
     ElementSchluessel: TStringList;
+    Quellform: TCustomForm;
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SchalterKlick(Sender: TObject);
     procedure SpeichernKlick(Sender: TObject);
     procedure AbbrechenKlick(Sender: TObject);
     procedure KaskadeKlick(Sender: TObject);
+    procedure LageKlick(Sender: TObject);
     procedure NurSchliessen(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
@@ -83,6 +86,21 @@ begin
   Knopf.Hint := Zustand;
   if (Knopf.Tag >= 0) and (Knopf.Tag < ElementTitel.Count) then
     Knopf.Caption := ElementTitel[Knopf.Tag] + ': ' + Zustand;
+end;
+
+procedure TEinstellForm.LageKlick(Sender: TObject);
+begin
+  if (Quellform = nil) or (csDestroying in Quellform.ComponentState) then
+  begin
+    ShowMessage('Es ist kein Fenster geöffnet, dessen Lage übernommen werden kann.');
+    Exit;
+  end;
+  EditLinks.Text := IntToStr(Quellform.Left);
+  EditOben.Text := IntToStr(Quellform.Top);
+  EditBreite.Text := IntToStr(Quellform.Width);
+  EditHoehe.Text := IntToStr(Quellform.Height);
+  CheckKaskade.Checked := False;
+  KaskadeKlick(nil);
 end;
 
 procedure TEinstellForm.KaskadeKlick(Sender: TObject);
@@ -168,7 +186,8 @@ begin
   Result.Text := Text;
 end;
 
-function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean): Boolean;
+function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean;
+  Quellform: TCustomForm = nil): Boolean;
   var
   Form: TEinstellForm;
   Seiten: TPageControl;
@@ -185,6 +204,7 @@ begin
   Form := TEinstellForm.CreateNew(nil);
   try
     Form.Satz := Satz;
+    Form.Quellform := Quellform;
     Form.Admin := Admin or (Sitzung.Rolle = 'Administrator');
     Form.Caption := 'Einstellungen für ' + QuelleName(Satz.QuelleId);
     Form.Width := 640;
@@ -242,9 +262,16 @@ begin
     Beschriftung.SetBounds(390, 48, 40, 16);
     Beschriftung.Caption := 'Höhe';
     Form.EditHoehe := Feld(FensterBlatt, 434, 44, 60, IntToStr(Satz.Hoehe));
+    with TButton.Create(Form) do
+    begin
+      Parent := FensterBlatt;
+      SetBounds(16, 72, 250, 24);
+      Caption := 'Aktuelle Position übernehmen';
+      OnClick := @Form.LageKlick;
+    end;
     Beschriftung := TLabel.Create(Form);
     Beschriftung.Parent := FensterBlatt;
-    Beschriftung.SetBounds(16, 80, 400, 16);
+    Beschriftung.SetBounds(16, 104, 500, 16);
     Beschriftung.Caption := 'Klick wechselt sichtbar, ausgegraut, unsichtbar.';
     Schluessel := TStringList.Create;
     Titel := TStringList.Create;
@@ -259,14 +286,14 @@ begin
         Zustand := 'sichtbar';
       Form.Schalter[i] := TButton.Create(Form);
       Form.Schalter[i].Parent := FensterBlatt;
-      Form.Schalter[i].SetBounds(16 + (i mod 3) * 190, 104 + (i div 3) * 32, 180, 26);
+      Form.Schalter[i].SetBounds(16 + (i mod 3) * 190, 124 + (i div 3) * 32, 180, 26);
       Form.Schalter[i].Tag := i;
       Form.Schalter[i].Hint := Zustand;
       Form.Schalter[i].Caption := Titel[i] + ': ' + Zustand;
       Form.Schalter[i].OnClick := @Form.SchalterKlick;
     end;
     Reihen := (Schluessel.Count + 2) div 3;
-    HinweisOben := 112 + Reihen * 32;
+    HinweisOben := 132 + Reihen * 32;
     FestText := QuelleHinweis(Satz.QuelleId);
     if FestText <> '' then
     begin

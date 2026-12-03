@@ -1009,6 +1009,8 @@ begin
   Spalte('beleg', 'briefkopf_id', 'INTEGER');
   Spalte('beleg', 'briefkopf_an', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('beleg', 'logo_grafik_id', 'INTEGER');
+  Spalte('beleg', 'logo_links_mm', 'INTEGER');
+  Spalte('beleg', 'logo_oben_mm', 'INTEGER');
   Spalte('briefkopf', 'grafik_id', 'INTEGER');
   Direkt(
     'CREATE TABLE IF NOT EXISTS grafik (' +
@@ -2091,6 +2093,7 @@ begin
   Spalte('belegposition', 'aufschlag_bp', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('belegposition', 'rabatt_bp', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('belegposition', 'optional', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('belegposition', 'stueckliste_id', 'INTEGER');
   Direkt(
     'CREATE INDEX IF NOT EXISTS idx_belegposition_beleg ON belegposition(beleg_id)');
   Direkt(
