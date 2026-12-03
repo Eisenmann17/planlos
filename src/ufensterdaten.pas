@@ -65,7 +65,10 @@ procedure BriefkoepfeHolen(Namen, Nummern: TStrings);
 implementation
 
 uses
-  udatenbank;
+  udatenbank, ueinstellung;
+
+function QuelleAusFenster(const Fenster, Kontext: string; out Quelle: Integer;
+  out Art: string): Boolean; forward;
 
 function Bereit: Boolean;
 begin
@@ -92,31 +95,29 @@ end;
 
 function FensterLesen(const Fenster, Kontext: string; out Satz: TFensterSatz): Boolean;
 var
-  Parameter, Zeile: TStringList;
+  Quelle: Integer;
+  Art: string;
+  E: TEinstellung;
 begin
   Result := False;
   Satz := Default(TFensterSatz);
   Satz.Fenster := Fenster;
   Satz.Kontext := Kontext;
-  if not Bereit then
+  if not QuelleAusFenster(Fenster, Kontext, Quelle, Art) then
     Exit;
-  Parameter := TStringList.Create;
-  Zeile := TStringList.Create;
-  try
-    Parameter.Values['fenster'] := Fenster;
-    Parameter.Values['kontext'] := Kontext;
-    PlanlosDB.ErsteZeile(
-      'SELECT id, fenster, kontext, links, oben, breite, hoehe, spalten, ' +
-      'sortierung, filter, sql_text, knoepfe FROM fenstereinstellung ' +
-      'WHERE fenster = :fenster AND kontext = :kontext', Parameter, Zeile);
-    if Zeile.Values['id'] = '' then
+  if not EinstellungLesen(Quelle, Art, AktuellerBenutzer, E) then
+    if not EinstellungLesen(Quelle, Art, BenutzerAdmin, E) then
       Exit;
-    ZeileLesen(Zeile, Satz);
-    Result := True;
-  finally
-    Zeile.Free;
-    Parameter.Free;
-  end;
+  Satz.Id := E.Id;
+  Satz.Links := E.Links;
+  Satz.Oben := E.Oben;
+  Satz.Breite := E.Breite;
+  Satz.Hoehe := E.Hoehe;
+  Satz.Sortierung := E.Sortierung;
+  Satz.Filter := E.Filter;
+  Satz.SqlText := E.SqlText;
+  Satz.HatSatz := True;
+  Result := True;
 end;
 
 function FensterWirksam(const Fenster, Kontext: string; out Satz: TFensterSatz): Boolean;
@@ -141,6 +142,10 @@ function FensterSpeichern(var Satz: TFensterSatz; out Fehler: string;
 var
   Parameter: TStringList;
   Bisher: TFensterSatz;
+  QuelleSpeicher: Integer;
+  ArtSpeicher: string;
+  ESpeicher, BisherE: TEinstellung;
+  NeuSpeicher: Boolean;
 begin
   Result := False;
   Fehler := '';
@@ -161,6 +166,30 @@ begin
     Fehler := 'Das Fenster hat keinen Namen.';
     Exit;
   end;
+  if not QuelleAusFenster(Satz.Fenster, Satz.Kontext, QuelleSpeicher, ArtSpeicher) then
+  begin
+    Fehler := 'Für dieses Fenster gibt es keine Quelle.';
+    Exit;
+  end;
+  if not EinstellungLesen(QuelleSpeicher, ArtSpeicher, AktuellerBenutzer, ESpeicher) then
+    EinstellungBereit(QuelleSpeicher, ArtSpeicher, AktuellerBenutzer, ESpeicher, NeuSpeicher);
+  ESpeicher.Links := Satz.Links;
+  ESpeicher.Oben := Satz.Oben;
+  ESpeicher.Breite := Satz.Breite;
+  ESpeicher.Hoehe := Satz.Hoehe;
+  ESpeicher.Kaskadiert := Satz.Breite <= 40;
+  ESpeicher.Sortierung := Satz.Sortierung;
+  ESpeicher.Filter := Satz.Filter;
+  if not PruefeSql then
+  begin
+    if EinstellungLesen(QuelleSpeicher, ArtSpeicher, AktuellerBenutzer, BisherE) then
+      ESpeicher.SqlText := BisherE.SqlText;
+  end
+  else
+    ESpeicher.SqlText := Satz.SqlText;
+  Result := EinstellungSpeichern(ESpeicher, Fehler);
+  Satz.Id := ESpeicher.Id;
+  Exit;
   if FensterLesen(Satz.Fenster, Satz.Kontext, Bisher) then
   begin
     Satz.Id := Bisher.Id;
@@ -279,8 +308,8 @@ begin
   Zeilen := TStringList.Create;
   try
     PlanlosDB.AlleZeilen(
-      'SELECT id, fenster, kontext, sql_text FROM fenstereinstellung ' +
-      'ORDER BY fenster, kontext, id', nil, Spalten, Zeilen);
+      'SELECT id, quelle_id, belegart, sql_text FROM einstellung ' +
+      'ORDER BY quelle_id, belegart, id', nil, Spalten, Zeilen);
     Ziel.Assign(Zeilen);
   finally
     Zeilen.Free;
@@ -302,8 +331,10 @@ begin
   Parameter := TStringList.Create;
   try
     Parameter.Values['id'] := IntToStr(Id);
+    PlanlosDB.Ausfuehren(
+      'DELETE FROM einstellung_element WHERE einstellung_id = :id', Parameter);
     Result := PlanlosDB.Ausfuehren(
-      'DELETE FROM fenstereinstellung WHERE id = :id', Parameter) > 0;
+      'DELETE FROM einstellung WHERE id = :id', Parameter) > 0;
     if not Result then
       Fehler := 'Die Fenstereinstellung wurde nicht gefunden.';
   finally
@@ -311,27 +342,39 @@ begin
   end;
 end;
 
+function QuelleAusFenster(const Fenster, Kontext: string; out Quelle: Integer;
+  out Art: string): Boolean;
+begin
+  Art := BelegartOderHaupt(Kontext);
+  if Fenster = 'beleg' then
+    Quelle := QBeleg
+  else if Fenster = 'artikelwahl' then
+    Quelle := QArtikelAussuchen
+  else if Fenster = 'stuecklistewahl' then
+    Quelle := QStueckAussuchen
+  else if Fenster = 'stueckliste' then
+    Quelle := QStuecklisteMaske
+  else if Fenster = 'dbpflege' then
+    Quelle := QDbPflege
+  else if Fenster = 'suche' then
+  begin
+    Quelle := QuelleDerMaske(Kontext);
+    Art := BelegartHaupt;
+  end
+  else
+    Quelle := 0;
+  Result := Quelle > 0;
+end;
+
 function ElementZustand(const Fenster, Kontext, Element: string): string;
 var
-  Satz: TFensterSatz;
-  Parameter, Zeile: TStringList;
+  Quelle: Integer;
+  Art: string;
 begin
   Result := '';
-  if (Element = '') or not FensterLesen(Fenster, Kontext, Satz) then
+  if not QuelleAusFenster(Fenster, Kontext, Quelle, Art) then
     Exit;
-  Parameter := TStringList.Create;
-  Zeile := TStringList.Create;
-  try
-    Parameter.Values['id'] := IntToStr(Satz.Id);
-    Parameter.Values['element'] := Element;
-    PlanlosDB.ErsteZeile(
-      'SELECT zustand FROM fensterelement WHERE einstellung_id = :id ' +
-      'AND element = :element', Parameter, Zeile);
-    Result := Zeile.Values['zustand'];
-  finally
-    Zeile.Free;
-    Parameter.Free;
-  end;
+  Result := ueinstellung.ElementZustand(Quelle, Art, AktuellerBenutzer, Element);
 end;
 
 function TextzeilenLesen(const Fenster, Kontext: string): Integer;
@@ -344,11 +387,9 @@ begin
   Parameter := TStringList.Create;
   Zeile := TStringList.Create;
   try
-    Parameter.Values['fenster'] := Fenster;
     Parameter.Values['kontext'] := Kontext;
     PlanlosDB.ErsteZeile(
-      'SELECT textzeilen FROM fenstereinstellung ' +
-      'WHERE fenster = :fenster AND kontext = :kontext', Parameter, Zeile);
+      'SELECT textzeilen FROM modulart WHERE kuerzel = :kontext', Parameter, Zeile);
     Result := StrToIntDef(Zeile.Values['textzeilen'], 3);
   finally
     Zeile.Free;
@@ -368,15 +409,14 @@ begin
     Zeilen := 3;
   if Zeilen > 30 then
     Zeilen := 30;
-  FensterSicher(Fenster, Kontext);
+  if Fenster <> 'beleg' then
+    Exit;
   Parameter := TStringList.Create;
   try
     Parameter.Values['zeilen'] := IntToStr(Zeilen);
-    Parameter.Values['fenster'] := Fenster;
     Parameter.Values['kontext'] := Kontext;
     PlanlosDB.Ausfuehren(
-      'UPDATE fenstereinstellung SET textzeilen = :zeilen ' +
-      'WHERE fenster = :fenster AND kontext = :kontext', Parameter);
+      'UPDATE modulart SET textzeilen = :zeilen WHERE kuerzel = :kontext', Parameter);
   finally
     Parameter.Free;
   end;
@@ -384,80 +424,27 @@ end;
 
 procedure ElementSetzen(const Fenster, Kontext, Element, Zustand: string);
 var
-  Satz: TFensterSatz;
-  Fehler: string;
-  Parameter: TStringList;
+  Quelle: Integer;
+  Art, Wert: string;
 begin
-  if (Element = '') or ((Zustand <> 'auf') and (Zustand <> 'zu') and
-     (Zustand <> 'sichtbar') and (Zustand <> 'unsichtbar') and
-     (Zustand <> 'ausgegraut')) then
+  if Element = '' then
     Exit;
-  FensterSicher(Fenster, Kontext);
-  if not FensterLesen(Fenster, Kontext, Satz) then
-  begin
-    if not FensterMitVorgabe(Fenster, Kontext, 0, 0, 0, 0, Satz, Fehler) then
-      Exit;
-  end;
-  Parameter := TStringList.Create;
-  try
-    Parameter.Values['id'] := IntToStr(Satz.Id);
-    Parameter.Values['element'] := Element;
-    Parameter.Values['zustand'] := Zustand;
-    if PlanlosDB.Ausfuehren(
-      'UPDATE fensterelement SET zustand = :zustand WHERE einstellung_id = :id ' +
-      'AND element = :element', Parameter) < 1 then
-      PlanlosDB.Ausfuehren(
-        'INSERT INTO fensterelement (einstellung_id, element, zustand) ' +
-        'VALUES (:id, :element, :zustand)', Parameter);
-  finally
-    Parameter.Free;
-  end;
+  if (Zustand = 'auf') or (Zustand = 'zu') then
+    Exit;
+  if not QuelleAusFenster(Fenster, Kontext, Quelle, Art) then
+    Exit;
+  Wert := Zustand;
+  ueinstellung.ElementSetzen(Quelle, Art, AktuellerBenutzer, Element, Wert);
 end;
 
 procedure ElementeSchreiben(const Fenster, Kontext: string; Elemente: TStrings);
 var
-  Satz: TFensterSatz;
-  Fehler: string;
-  Parameter: TStringList;
-  i, Gleich: Integer;
-  Paar, Name, Wert: string;
+  Quelle: Integer;
+  Art: string;
 begin
-  FensterSicher(Fenster, Kontext);
-  if not FensterLesen(Fenster, Kontext, Satz) then
-  begin
-    if not FensterMitVorgabe(Fenster, Kontext, 0, 0, 0, 0, Satz, Fehler) then
-      Exit;
-  end;
-  Parameter := TStringList.Create;
-  try
-    Parameter.Values['id'] := IntToStr(Satz.Id);
-    PlanlosDB.Ausfuehren(
-      'DELETE FROM fensterelement WHERE einstellung_id = :id ' +
-      'AND zustand NOT IN (''auf'', ''zu'')', Parameter);
-    if Elemente = nil then
-      Exit;
-    for i := 0 to Elemente.Count - 1 do
-    begin
-      Paar := Elemente[i];
-      Gleich := Pos('=', Paar);
-      if Gleich < 2 then
-        Continue;
-      Name := Copy(Paar, 1, Gleich - 1);
-      Wert := Copy(Paar, Gleich + 1, MaxInt);
-      if (Wert <> 'sichtbar') and (Wert <> 'unsichtbar') and
-         (Wert <> 'ausgegraut') then
-        Wert := 'sichtbar';
-      Parameter.Clear;
-      Parameter.Values['id'] := IntToStr(Satz.Id);
-      Parameter.Values['element'] := Name;
-      Parameter.Values['zustand'] := Wert;
-      PlanlosDB.Ausfuehren(
-        'INSERT INTO fensterelement (einstellung_id, element, zustand) ' +
-        'VALUES (:id, :element, :zustand)', Parameter);
-    end;
-  finally
-    Parameter.Free;
-  end;
+  if not QuelleAusFenster(Fenster, Kontext, Quelle, Art) then
+    Exit;
+  ueinstellung.ElementeSchreiben(Quelle, Art, AktuellerBenutzer, Elemente);
 end;
 
 procedure FensterSicher(const Fenster, Kontext: string);

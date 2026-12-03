@@ -1,6 +1,13 @@
 # Einstellungen und Rechte
 
-Stand: November 2026, ergänzt mit v0.23.0.
+Stand: v0.24.0. Die Quellen stehen in docs/einstellungen-quellen.md.
+Die Tabellen fenstereinstellung und fensterelement gibt es nicht mehr.
+Ein Satz ist Quelle plus Belegart plus Benutzer. Paket 2 setzt später
+auf diese Sätze auf: ein Recht kann Neu, Ändern, Kopieren und Löschen
+nur noch abschalten, nicht einschalten. Das Abfragefeld ist nur für
+den Administrator änderbar, sonst ausgegraut.
+
+Seit v0.23.0:
 Die acht Punkte unten sind entschieden. Punkt 1 (eine Zeile
 Artikel aussuchen je Belegart) gilt seit v0.23.0 nicht mehr:
 die Aussuch-Einstellungen gehören zur Artikelgruppe.

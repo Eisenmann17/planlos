@@ -81,7 +81,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche;
+  usuche, ueinstellung;
 
 function GruppeBearbeiten(Id: Int64): Int64;
 var
@@ -195,17 +195,17 @@ begin
     Ziel.SetFocus;
   if Ziel = EditBerechnung then
   begin
-    if ListenWahl('berechnungsart', False, Id) then
+    if ListenWahl('berechnungsart', False, Id, QBerechnungGruppe, BelegartHaupt) then
       EditBerechnung.Text := StammBezeichnung('berechnungsart', Id);
   end
   else if (Ziel = EditVMenge) or (Ziel = EditVEinheitEk) then
   begin
-    if ListenWahl('einheit', False, Id) then
+    if ListenWahl('einheit', False, Id, QEinheitGruppe, BelegartHaupt) then
       TEdit(Ziel).Text := StammBezeichnung('einheit', Id);
   end
   else if Ziel = EditVLieferant then
   begin
-    if ListenWahl('lieferant', False, Id) then
+    if ListenWahl('lieferant', False, Id, QLieferantGruppe, BelegartHaupt) then
       EditVLieferant.Text := StammBezeichnung('lieferant', Id);
   end;
 end;

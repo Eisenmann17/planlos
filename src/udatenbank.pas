@@ -80,7 +80,7 @@ var
 implementation
 
 uses
-  DB, SQLite3Conn, sqlite3dyn, ubenutzer, udrucklayout;
+  DB, SQLite3Conn, sqlite3dyn, ubenutzer, udrucklayout, ueinstellung;
 
 type
   TConn = TSQLite3Connection;
@@ -420,12 +420,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 23) then
+  if (Version <= 0) or (Version >= 24) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-23-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-24-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -941,10 +941,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 23, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 24, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 23 then
-    Direkt('UPDATE schema_info SET version = 23 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 24 then
+    Direkt('UPDATE schema_info SET version = 24 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1161,6 +1161,32 @@ begin
       'e.element = ''zeilen_druck'' AND e.zustand = ''unsichtbar'')');
     ParameterSetzen('einstellungen_v23', '1');
   end;
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS einstellung (' +
+    'id INTEGER PRIMARY KEY, ' +
+    'quelle_id INTEGER NOT NULL, ' +
+    'belegart TEXT NOT NULL DEFAULT ''hauptfenster'', ' +
+    'benutzer TEXT NOT NULL DEFAULT ''Admin'', ' +
+    'sql_text TEXT NOT NULL DEFAULT '''', ' +
+    'sortierung TEXT NOT NULL DEFAULT '''', ' +
+    'filter TEXT NOT NULL DEFAULT '''', ' +
+    'kaskadiert INTEGER NOT NULL DEFAULT 1, ' +
+    'links INTEGER NOT NULL DEFAULT 0, ' +
+    'oben INTEGER NOT NULL DEFAULT 0, ' +
+    'breite INTEGER NOT NULL DEFAULT 0, ' +
+    'hoehe INTEGER NOT NULL DEFAULT 0, ' +
+    'hinweis TEXT NOT NULL DEFAULT '''', ' +
+    'UNIQUE (quelle_id, belegart, benutzer))');
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS einstellung_element (' +
+    'id INTEGER PRIMARY KEY, ' +
+    'einstellung_id INTEGER NOT NULL, ' +
+    'element TEXT NOT NULL, ' +
+    'zustand TEXT NOT NULL DEFAULT ''sichtbar'', ' +
+    'UNIQUE (einstellung_id, element))');
+  if PlanlosDB = nil then
+    PlanlosDB := Self;
+  EinstellungMigrieren;
 end;
 
 procedure TPlanlosDatenbank.ArtikelSchema;

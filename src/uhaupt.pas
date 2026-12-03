@@ -228,7 +228,7 @@ implementation
 
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ubriefkopffenster, ugrafikfenster,
-  ustuecklistefenster, ufensterliste, ufenster, udbpflege;
+  ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -903,7 +903,8 @@ end;
 
 procedure THauptfenster.KontaktOeffnen(Sender: TObject);
 begin
-  AdressSucheZeigen(TButton(Sender).Hint);
+  AdressSucheZeigen(TButton(Sender).Hint, nil, QuelleDerMaske(TButton(Sender).Hint),
+    BelegartHaupt);
 end;
 
 procedure THauptfenster.KopfFarbe(Sender: TObject; ACol, ARow: Integer;
@@ -998,7 +999,7 @@ begin
           end;
         end;
       3: KindfensterOeffnen;
-      4: AdressSucheZeigen('kunde');
+      4: AdressSucheZeigen('kunde', nil, QKundeHaupt, BelegartHaupt);
       5: KopierenKlick(Self);
       6: ZeileOeffnen(Self);
       7: SortierenKlick(Self);
@@ -1101,52 +1102,52 @@ end;
 
 procedure THauptfenster.MenueKunde(Sender: TObject);
 begin
-  AdressSucheZeigen('kunde');
+  AdressSucheZeigen('kunde', nil, QKundeHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueLieferant(Sender: TObject);
 begin
-  AdressSucheZeigen('lieferant');
+  AdressSucheZeigen('lieferant', nil, QLieferantHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueKontakt(Sender: TObject);
 begin
-  AdressSucheZeigen('kontakt');
+  AdressSucheZeigen('kontakt', nil, QKontaktHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueMitarbeiter(Sender: TObject);
 begin
-  AdressSucheZeigen('mitarbeiter');
+  AdressSucheZeigen('mitarbeiter', nil, QMitarbeiterHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueArtikel(Sender: TObject);
 begin
-  AdressSucheZeigen('artikel');
+  AdressSucheZeigen('artikel', nil, QArtikelHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueArtikelgruppe(Sender: TObject);
 begin
-  AdressSucheZeigen('artikelgruppe');
+  AdressSucheZeigen('artikelgruppe', nil, QArtikelgruppeHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueEinheit(Sender: TObject);
 begin
-  AdressSucheZeigen('einheit');
+  AdressSucheZeigen('einheit', nil, QEinheitHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueKategorie(Sender: TObject);
 begin
-  AdressSucheZeigen('kategorie');
+  AdressSucheZeigen('kategorie', nil, QKategorieHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueGruppierung(Sender: TObject);
 begin
-  AdressSucheZeigen('gruppierung');
+  AdressSucheZeigen('gruppierung', nil, QGruppierungHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueStueckliste(Sender: TObject);
 begin
-  AdressSucheZeigen('stuecklistengruppe');
+  AdressSucheZeigen('stuecklistengruppe', nil, QStueckgruppeHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueStuecklisten(Sender: TObject);
@@ -1181,12 +1182,12 @@ end;
 
 procedure THauptfenster.MenueProjektStamm(Sender: TObject);
 begin
-  AdressSucheZeigen('projekt');
+  AdressSucheZeigen('projekt', nil, QProjektHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueTextbaustein(Sender: TObject);
 begin
-  AdressSucheZeigen('textbaustein');
+  AdressSucheZeigen('textbaustein', nil, QTextbausteinHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueBriefkopf(Sender: TObject);
@@ -1208,7 +1209,7 @@ end;
 
 procedure THauptfenster.MenueBelegart(Sender: TObject);
 begin
-  AdressSucheZeigen('modulart', @BelegartenSchluss);
+  AdressSucheZeigen('modulart', @BelegartenSchluss, QBelegartHaupt, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueDbPflege(Sender: TObject);

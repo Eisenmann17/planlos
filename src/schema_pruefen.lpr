@@ -14,7 +14,7 @@ uses
   Classes, SysUtils,
   udatenbank, umaske, ubeleg, ubenutzer, uartikel, unachschlage, uprojekt,
   utextbaustein, udruck, umodulart, urechner, udatum,   udrucklayout, utestdaten,
-  ufensterdaten, ugrafik, ustueckliste, FPImage, FPWritePNG;
+  ufensterdaten, ugrafik, ustueckliste, ueinstellung, FPImage, FPWritePNG;
 
 var
   DB: TPlanlosDatenbank;
@@ -38,6 +38,7 @@ var
   Vorlage: TDruckvorlage;
   DruckLayout, DruckLayout2: TDruckLayout;
   FensterSatz, FensterSatz2: TFensterSatz;
+  ESatz, ESatz2: TEinstellung;
   FensterZeilen: TStringList;
   Sicherung: TSearchRec;
   GrafikId, KopfBrief, BildId: Int64;
@@ -136,12 +137,19 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 23 then
-        Fehlschlag('Das Schema soll auf Version 23 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 24 then
+        Fehlschlag('Das Schema soll auf Version 24 stehen.');
       if DB.Ganzzahl(
-        'SELECT textzeilen FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
-        'AND kontext = ''angebot''') <> 3 then
+        'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
         Fehlschlag('Die Positionstext-Zeile soll mit 3 Zeilen beginnen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND ' +
+        'name = ''fenstereinstellung''') <> 0 then
+        Fehlschlag('Die alte Tabelle fenstereinstellung muss weg sein.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM einstellung WHERE quelle_id = 1 AND ' +
+        'belegart = ''hauptfenster'' AND benutzer = ''Admin''') <> 1 then
+        Fehlschlag('Der Admin-Satz für Kunde im Hauptfenster fehlt.');
       TextzeilenSchreiben('beleg', 'angebot', 5);
       if TextzeilenLesen('beleg', 'angebot') <> 5 then
         Fehlschlag('Die Mindesthöhe des Positionstextes bleibt nicht gespeichert.');
@@ -164,10 +172,8 @@ begin
          (StueckGelesen.Positionstext <> Stueck.Positionstext) then
         Fehlschlag('Der Positionstext der Stückliste bleibt nicht erhalten.');
       StuecklisteLoeschen(Stueck.Id, Fehler);
-      if DB.Ganzzahl(
-        'SELECT COUNT(*) FROM fenstereinstellung WHERE fenster = ''beleg'' ' +
-        'AND kontext = ''angebot''') < 1 then
-        Fehlschlag('Die Fenstereinstellung für das Angebot fehlt beim Start.');
+      if DB.Ganzzahl('SELECT COUNT(*) FROM einstellung WHERE benutzer = ''Admin''') < 40 then
+        Fehlschlag('Die Admin-Sätze der Quellen fehlen beim Start.');
       if FensterlageBewusst(50, 50) or FensterlageBewusst(0, 0) or
          FensterlageBewusst(0, 40) then
         Fehlschlag('50/50 und leer sind keine gesetzte Fensterlage.');
@@ -891,91 +897,30 @@ begin
       end;
       if Pos('/Image', Inhalt) = 0 then
         Fehlschlag('Der Druck enthält die Briefkopf-Grafik nicht.');
-      FensterSatz := Default(TFensterSatz);
-      FensterSatz.Fenster := 'suche';
-      FensterSatz.Kontext := 'angebot';
-      FensterSatz.Links := 15;
-      FensterSatz.Oben := 25;
-      FensterSatz.Breite := 480;
-      FensterSatz.Hoehe := 320;
-      FensterSatz.Filter := 'Meier';
-      FensterSatz.Sortierung := '2';
-      if not FensterSpeichern(FensterSatz, FolgeFehler) then
+      if not EinstellungLesen(QKundeHaupt, BelegartHaupt, BenutzerAdmin, ESatz) then
+        Fehlschlag('Der Admin-Satz für Kunde fehlt.');
+      ESatz.Filter := 'Meier';
+      ESatz.Breite := 480;
+      ESatz.Hoehe := 320;
+      ESatz.Kaskadiert := False;
+      if not EinstellungSpeichern(ESatz, FolgeFehler) then
         Fehlschlag(FolgeFehler);
-      if not FensterLesen('suche', 'angebot', FensterSatz2) or
-         (FensterSatz2.Breite <> 480) or (FensterSatz2.Filter <> 'Meier') then
-        Fehlschlag('Die Fenstereinstellung für den Angebotskontext fehlt.');
-      FensterSatz.Links := 30;
-      FensterSatz.Filter := 'Neu';
-      if not FensterSpeichern(FensterSatz, FolgeFehler) then
-        Fehlschlag('Zweites Speichern: ' + FolgeFehler);
-      if not FensterLesen('suche', 'angebot', FensterSatz2) or
-         (FensterSatz2.Links <> 30) or (FensterSatz2.Filter <> 'Neu') then
-        Fehlschlag('Eine vorhandene Fenstereinstellung lässt sich nicht ändern.');
-      if not FensterLoeschen(FensterSatz.Id, FolgeFehler) then
-        Fehlschlag(FolgeFehler);
-      FensterSatz.Links := 33;
-      if not FensterSpeichern(FensterSatz, FolgeFehler) then
-        Fehlschlag('Speichern nach dem Löschen: ' + FolgeFehler);
-      if not FensterLesen('suche', 'angebot', FensterSatz2) or
-         (FensterSatz2.Links <> 33) then
-        Fehlschlag('Ein fehlender Satz wird nicht neu angelegt.');
-      if FensterLesen('suche', 'bestellung', FensterSatz2) then
-        Fehlschlag('Die Bestellung darf die Fenstereinstellung des Angebots nicht teilen.');
-      if not FensterMitVorgabe('suche', 'rechnung', 4, 5, 200, 150, FensterSatz,
-        FolgeFehler) then
-        Fehlschlag(FolgeFehler);
-      if not FensterLesen('suche', 'rechnung', FensterSatz2) or
-         (FensterSatz2.Breite <> 200) then
-        Fehlschlag('Eine fehlende Fenstereinstellung wird nicht angelegt.');
-      FensterZeilen := TStringList.Create;
-      try
-        FensterAlle(FensterZeilen);
-        if Pos('rechnung', FensterZeilen.Text) = 0 then
-          Fehlschlag('Die Liste der Fenstereinstellungen zeigt den Satz nicht.');
-        if not FensterLoeschen(FensterSatz.Id, FolgeFehler) then
-          Fehlschlag(FolgeFehler);
-        if FensterLesen('suche', 'rechnung', FensterSatz2) then
-          Fehlschlag('Eine gelöschte Fenstereinstellung gilt noch.');
-      finally
-        FensterZeilen.Free;
-      end;
-      if not KnopfSichtbar('artikelwahl', '', 'neu') then
-        Fehlschlag('Ohne Fenstersatz sind die Knöpfe nicht sichtbar.');
-      FensterSatz := Default(TFensterSatz);
-      FensterSatz.Fenster := 'artikelwahl';
-      FensterSatz.Kontext := '';
-      FensterSatz.Links := 8;
-      FensterSatz.Oben := 8;
-      FensterSatz.Breite := 200;
-      FensterSatz.Hoehe := 120;
-      FensterSatz.Knoepfe := 'neu=0;gruppen=0';
-      if not FensterSpeichern(FensterSatz, FolgeFehler, False) then
-        Fehlschlag('Knöpfe speichern: ' + FolgeFehler);
-      if KnopfSichtbar('artikelwahl', '', 'neu') then
-        Fehlschlag('neu=0 blendet den Knopf nicht aus.');
-      if not KnopfSichtbar('artikelwahl', 'angebot', 'gruppen') then
-        Fehlschlag('Die Belegart hat einen eigenen Satz und bleibt sichtbar.');
-      FensterZeilen := TStringList.Create;
-      try
-        FensterZeilen.Add('gruppen=unsichtbar');
-        FensterZeilen.Add('aendern=ausgegraut');
-        ElementeSchreiben('artikelwahl', 'angebot', FensterZeilen);
-      finally
-        FensterZeilen.Free;
-      end;
-      if KnopfSichtbar('artikelwahl', 'angebot', 'gruppen') then
-        Fehlschlag('unsichtbar blendet Gruppen nicht aus.');
-      if ElementZustand('artikelwahl', 'angebot', 'aendern') <> 'ausgegraut' then
+      if not EinstellungLesen(QKundeHaupt, BelegartHaupt, BenutzerAdmin, ESatz2) or
+         (ESatz2.Filter <> 'Meier') or (ESatz2.Breite <> 480) then
+        Fehlschlag('Die Einstellung bleibt nicht gespeichert.');
+      ElementSetzen(QArtikelAussuchen, 'angebot', BenutzerAdmin, 'aendern', 'ausgegraut');
+      ElementSetzen(QArtikelAussuchen, 'angebot', BenutzerAdmin, 'gruppen', 'unsichtbar');
+      if ElementZustand(QArtikelAussuchen, 'angebot', BenutzerAdmin, 'aendern') <>
+         'ausgegraut' then
         Fehlschlag('Der Zustand ausgegraut wurde nicht gespeichert.');
-      if not KnopfSichtbar('artikelwahl', 'angebot', 'neu') then
+      if KnopfAn(QArtikelAussuchen, 'angebot', BenutzerAdmin, 'gruppen') then
+        Fehlschlag('unsichtbar blendet Gruppen nicht aus.');
+      if not KnopfAn(QArtikelAussuchen, 'angebot', BenutzerAdmin, 'neu') then
         Fehlschlag('Ein nicht genannter Knopf soll sichtbar bleiben.');
-      if not FensterLoeschen(FensterSatz.Id, FolgeFehler) then
-        Fehlschlag(FolgeFehler);
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 23 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 24 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -983,7 +928,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-23-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-24-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else

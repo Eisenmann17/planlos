@@ -54,7 +54,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, ubenutzer;
+  usuche, ubenutzer, ueinstellung;
 
 function TextbausteinBearbeiten(Id: Int64): Int64;
 var
@@ -73,7 +73,8 @@ end;
 
 function TextbausteinWaehlen(const Textart: string; out Id: Int64): Boolean;
 begin
-  Result := ListenWahlMit('textbaustein', Textart, False, Id);
+  Result := ListenWahlMit('textbaustein', Textart, False, Id, QTextbausteinBeleg,
+    BelegartHaupt);
 end;
 
 procedure TTextbausteinFenster.FormZeigen(Sender: TObject);
@@ -128,12 +129,12 @@ begin
     Ziel.SetFocus;
   if Ziel = EditModulart then
   begin
-    if ListenWahl('modulart', False, Id) then
+    if ListenWahl('modulart', False, Id, QBelegartText, BelegartHaupt) then
       EditModulart.Text := ListenName('modulart', Id);
   end
   else if Ziel = EditBenutzer then
   begin
-    if ListenWahl('benutzer', False, Id) then
+    if ListenWahl('benutzer', False, Id, QBenutzerText, BelegartHaupt) then
       EditBenutzer.Text := ListenName('benutzer', Id);
   end;
 end;
