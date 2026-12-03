@@ -48,6 +48,8 @@ type
     FLoeschenAn: Boolean;
     FVorgabe: Boolean;
     FEinschraenkung: string;
+    FQuelle: Integer;
+    FBelegart: string;
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure KnopfKlick(Sender: TObject);
     procedure ListeKlick(Sender: TObject);
@@ -67,7 +69,9 @@ type
   public
     NachSchluss: TNotifyEvent;
     constructor Create(TheOwner: TComponent); override;
-    function Oeffne(const Kuerzel: string): Boolean;
+    function Oeffne(const Kuerzel: string; Quelle: Integer = 0;
+      const Belegart: string = ''): Boolean;
+    procedure Einstellungen;
     function EnthaeltText(const GesuchterText: string): Boolean;
     procedure WaehleId(Id: Int64);
     function GewaehlteId: Int64;
@@ -77,11 +81,15 @@ type
     procedure SetzeEinschraenkung(const Wert: string);
   end;
 
-procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent = nil);
-function AdressSucheWaehlen(const Kuerzel: string): Int64;
-function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64): Boolean;
+procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent = nil;
+  Quelle: Integer = 0; const Belegart: string = '');
+function AdressSucheWaehlen(const Kuerzel: string; Quelle: Integer = 0;
+  const Belegart: string = ''): Int64;
+function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64;
+  Quelle: Integer = 0; const Belegart: string = ''): Boolean;
 function ListenWahlMit(const Kuerzel, Einschraenkung: string; Bearbeiten: Boolean;
-  out Id: Int64): Boolean;
+  out Id: Int64; Quelle: Integer = 0; const Belegart: string = ''): Boolean;
+function SucheEinstellen(Formular: TCustomForm): Boolean;
 
 implementation
 
@@ -89,9 +97,10 @@ uses
   ubenutzer, uartikel, uartikelfenster, uartikelgruppe, unachschlage,
   unachschlagefenster, uprojekt, uprojektfenster, utextbaustein,
   utextbausteinfenster, umodulart, umodulartfenster, udatenbank, ufenster,
-  ufensterdaten;
+  ufensterdaten, ueinstellung, ueinstellfenster;
 
-procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent);
+procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent;
+  Quelle: Integer; const Belegart: string);
 var
   Fenster: TSuchfenster;
   Meldung: string;
@@ -103,7 +112,7 @@ begin
   end;
   Fenster := TSuchfenster.Create(Application);
   Fenster.NachSchluss := NachSchluss;
-  if not Fenster.Oeffne(Kuerzel) then
+  if not Fenster.Oeffne(Kuerzel, Quelle, Belegart) then
   begin
     Fenster.Free;
     ShowMessage('Die Maske ' + Kuerzel + ' ist nicht angelegt.');
@@ -112,7 +121,8 @@ begin
   Fenster.Show;
 end;
 
-function AdressSucheWaehlen(const Kuerzel: string): Int64;
+function AdressSucheWaehlen(const Kuerzel: string; Quelle: Integer;
+  const Belegart: string): Int64;
 var
   Fenster: TSuchfenster;
   Meldung: string;
@@ -126,7 +136,7 @@ begin
   Fenster := TSuchfenster.Create(Application);
   try
     Fenster.FModal := True;
-    if not Fenster.Oeffne(Kuerzel) then
+    if not Fenster.Oeffne(Kuerzel, Quelle, Belegart) then
       Exit;
     if Fenster.ShowModal = mrOk then
       Result := Fenster.GewaehlteId;
@@ -136,7 +146,7 @@ begin
 end;
 
 function ListenWahlMit(const Kuerzel, Einschraenkung: string; Bearbeiten: Boolean;
-  out Id: Int64): Boolean;
+  out Id: Int64; Quelle: Integer; const Belegart: string): Boolean;
 var
   Fenster: TSuchfenster;
   Meldung: string;
@@ -152,7 +162,7 @@ begin
   try
     Fenster.FModal := True;
     Fenster.FEinschraenkung := Einschraenkung;
-    if not Fenster.Oeffne(Kuerzel) then
+    if not Fenster.Oeffne(Kuerzel, Quelle, Belegart) then
       Exit;
     if not Bearbeiten then
       Fenster.SetzeFunktionen(False, False, False, False);
@@ -166,9 +176,17 @@ begin
   end;
 end;
 
-function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64): Boolean;
+function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64;
+  Quelle: Integer; const Belegart: string): Boolean;
 begin
-  Result := ListenWahlMit(Kuerzel, '', Bearbeiten, Id);
+  Result := ListenWahlMit(Kuerzel, '', Bearbeiten, Id, Quelle, Belegart);
+end;
+
+function SucheEinstellen(Formular: TCustomForm): Boolean;
+begin
+  Result := Formular is TSuchfenster;
+  if Result then
+    TSuchfenster(Formular).Einstellungen;
 end;
 
 procedure TSuchfenster.SetzeEinschraenkung(const Wert: string);
@@ -301,42 +319,70 @@ begin
   end;
 end;
 
-function TSuchfenster.Oeffne(const Kuerzel: string): Boolean;
+function TSuchfenster.Oeffne(const Kuerzel: string; Quelle: Integer;
+  const Belegart: string): Boolean;
 var
   Info: TMaskenInfo;
-  SatzSuche: TFensterSatz;
+  Satz: TEinstellung;
+  Neu: Boolean;
 begin
   FKuerzel := Kuerzel;
-  FensterMerken(Self, 'suche', Kuerzel);
+  if Quelle > 0 then
+    FQuelle := Quelle
+  else
+    FQuelle := QuelleDerMaske(Kuerzel);
+  FBelegart := BelegartOderHaupt(Belegart);
   Result := MaskeLaden(Kuerzel, Info);
   if not Result then
     Exit;
   FBezeichnung := Info.Bezeichnung;
   Caption := 'Planlos - ' + Info.Bezeichnung;
+  if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
+    Exit(False);
+  if Neu and not EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator') then
+    Exit(False);
   Position := poDesigned;
-  if Info.Links > 0 then
-    Left := Info.Links
+  if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+    SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe)
   else
-    Left := 40;
-  if Info.Oben > 0 then
-    Top := Info.Oben
-  else
-    Top := 30;
-  Width := Info.Breite;
-  Height := Info.Hoehe;
-  FHinweis.Caption := 'Maske ' + Info.Bezeichnung +
-    '. Felder und Tasten kommen aus der Datenbank.';
-  TastenAusDaten;
-  if FensterWirksam('suche', Kuerzel, SatzSuche) then
   begin
-    if SatzSuche.Filter <> '' then
-      FFilter.Text := SatzSuche.Filter;
-    if SatzSuche.Sortierung <> '' then
-      FSortierung := StrToIntDef(SatzSuche.Sortierung, FSortierung);
+    if Info.Links > 0 then
+      Left := Info.Links
+    else
+      Left := 40;
+    if Info.Oben > 0 then
+      Top := Info.Oben
+    else
+      Top := 30;
+    Width := Info.Breite;
+    Height := Info.Hoehe;
   end;
+  if Satz.Hinweis <> '' then
+    FHinweis.Caption := Satz.Hinweis
+  else
+    FHinweis.Caption := 'Maske ' + Info.Bezeichnung + '.';
+  if Satz.Filter <> '' then
+    FFilter.Text := Satz.Filter;
+  TastenAusDaten;
   ListeLaden;
   KnoepfeStellen;
   LeisteRichten(nil);
+end;
+
+procedure TSuchfenster.Einstellungen;
+var
+  Satz: TEinstellung;
+  Neu: Boolean;
+begin
+  if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
+    Exit;
+  if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator') then
+  begin
+    if Satz.Filter <> '' then
+      FFilter.Text := Satz.Filter;
+    ListeLaden;
+    KnoepfeStellen;
+  end;
 end;
 
 procedure TSuchfenster.TastenAusDaten;
@@ -368,18 +414,19 @@ procedure TSuchfenster.ListeLaden;
 var
   Spalten, Zeilen, TeileZeile: TStringList;
   Spalte, Zeile: Integer;
-  SatzSuche: TFensterSatz;
-  SqlGing: Boolean;
+  SatzE: TEinstellung;
+  NeuE, SqlGing: Boolean;
 begin
   Spalten := TStringList.Create;
   Zeilen := TStringList.Create;
   TeileZeile := TStringList.Create;
   try
     SqlGing := False;
-    if FensterLesen('suche', FKuerzel, SatzSuche) and (Trim(SatzSuche.SqlText) <> '') then
+    if EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, SatzE, NeuE) and
+       (Trim(SatzE.SqlText) <> '') then
     begin
       try
-        PlanlosDB.AlleZeilen(SatzSuche.SqlText, nil, Spalten, Zeilen);
+        PlanlosDB.AlleZeilen(SatzE.SqlText, nil, Spalten, Zeilen);
         SqlGing := True;
       except
         on E: Exception do
@@ -664,7 +711,9 @@ begin
   if FNeu = nil then
     Exit;
   ZeileDa := GewaehlteId > 0;
+  FNeu.Visible := ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'neu') <> 'unsichtbar';
   FNeu.Enabled := VorgabeErlaubt('neu') and
+    (ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'neu') <> 'ausgegraut') and
     AktionZulaessig('maske', FKuerzel, 'neu', Meldung);
   FKopieren.Enabled := ZeileDa and VorgabeErlaubt('kopieren') and
     AktionZulaessig('maske', FKuerzel, 'kopieren', Meldung);

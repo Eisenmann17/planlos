@@ -191,7 +191,8 @@ implementation
 
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
-  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster;
+  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster,
+  ueinstellung;
 
 const
   CPos = 0;
@@ -1784,7 +1785,7 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('projekt', False, Id) then
+  if not ListenWahl('projekt', False, Id, QProjektBeleg, FArt.Kuerzel) then
     Exit;
   FKopf.ProjektStammId := Id;
   if ProjektLaden(Id, Projekt) then
@@ -1801,7 +1802,7 @@ begin
   Maske := FArt.EmpfaengerMaske;
   if Maske = '' then
     Maske := 'kunde';
-  if not ListenWahl(Maske, False, Id) then
+  if not ListenWahl(Maske, False, Id, QEmpfaengerBeleg, FArt.Kuerzel) then
     Exit;
   FKopf.AdresseId := Id;
   FKopf.AdresseText := AdressBlock(Id);
@@ -1815,7 +1816,7 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('gruppierung', False, Id) then
+  if not ListenWahl('gruppierung', False, Id, QGruppierungBeleg, FArt.Kuerzel) then
     Exit;
   FKopf.Gruppierung := StammBezeichnung('gruppierung', Id);
   EditGruppe.Text := FKopf.Gruppierung;
@@ -1827,7 +1828,7 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('mitarbeiter', False, Id) then
+  if not ListenWahl('mitarbeiter', False, Id, QBearbeiterBeleg, FArt.Kuerzel) then
     Exit;
   FKopf.BearbeiterId := Id;
   EditBearbeiter.Text := StammBezeichnung('lieferant', Id);

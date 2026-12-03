@@ -24,7 +24,7 @@ implementation
 
 uses
   udatenbank, ufenster, ufensterdaten, uartikel, uartikelfenster, uartikelgruppe,
-  usuche, ubenutzer;
+  usuche, ubenutzer, ueinstellung, ueinstellfenster;
 
 type
   TArtikelWahl = class(TForm)
@@ -308,7 +308,7 @@ procedure TArtikelWahl.KnoepfeSetzen;
   var
     Zustand: string;
   begin
-    Zustand := ElementZustand('artikelwahl', FKontext, Element);
+    Zustand := ufensterdaten.ElementZustand('artikelwahl', FKontext, Element);
     if Zustand = '' then
       Zustand := 'sichtbar';
     Knopf.Visible := Zustand <> 'unsichtbar';
@@ -537,7 +537,7 @@ var
 begin
   if not ButtonGruppen.Visible then
     Exit;
-  ListenWahl('artikelgruppe', True, Id);
+  ListenWahl('artikelgruppe', True, Id, QArtikelgruppeHaupt, BelegartHaupt);
   GruppenLaden;
   ArtikelLaden;
 end;
@@ -621,21 +621,18 @@ end;
 function ArtikelwahlEinstellen(Formular: TCustomForm): Boolean;
 var
   Wahl: TArtikelWahl;
-  GruppeId: Int64;
+  Satz: TEinstellung;
+  Neu: Boolean;
+  Art: string;
 begin
   Result := Formular is TArtikelWahl;
   if not Result then
     Exit;
   Wahl := TArtikelWahl(Formular);
-  GruppeId := 0;
-  if (Wahl.GridGruppe.Row >= 1) and (Wahl.GridGruppe.Row <= Length(Wahl.FGruppen)) then
-    GruppeId := Wahl.FGruppen[Wahl.GridGruppe.Row - 1];
-  if GruppeId <= 0 then
-  begin
-    ShowMessage('Bitte links eine Artikelgruppe wählen.');
+  Art := BelegartOderHaupt(Wahl.FKontext);
+  if not EinstellungBereit(QArtikelAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
     Exit;
-  end;
-  GruppeBearbeiten(GruppeId);
+  EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator');
 end;
 
 end.

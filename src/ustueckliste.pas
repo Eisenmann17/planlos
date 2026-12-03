@@ -165,7 +165,7 @@ function Schalter(const Element: string; StandardAn: Boolean): Boolean;
 var
   Zustand: string;
 begin
-  Zustand := ElementZustand('stueckliste', '', Element);
+  Zustand := ufensterdaten.ElementZustand('stueckliste', '', Element);
   if Zustand = 'sichtbar' then
     Result := True
   else if Zustand = 'unsichtbar' then
@@ -224,14 +224,14 @@ end;
 
 function StueckZeilenImBeleg: Boolean;
 begin
-  Result := ElementZustand('stueckliste', '', 'zeilen_beleg') = 'sichtbar';
+  Result := ufensterdaten.ElementZustand('stueckliste', '', 'zeilen_beleg') = 'sichtbar';
 end;
 
 function StueckZeilenImDruck: Boolean;
 var
   Zustand: string;
 begin
-  Zustand := ElementZustand('stueckliste', '', 'zeilen_druck');
+  Zustand := ufensterdaten.ElementZustand('stueckliste', '', 'zeilen_druck');
   Result := Zustand <> 'unsichtbar';
 end;
 

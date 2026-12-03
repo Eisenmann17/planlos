@@ -85,7 +85,7 @@ implementation
 
 uses
   ufenster, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster,
-  udatenbank;
+  udatenbank, ueinstellung, ueinstellfenster, ubenutzer;
 
 type
   TStueckWahl = class(TForm)
@@ -553,7 +553,7 @@ var
 begin
   if (ActiveControl <> GridZeilen) or (GridZeilen.Col <> 2) then
     Exit;
-  Id := AdressSucheWaehlen('einheit');
+  Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
   if Id <= 0 then
     Exit;
   if PlanlosDB = nil then
@@ -753,7 +753,7 @@ procedure TStueckWahl.KnoepfeSetzen;
   var
     Zustand: string;
   begin
-    Zustand := ElementZustand('stuecklistewahl', FKontext, Element);
+    Zustand := ufensterdaten.ElementZustand('stuecklistewahl', FKontext, Element);
     if Zustand = '' then
       Zustand := 'sichtbar';
     Knopf.Visible := Zustand <> 'unsichtbar';
@@ -1026,7 +1026,7 @@ begin
   if GewaehlteGruppe(Gruppenname, Alle) and not Alle then
     StueckgruppeBearbeiten(Gruppenname)
   else
-    ListenWahl('stuecklistengruppe', True, Id);
+    ListenWahl('stuecklistengruppe', True, Id, QStueckgruppeStueck, BelegartHaupt);
   GruppenLaden;
   ListeLaden;
 end;
@@ -1178,17 +1178,17 @@ begin
         'INSERT INTO stuecklistengruppe (bezeichnung, gewicht_summe, gewicht_beleg, ' +
         'stunden_summe, stunden_beleg, zeilen_beleg, zeilen_druck) VALUES (' +
         ':name, :gs, :gb, :ss, :sb, :zb, :zd)', Parameter);
-    ElementSetzen('stueckliste', '', 'gewicht_summe',
+    ufensterdaten.ElementSetzen('stueckliste', '', 'gewicht_summe',
       BoolToStr(GewichtSumme.Checked, 'sichtbar', 'unsichtbar'));
-    ElementSetzen('stueckliste', '', 'gewicht_beleg',
+    ufensterdaten.ElementSetzen('stueckliste', '', 'gewicht_beleg',
       BoolToStr(GewichtBeleg.Checked, 'sichtbar', 'unsichtbar'));
-    ElementSetzen('stueckliste', '', 'stunden_summe',
+    ufensterdaten.ElementSetzen('stueckliste', '', 'stunden_summe',
       BoolToStr(StundenSumme.Checked, 'sichtbar', 'unsichtbar'));
-    ElementSetzen('stueckliste', '', 'stunden_beleg',
+    ufensterdaten.ElementSetzen('stueckliste', '', 'stunden_beleg',
       BoolToStr(StundenBeleg.Checked, 'sichtbar', 'unsichtbar'));
-    ElementSetzen('stueckliste', '', 'zeilen_beleg',
+    ufensterdaten.ElementSetzen('stueckliste', '', 'zeilen_beleg',
       BoolToStr(ZeilenBeleg.Checked, 'sichtbar', 'unsichtbar'));
-    ElementSetzen('stueckliste', '', 'zeilen_druck',
+    ufensterdaten.ElementSetzen('stueckliste', '', 'zeilen_druck',
       BoolToStr(ZeilenDruck.Checked, 'sichtbar', 'unsichtbar'));
     Result := True;
   finally
@@ -1200,18 +1200,24 @@ end;
 
 function StueckEinstellen(Formular: TCustomForm): Boolean;
 var
-  Gruppenname: string;
-  Alle: Boolean;
+  Satz: TEinstellung;
+  Neu: Boolean;
+  Art: string;
 begin
   Result := True;
   if Formular is TStuecklisteFenster then
-    StueckgruppeBearbeiten(TStuecklisteFenster(Formular).FGruppe)
+  begin
+    if not EinstellungBereit(QStuecklisteMaske, BelegartHaupt, AktuellerBenutzer,
+      Satz, Neu) then
+      Exit;
+    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator');
+  end
   else if Formular is TStueckWahl then
   begin
-    if TStueckWahl(Formular).GewaehlteGruppe(Gruppenname, Alle) and not Alle then
-      StueckgruppeBearbeiten(Gruppenname)
-    else
-      ShowMessage('Bitte links eine Stücklistengruppe wählen.');
+    Art := BelegartOderHaupt(TStueckWahl(Formular).FKontext);
+    if not EinstellungBereit(QStueckAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
+      Exit;
+    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator');
   end
   else
     Result := False;

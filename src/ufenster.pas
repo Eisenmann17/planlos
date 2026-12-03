@@ -33,7 +33,7 @@ implementation
 
 uses
   LCLType, Dialogs, ubenutzer, udatenbank, ufensterdaten, ufenstereinstellung,
-  ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster;
+  ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche;
 
 type
   TFensterHaken = class
@@ -294,6 +294,8 @@ var
   Namen: TStringList;
   Fehler: string;
 begin
+  if SucheEinstellen(Formular) then
+    Exit;
   Merk := MerkSuchen(Formular);
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
