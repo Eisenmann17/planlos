@@ -19,7 +19,7 @@ type
     PanelKopf: TPanel;
     LabelKopf: TLabel;
     LabelBriefkopf: TLabel;
-    ComboBriefkopf: TComboBox;
+    EditBriefkopf: TEdit;
     CheckBriefkopf: TCheckBox;
     MemoAdresse: TMemo;
     LabelKopftext: TLabel;
@@ -81,6 +81,7 @@ type
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure LogoKlappen(Sender: TObject);
     procedure BildWaehlen(Sender: TObject);
+    procedure LogoDateiWaehlen(Sender: TObject);
     procedure KopfKlappen(Sender: TObject);
     procedure InternKlappen(Sender: TObject);
     procedure SummeKlappen(Sender: TObject);
@@ -92,7 +93,7 @@ type
     procedure ProjektSuchen(Sender: TObject);
     procedure AdresseSuchen(Sender: TObject);
     procedure GruppeSuchen(Sender: TObject);
-    procedure BriefkopfWahl(Sender: TObject);
+    procedure BriefkopfSuchen(Sender: TObject);
     procedure GrafikImKopf;
     procedure NeuKlick(Sender: TObject);
     procedure AusgabeKlick(Sender: TObject);
@@ -103,7 +104,8 @@ type
     procedure MenuNeueStueckliste(Sender: TObject);
     procedure MenuOhneVorgabe(Sender: TObject);
     procedure StueckUebernehmen(Index: Integer; const Bezeichnung, Einheit,
-      Positionstext, Gruppe: string; const Zeilen: TStueckZeilen);
+      Positionstext, Gruppe: string; const Zeilen: TStueckZeilen;
+      StuecklisteId: Int64);
     procedure StueckAendern(Sender: TObject);
     procedure SuchenKlick(Sender: TObject);
     procedure KopierenKlick(Sender: TObject);
@@ -128,12 +130,12 @@ type
     FRand: TPanel;
     FMenuF2: TPopupMenu;
     FMindestZeilen: Integer;
-    FBriefIds: array of Int64;
     EditPosText: TMemo;
     CheckOptional: TCheckBox;
     PanelLogo: TPanel;
     LabelLogo: TLabel;
     ImageKopf: TImage;
+    FLogoVorschau: TImage;
     ButtonBild: TButton;
     PanelKi: TPanel;
     FFolge: array of TButton;
@@ -174,6 +176,7 @@ type
     procedure TextfeldZeigen;
     procedure OptionalKlick(Sender: TObject);
     procedure OptionalZeigen;
+    procedure OptionaleNachUnten;
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
     function SpeichernStill(out Fehler: string): Int64;
@@ -369,7 +372,7 @@ begin
   GridPos.OnDrawCell := @ZelleZeichnen;
   GridPos.OnPrepareCanvas := @ZelleVorbereiten;
   GridPos.OnKeyDown := @GitterTaste;
-  GridPos.Options := GridPos.Options + [goTabs];
+  GridPos.Options := GridPos.Options + [goTabs] - [goVertLine];
   EditPosText := TMemo.Create(Self);
   EditPosText.Parent := GridPos;
   EditPosText.Visible := False;
@@ -379,9 +382,9 @@ begin
   EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
   CheckOptional := TCheckBox.Create(Self);
-  CheckOptional.Parent := PanelLeiste;
+  CheckOptional.Parent := GridPos;
   CheckOptional.Caption := 'optional';
-  CheckOptional.SetBounds(500, 16, 88, 22);
+  CheckOptional.Visible := False;
   CheckOptional.OnClick := @OptionalKlick;
   PanelLogo := TPanel.Create(Self);
   PanelLogo.Parent := Self;
@@ -409,10 +412,13 @@ begin
   ImageKopf.Stretch := True;
   ImageKopf.Center := True;
   LabelBriefkopf.Parent := PanelLogo;
-  LabelBriefkopf.SetBounds(260, 24, 70, 16);
-  ComboBriefkopf.Parent := PanelLogo;
-  ComboBriefkopf.Anchors := [akLeft, akTop];
-  ComboBriefkopf.SetBounds(260, 42, 160, 21);
+  LabelBriefkopf.SetBounds(260, 24, 90, 16);
+  LabelBriefkopf.Caption := 'Briefkopf >';
+  LabelBriefkopf.OnClick := @BriefkopfSuchen;
+  EditBriefkopf.Parent := PanelLogo;
+  EditBriefkopf.Anchors := [akLeft, akTop];
+  EditBriefkopf.ReadOnly := True;
+  EditBriefkopf.SetBounds(260, 42, 160, 21);
   CheckBriefkopf.Parent := PanelLogo;
   CheckBriefkopf.Anchors := [akLeft, akTop];
   CheckBriefkopf.SetBounds(432, 42, 90, 19);
@@ -430,7 +436,7 @@ begin
   PanelKi.BevelOuter := bvNone;
   PanelKi.Color := clBtnFace;
   PanelKi.ParentBackground := False;
-  ComboBriefkopf.OnChange := @BriefkopfWahl;
+  EditBriefkopf.OnClick := @BriefkopfSuchen;
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
@@ -497,10 +503,12 @@ begin
 end;
 
 procedure TBelegfenster.StueckUebernehmen(Index: Integer; const Bezeichnung,
-  Einheit, Positionstext, Gruppe: string; const Zeilen: TStueckZeilen);
+  Einheit, Positionstext, Gruppe: string; const Zeilen: TStueckZeilen;
+  StuecklisteId: Int64);
 begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
+  FZeilen[Index].StuecklisteId := StuecklisteId;
   if Trim(Positionstext) <> '' then
     FZeilen[Index].Text := Positionstext
   else
@@ -550,7 +558,7 @@ begin
   ZeileAnlegen;
   Index := FZeile;
   StueckUebernehmen(Index, Liste.Bezeichnung, Liste.Einheit, Liste.Positionstext,
-    Liste.Gruppe, Liste.Zeilen);
+    Liste.Gruppe, Liste.Zeilen, Id);
 end;
 
 procedure TBelegfenster.MenuNeueStueckliste(Sender: TObject);
@@ -572,7 +580,7 @@ begin
     Exit;
   ZeileAnlegen;
   Index := FZeile;
-  StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, '', Zeilen);
+  StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, '', Zeilen, 0);
 end;
 
 procedure TBelegfenster.StueckAendern(Sender: TObject);
@@ -580,11 +588,26 @@ var
   Index: Integer;
   Bezeichnung, Einheit, Positionstext: string;
   Zeilen: TStueckZeilen;
+  Liste: TStueckliste;
+  Id: Int64;
 begin
   Index := Gewaehlt;
-  if (Index < 0) or (Length(FZeilen[Index].Unterzeilen) = 0) then
+  if Index < 0 then
     Exit;
   if not ZeileNeu then
+    Exit;
+  if FZeilen[Index].StuecklisteId > 0 then
+  begin
+    Id := StuecklisteBearbeiten(FZeilen[Index].StuecklisteId, '');
+    if Id <= 0 then
+      Exit;
+    if not StuecklisteLaden(Id, Liste) then
+      Exit;
+    StueckUebernehmen(Index, Liste.Bezeichnung, Liste.Einheit, Liste.Positionstext,
+      Liste.Gruppe, Liste.Zeilen, Id);
+    Exit;
+  end;
+  if Length(FZeilen[Index].Unterzeilen) = 0 then
     Exit;
   if FZeilen[Index].ArtikelName <> '' then
     Bezeichnung := FZeilen[Index].ArtikelName
@@ -597,7 +620,7 @@ begin
     Positionstext := '';
   Zeilen := FZeilen[Index].Unterzeilen;
   if StuecklisteZeilenBearbeiten(Bezeichnung, Einheit, Positionstext, Zeilen) then
-    StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, '', Zeilen);
+    StueckUebernehmen(Index, Bezeichnung, Einheit, Positionstext, '', Zeilen, 0);
 end;
 
 procedure TBelegfenster.MenuOhneVorgabe(Sender: TObject);
@@ -608,23 +631,16 @@ end;
 procedure TBelegfenster.BriefkoepfeFuellen;
 var
   Namen, Nummern: TStringList;
-  i, Index: Integer;
+  i: Integer;
 begin
+  EditBriefkopf.Text := '';
   Namen := TStringList.Create;
   Nummern := TStringList.Create;
   try
     BriefkoepfeHolen(Namen, Nummern);
-    ComboBriefkopf.Items.Assign(Namen);
-    SetLength(FBriefIds, Nummern.Count);
-    Index := 0;
     for i := 0 to Nummern.Count - 1 do
-    begin
-      FBriefIds[i] := StrToInt64Def(Nummern[i], 0);
-      if FBriefIds[i] = FKopf.BriefkopfId then
-        Index := i;
-    end;
-    if ComboBriefkopf.Items.Count > 0 then
-      ComboBriefkopf.ItemIndex := Index;
+      if StrToInt64Def(Nummern[i], 0) = FKopf.BriefkopfId then
+        EditBriefkopf.Text := Namen[i];
   finally
     Namen.Free;
     Nummern.Free;
@@ -643,6 +659,8 @@ begin
   FKopf.Erfasst := FormatDateTime('yyyy-mm-dd', Now);
   FKopf.BriefkopfAn := True;
   FKopf.BriefkopfId := BriefkopfStandard;
+  FKopf.LogoLinksMm := -1;
+  FKopf.LogoObenMm := -1;
   SetLength(FZeilen, 0);
   FensterMerken(Self, 'beleg', Kuerzel);
 end;
@@ -811,7 +829,7 @@ begin
   LabelZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
   EditZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
   LabelBriefkopf.Visible := FLogoOffen;
-  ComboBriefkopf.Visible := FLogoOffen;
+  EditBriefkopf.Visible := FLogoOffen;
   CheckBriefkopf.Visible := FLogoOffen;
   if ButtonBild <> nil then
     ButtonBild.Visible := FLogoOffen;
@@ -824,7 +842,7 @@ begin
   if not FLogoOffen then
   begin
     LabelBriefkopf.Visible := False;
-    ComboBriefkopf.Visible := False;
+    EditBriefkopf.Visible := False;
     CheckBriefkopf.Visible := False;
     if ButtonBild <> nil then
       ButtonBild.Visible := False;
@@ -832,7 +850,7 @@ begin
       ImageKopf.Visible := False;
   end
   else if ButtonBild <> nil then
-    ButtonBild.Visible := ComboBriefkopf.Visible;
+    ButtonBild.Visible := EditBriefkopf.Visible;
   if FArt.ZeichenText <> '' then
     LabelZeichen.Caption := FArt.ZeichenText;
   LabelProjekt.Visible := InternAuf and FArt.ZeigeProjekt;
@@ -1283,8 +1301,7 @@ begin
      not GrafikInhalt(FKopf.LogoGrafikId, Art, Daten) or (Daten = '') then
   begin
     Daten := '';
-    if Length(FBriefIds) > 0 then
-      GrafikVonBriefkopf(FKopf.BriefkopfId, Art, Daten);
+    GrafikVonBriefkopf(FKopf.BriefkopfId, Art, Daten);
   end;
   if Daten = '' then
     Exit;
@@ -1308,7 +1325,7 @@ begin
   end;
 end;
 
-procedure TBelegfenster.BildWaehlen(Sender: TObject);
+procedure TBelegfenster.LogoDateiWaehlen(Sender: TObject);
 var
   Dialog: TOpenDialog;
   Strom: TFileStream;
@@ -1348,16 +1365,168 @@ begin
   end;
   FKopf.LogoGrafikId := Id;
   GrafikImKopf;
+  if FLogoVorschau <> nil then
+    FLogoVorschau.Picture.Assign(ImageKopf.Picture);
 end;
 
-procedure TBelegfenster.BriefkopfWahl(Sender: TObject);
+procedure TBelegfenster.BildWaehlen(Sender: TObject);
+var
+  Form: TForm;
+  Vorschau: TImage;
+  Links, Oben: TEdit;
+  DateiKnopf: TButton;
+  Bisher: Int64;
+  LinksMm, ObenMm: Integer;
 begin
-  if FFuellen then
+  Bisher := FKopf.LogoGrafikId;
+  LinksMm := FKopf.LogoLinksMm;
+  ObenMm := FKopf.LogoObenMm;
+  Form := TForm.CreateNew(nil);
+  try
+    Form.Caption := 'Logo';
+    Form.Position := poScreenCenter;
+    Form.BorderStyle := bsDialog;
+    Form.Width := 420;
+    Form.Height := 280;
+    Vorschau := TImage.Create(Form);
+    Vorschau.Parent := Form;
+    Vorschau.SetBounds(16, 12, 240, 80);
+    Vorschau.Proportional := True;
+    Vorschau.Stretch := True;
+    Vorschau.Center := True;
+    Vorschau.Picture.Assign(ImageKopf.Picture);
+    DateiKnopf := TButton.Create(Form);
+    DateiKnopf.Parent := Form;
+    DateiKnopf.SetBounds(270, 36, 120, 26);
+    DateiKnopf.Caption := 'Bild…';
+    DateiKnopf.OnClick := @LogoDateiWaehlen;
+    FLogoVorschau := Vorschau;
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 112, 160, 16);
+      Caption := 'Links, mm';
+    end;
+    Links := TEdit.Create(Form);
+    Links.Parent := Form;
+    Links.SetBounds(180, 108, 60, 22);
+    if LinksMm >= 0 then
+      Links.Text := IntToStr(LinksMm);
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 144, 160, 16);
+      Caption := 'Oben, mm';
+    end;
+    Oben := TEdit.Create(Form);
+    Oben.Parent := Form;
+    Oben.SetBounds(180, 140, 60, 22);
+    if ObenMm >= 0 then
+      Oben.Text := IntToStr(ObenMm);
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 172, 380, 28);
+      AutoSize := False;
+      WordWrap := True;
+      Caption := 'Leer lässt das Logo an der bisherigen Stelle.';
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 210, 110, 26);
+      Caption := 'abbrechen';
+      Cancel := True;
+      ModalResult := mrCancel;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(270, 210, 120, 26);
+      Caption := 'übernehmen';
+      Default := True;
+      ModalResult := mrOk;
+    end;
+    if Form.ShowModal <> mrOk then
+    begin
+      FKopf.LogoGrafikId := Bisher;
+      GrafikImKopf;
+      Exit;
+    end;
+    if Trim(Links.Text) = '' then
+      FKopf.LogoLinksMm := -1
+    else
+      FKopf.LogoLinksMm := StrToIntDef(Trim(Links.Text), -1);
+    if Trim(Oben.Text) = '' then
+      FKopf.LogoObenMm := -1
+    else
+      FKopf.LogoObenMm := StrToIntDef(Trim(Oben.Text), -1);
+  finally
+    FLogoVorschau := nil;
+    Form.Free;
+  end;
+end;
+
+procedure TBelegfenster.BriefkopfSuchen(Sender: TObject);
+var
+  Form: TForm;
+  Liste: TListBox;
+  Namen, Nummern: TStringList;
+  i: Integer;
+  Id, GrafikId: Int64;
+  Bezeichnung, Absender, Fuss: string;
+  Standard: Boolean;
+begin
+  if not ZeileNeu then
     Exit;
-  if (ComboBriefkopf.ItemIndex >= 0) and
-     (ComboBriefkopf.ItemIndex <= High(FBriefIds)) then
-    FKopf.BriefkopfId := FBriefIds[ComboBriefkopf.ItemIndex];
-  GrafikImKopf;
+  Namen := TStringList.Create;
+  Nummern := TStringList.Create;
+  Form := TForm.CreateNew(nil);
+  try
+    BriefkoepfeHolen(Namen, Nummern);
+    Form.Caption := 'Briefkopf aussuchen';
+    Form.Position := poScreenCenter;
+    Form.BorderStyle := bsDialog;
+    Form.Width := 360;
+    Form.Height := 320;
+    Liste := TListBox.Create(Form);
+    Liste.Parent := Form;
+    Liste.SetBounds(12, 12, 330, 220);
+    Liste.Items.Assign(Namen);
+    for i := 0 to Nummern.Count - 1 do
+      if StrToInt64Def(Nummern[i], 0) = FKopf.BriefkopfId then
+        Liste.ItemIndex := i;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(12, 246, 110, 26);
+      Caption := 'abbrechen';
+      Cancel := True;
+      ModalResult := mrCancel;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(220, 246, 120, 26);
+      Caption := 'übernehmen';
+      Default := True;
+      ModalResult := mrOk;
+    end;
+    if (Form.ShowModal <> mrOk) or (Liste.ItemIndex < 0) or
+       (Liste.ItemIndex > Nummern.Count - 1) then
+      Exit;
+    Id := StrToInt64Def(Nummern[Liste.ItemIndex], 0);
+    FKopf.BriefkopfId := Id;
+    EditBriefkopf.Text := Namen[Liste.ItemIndex];
+    GrafikId := 0;
+    if BriefkopfDaten(Id, Bezeichnung, Absender, Fuss, GrafikId, Standard) then
+      FKopf.LogoGrafikId := GrafikId;
+    GrafikImKopf;
+  finally
+    Form.Free;
+    Nummern.Free;
+    Namen.Free;
+  end;
 end;
 
 procedure TBelegfenster.FormZeigen(Sender: TObject);
@@ -1458,7 +1627,7 @@ begin
     Exit;
   end;
   EditPosText.SetBounds(Links.Left + 1, Links.Top + 1,
-    Rechts.Right - Links.Left - 2, Links.Bottom - Links.Top - 2);
+    Rechts.Right - Links.Left - 90, Links.Bottom - Links.Top - 2);
   EditPosText.Text := Zusatztext(FZeilen[Index]);
   EditPosText.Visible := True;
   if EditPosText.CanFocus then
@@ -1540,10 +1709,20 @@ var
   Anzeige: string;
   Index: Integer;
   Stil: TTextStyle;
+
+  procedure Senkrecht;
+  begin
+    if IstTextzeile(aRow) and (aCol >= CGruppe) and (aCol < CSatz) then
+      Exit;
+    GridPos.Canvas.Pen.Color := GridPos.GridLineColor;
+    GridPos.Canvas.Line(aRect.Right - 1, aRect.Top, aRect.Right - 1, aRect.Bottom);
+  end;
+
 begin
   if not IstTextzeile(aRow) or (aCol < CGruppe) or (aCol > CSatz) then
   begin
     GridPos.DefaultDrawCell(aCol, aRow, aRect, aState);
+    Senkrecht;
     Exit;
   end;
   if gdSelected in aState then
@@ -1552,7 +1731,10 @@ begin
     GridPos.Canvas.Brush.Color := clWindow;
   GridPos.Canvas.FillRect(aRect);
   if aCol <> CGruppe then
+  begin
+    Senkrecht;
     Exit;
+  end;
   Index := PositionsIndex(aRow);
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
@@ -1582,6 +1764,7 @@ begin
   Stil.Layout := tlTop;
   Stil.Clipping := True;
   GridPos.Canvas.TextRect(Bereich, Bereich.Left, Bereich.Top, Anzeige, Stil);
+  Senkrecht;
 end;
 
 procedure TBelegfenster.NeuKlick(Sender: TObject);
@@ -1679,9 +1862,6 @@ begin
   FKopf.IhrZeichen := Trim(EditZeichen.Text);
   FKopf.Erfasst := Trim(EditDatum.Text);
   FKopf.BriefkopfAn := CheckBriefkopf.Checked;
-  if (ComboBriefkopf.ItemIndex >= 0) and
-     (ComboBriefkopf.ItemIndex <= High(FBriefIds)) then
-    FKopf.BriefkopfId := FBriefIds[ComboBriefkopf.ItemIndex];
   if FKopf.Gruppierung = '' then
     FKopf.Gruppierung := Trim(EditGruppe.Text);
 end;
@@ -1708,6 +1888,8 @@ begin
     Datei := GetTempDir + 'planlos-neu.pdf'
   else
     Datei := GetTempDir + 'planlos-' + FKopf.Nummer + '.pdf';
+  Vorlage.LogoLinksMm := FKopf.LogoLinksMm;
+  Vorlage.LogoObenMm := FKopf.LogoObenMm;
   if FKopf.BriefkopfAn and BriefkopfLesen(FKopf.BriefkopfId, Absender, Fusszeile) then
   begin
     if Absender <> '' then
@@ -1881,6 +2063,8 @@ begin
     BearbeiterSuchen(nil)
   else if Ziel = EditDatum then
     DatumHeute(nil)
+  else if Ziel = EditBriefkopf then
+    BriefkopfSuchen(nil)
   else if Ziel = MemoKopf then
     KopftextSuchen(nil)
   else if Ziel = MemoFuss then
@@ -1902,6 +2086,7 @@ begin
   if GridPos.EditorMode then
     GridPos.EditorMode := False;
   PosTextSichern;
+  OptionaleNachUnten;
   PositionenAufraeumen(FZeilen);
   if (FZeile < 0) or (FZeile > High(FZeilen)) then
     FZeile := High(FZeilen);
@@ -1910,6 +2095,43 @@ begin
   Result := BelegSpeichern(FKopf, FZeilen, Fehler);
   if Result > 0 then
     Caption := FArt.Bezeichnung + ' ' + FKopf.Nummer;
+end;
+
+procedure TBelegfenster.OptionaleNachUnten;
+var
+  i, Ziel: Integer;
+  Offen: TPosListe;
+  Geschlossen: TPosListe;
+  Frage: string;
+begin
+  SetLength(Offen, 0);
+  SetLength(Geschlossen, 0);
+  for i := 0 to High(FZeilen) do
+    if FZeilen[i].Optional and not PositionLeer(FZeilen[i]) then
+    begin
+      SetLength(Offen, Length(Offen) + 1);
+      Offen[High(Offen)] := FZeilen[i];
+    end
+    else
+    begin
+      SetLength(Geschlossen, Length(Geschlossen) + 1);
+      Geschlossen[High(Geschlossen)] := FZeilen[i];
+    end;
+  if Length(Offen) = 0 then
+    Exit;
+  if Length(Offen) = 1 then
+    Frage := 'Eine Position ist optional. Soll sie nach unten verschoben werden?'
+  else
+    Frage := 'Es gibt optionale Positionen. Sollen sie nach unten verschoben werden?';
+  if MessageDlg(Frage, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+  for i := 0 to High(Geschlossen) do
+    FZeilen[i] := Geschlossen[i];
+  Ziel := Length(Geschlossen);
+  for i := 0 to High(Offen) do
+    FZeilen[Ziel + i] := Offen[i];
+  Gitter;
+  SummenZeigen;
 end;
 
 procedure TBelegfenster.SpeichernKlick(Sender: TObject);
@@ -1956,15 +2178,31 @@ end;
 
 procedure TBelegfenster.OptionalZeigen;
 var
-  Index: Integer;
+  Index, Zeile: Integer;
+  Rechts: TRect;
 begin
   if CheckOptional = nil then
     Exit;
   Index := Gewaehlt;
+  if (Index < 0) or not ZeileNeu then
+  begin
+    CheckOptional.Visible := False;
+    Exit;
+  end;
+  Zeile := Index * 2 + 2;
+  Rechts := GridPos.CellRect(CSatz, Zeile);
+  if Rechts.Bottom <= Rechts.Top then
+  begin
+    CheckOptional.Visible := False;
+    Exit;
+  end;
+  CheckOptional.Visible := True;
+  CheckOptional.BringToFront;
+  CheckOptional.SetBounds(Rechts.Right - 86, Rechts.Top + 2, 82, 18);
   FFuellen := True;
   try
-    CheckOptional.Enabled := (Index >= 0) and ZeileNeu;
-    CheckOptional.Checked := CheckOptional.Enabled and FZeilen[Index].Optional;
+    CheckOptional.Enabled := True;
+    CheckOptional.Checked := FZeilen[Index].Optional;
   finally
     FFuellen := False;
   end;

@@ -42,6 +42,7 @@ type
     procedure FormErzeugen(Sender: TObject);
     procedure FormZeigen(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure LeistenOrdnen(Sender: TObject);
     procedure ZeileKlick(Sender: TObject);
     procedure AendernKlick(Sender: TObject);
     procedure ZeileWegKlick(Sender: TObject);
@@ -122,6 +123,12 @@ type
     ButtonAendern: TButton;
     ButtonLoeschen: TButton;
     ButtonUebernehmen: TButton;
+    ButtonZurueck: TButton;
+    LabelNeu: TLabel;
+    LabelKopieren: TLabel;
+    LabelAendern: TLabel;
+    LabelLoeschen: TLabel;
+    LabelEsc: TLabel;
     FLabelF10: TLabel;
     procedure GruppenLaden;
     procedure ListeLaden;
@@ -242,6 +249,50 @@ begin
   ButtonRunter.ParentFont := False;
   ButtonRunter.Font.Height := -16;
   ButtonRunter.Font.Style := [fsBold];
+  ButtonHoch.Parent := PanelKnopf;
+  ButtonRunter.Parent := PanelKnopf;
+  ButtonSpeichern.Anchors := [akTop];
+  LabelF10.Anchors := [akTop];
+  OnResize := @LeistenOrdnen;
+end;
+
+procedure TStuecklisteFenster.LeistenOrdnen(Sender: TObject);
+
+  procedure Reihe(Eltern: TPanel; const Knoepfe: array of TButton;
+    const Schilder: array of TLabel);
+  var
+    i, Zahl, Luecke, Breite, Links: Integer;
+  begin
+    if Eltern = nil then
+      Exit;
+    Zahl := Length(Knoepfe);
+    if Zahl = 0 then
+      Exit;
+    Luecke := 8;
+    Breite := (Eltern.ClientWidth - Luecke * (Zahl + 1)) div Zahl;
+    if Breite < 72 then
+      Breite := 72;
+    Links := Luecke;
+    for i := 0 to Zahl - 1 do
+    begin
+      if Knoepfe[i] = nil then
+        Continue;
+      Knoepfe[i].Anchors := [akTop];
+      Knoepfe[i].SetBounds(Links, 16, Breite, 22);
+      if (i <= High(Schilder)) and (Schilder[i] <> nil) then
+      begin
+        Schilder[i].Anchors := [akTop];
+        Schilder[i].SetBounds(Links, 0, Breite, 14);
+      end;
+      Links := Links + Breite + Luecke;
+    end;
+  end;
+
+begin
+  Reihe(PanelZeile, [ButtonNeu, ButtonAendern, ButtonLoeschen],
+    [LabelF2, LabelF6, LabelF8]);
+  Reihe(PanelKnopf, [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
+    [LabelEsc, nil, nil, LabelF10]);
 end;
 
 procedure TStuecklisteFenster.Gitter;
@@ -388,6 +439,7 @@ begin
     FArtikelIds[Index] := FZeilen[Index].ArtikelId;
   Gitter;
   KiKontextSetzen(Self, 'stueckliste', IntToStr(FId));
+  LeistenOrdnen(nil);
 end;
 
 procedure TStuecklisteFenster.ZeileKlick(Sender: TObject);
@@ -651,7 +703,7 @@ begin
   PanelGruppe := TPanel.Create(Self);
   PanelGruppe.Parent := Self;
   PanelGruppe.Align := alLeft;
-  PanelGruppe.Width := 220;
+  PanelGruppe.Width := 280;
   PanelGruppe.BevelOuter := bvNone;
   GruppenKnopf := TPanel.Create(Self);
   GruppenKnopf.Parent := PanelGruppe;
@@ -684,28 +736,28 @@ begin
   ListenKnopf.Height := 40;
   ListenKnopf.BevelOuter := bvNone;
   ListenKnopf.OnResize := @Groesse;
-  Schild(ListenKnopf, 'F2', 8);
+  LabelNeu := Schild(ListenKnopf, 'F2', 8);
   ButtonNeu := TButton.Create(Self);
   ButtonNeu.Parent := ListenKnopf;
   ButtonNeu.Name := 'ButtonNeu';
   ButtonNeu.SetBounds(8, 16, 72, 22);
   ButtonNeu.Caption := 'Neu';
   ButtonNeu.OnClick := @NeuKlick;
-  Schild(ListenKnopf, 'F5', 88);
+  LabelKopieren := Schild(ListenKnopf, 'F5', 88);
   ButtonKopieren := TButton.Create(Self);
   ButtonKopieren.Parent := ListenKnopf;
   ButtonKopieren.Name := 'ButtonKopieren';
   ButtonKopieren.SetBounds(88, 16, 80, 22);
   ButtonKopieren.Caption := 'Kopieren';
   ButtonKopieren.OnClick := @KopierenKlick;
-  Schild(ListenKnopf, 'F6', 176);
+  LabelAendern := Schild(ListenKnopf, 'F6', 176);
   ButtonAendern := TButton.Create(Self);
   ButtonAendern.Parent := ListenKnopf;
   ButtonAendern.Name := 'ButtonAendern';
   ButtonAendern.SetBounds(176, 16, 72, 22);
   ButtonAendern.Caption := 'Ändern';
   ButtonAendern.OnClick := @AendernKlick;
-  Schild(ListenKnopf, 'F8', 256);
+  LabelLoeschen := Schild(ListenKnopf, 'F8', 256);
   ButtonLoeschen := TButton.Create(Self);
   ButtonLoeschen.Parent := ListenKnopf;
   ButtonLoeschen.Name := 'ButtonLoeschen';
@@ -728,8 +780,9 @@ begin
   Unten.Align := alBottom;
   Unten.Height := 40;
   Unten.BevelOuter := bvNone;
-  Schild(Unten, 'ESC', 8);
+  LabelEsc := Schild(Unten, 'ESC', 8);
   Abbruch := TButton.Create(Self);
+  ButtonZurueck := Abbruch;
   Abbruch.Parent := Unten;
   Abbruch.SetBounds(8, 16, 92, 22);
   Abbruch.Cancel := True;
@@ -882,7 +935,7 @@ end;
 procedure TStueckWahl.Zeigen(Sender: TObject);
 begin
   FensterSicher('stuecklistewahl', FKontext);
-  PanelGruppe.Width := 220;
+  PanelGruppe.Width := 280;
   KnoepfeSetzen;
   GruppenLaden;
   ListeLaden;
@@ -892,6 +945,44 @@ begin
 end;
 
 procedure TStueckWahl.Groesse(Sender: TObject);
+
+  procedure Reihe(Eltern: TWinControl; const Knoepfe: array of TButton;
+    const Schilder: array of TLabel);
+  var
+    i, Zahl, Luecke, Breite, Links: Integer;
+    Zeigen: array of Boolean;
+  begin
+    if Eltern = nil then
+      Exit;
+    Zahl := 0;
+    SetLength(Zeigen, Length(Knoepfe));
+    for i := 0 to High(Knoepfe) do
+    begin
+      Zeigen[i] := (Knoepfe[i] <> nil) and Knoepfe[i].Visible;
+      if Zeigen[i] then
+        Inc(Zahl);
+    end;
+    if Zahl = 0 then
+      Exit;
+    Luecke := 8;
+    Breite := (Eltern.ClientWidth - Luecke * (Zahl + 1)) div Zahl;
+    if Breite < 72 then
+      Breite := 72;
+    Links := Luecke;
+    for i := 0 to High(Knoepfe) do
+      if Zeigen[i] then
+      begin
+        Knoepfe[i].Anchors := [akTop];
+        Knoepfe[i].SetBounds(Links, 16, Breite, 22);
+        if (i <= High(Schilder)) and (Schilder[i] <> nil) then
+        begin
+          Schilder[i].Anchors := [akTop];
+          Schilder[i].SetBounds(Links, 0, Breite, 14);
+        end;
+        Links := Links + Breite + Luecke;
+      end;
+  end;
+
 begin
   if GridListe = nil then
     Exit;
@@ -899,16 +990,12 @@ begin
     GridListe.ColWidths[0] := GridListe.ClientWidth - 240;
   if (ButtonGruppen <> nil) and (ButtonGruppen.Parent <> nil) then
     ButtonGruppen.Width := ButtonGruppen.Parent.ClientWidth - 16;
-  if (ButtonUebernehmen <> nil) and (ButtonUebernehmen.Parent <> nil) then
-  begin
-    ButtonUebernehmen.Left := ButtonUebernehmen.Parent.ClientWidth -
-      ButtonUebernehmen.Width - 8;
-    if FLabelF10 <> nil then
-    begin
-      FLabelF10.Left := ButtonUebernehmen.Left;
-      FLabelF10.Width := ButtonUebernehmen.Width;
-    end;
-  end;
+  if ButtonNeu <> nil then
+    Reihe(ButtonNeu.Parent, [ButtonNeu, ButtonKopieren, ButtonAendern, ButtonLoeschen],
+      [LabelNeu, LabelKopieren, LabelAendern, LabelLoeschen]);
+  if ButtonZurueck <> nil then
+    Reihe(ButtonZurueck.Parent, [ButtonZurueck, ButtonUebernehmen],
+      [LabelEsc, FLabelF10]);
 end;
 
 procedure TStueckWahl.FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -1213,14 +1300,14 @@ begin
     if not EinstellungBereit(QStuecklisteMaske, BelegartHaupt, AktuellerBenutzer,
       Satz, Neu) then
       Exit;
-    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator');
+    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular);
   end
   else if Formular is TStueckWahl then
   begin
     Art := BelegartOderHaupt(TStueckWahl(Formular).FKontext);
     if not EinstellungBereit(QStueckAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
       Exit;
-    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator');
+    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular);
   end
   else
     Result := False;

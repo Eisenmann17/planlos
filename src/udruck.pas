@@ -29,6 +29,8 @@ type
     LayoutText: string;
     GrafikArt: string;
     GrafikDaten: RawByteString;
+    LogoLinksMm: Integer;
+    LogoObenMm: Integer;
   end;
 
 function DruckvorlageFuer(const ModulKuerzel: string; out Vorlage: TDruckvorlage): Boolean;
@@ -53,7 +55,7 @@ uses
   Math, fppdf, FPImage, FPReadJPEG, FPReadPNG, udatenbank, udrucklayout, ustueckliste;
 
 procedure GrafikAufSeite(Doc: TPDFDocument; Seite: TPDFPage;
-  const Vorlage: TDruckvorlage; Links: Single);
+  const Vorlage: TDruckvorlage; Links, LogoX, LogoY: Single);
 var
   Strom: TStringStream;
   Leser: TFPCustomImageReaderClass;
@@ -89,7 +91,10 @@ begin
       end;
       Strom.Position := 0;
       Nr := Doc.Images.AddFromStream(Strom, Leser, False);
-      Seite.DrawImage(Links, 297 - 8 - Hoehe, Breite, Hoehe, Nr);
+      if LogoX < 0 then
+        Seite.DrawImage(Links, 297 - 8 - Hoehe, Breite, Hoehe, Nr)
+      else
+        Seite.DrawImage(LogoX, 297 - LogoY - Hoehe, Breite, Hoehe, Nr);
     except
       { Eine defekte Grafik lässt den übrigen Beleg trotzdem entstehen. }
     end;
@@ -139,6 +144,8 @@ var
 begin
   Result := False;
   Vorlage := Default(TDruckvorlage);
+  Vorlage.LogoLinksMm := -1;
+  Vorlage.LogoObenMm := -1;
   if not Bereit then
     Exit;
   Parameter := TStringList.Create;
@@ -172,6 +179,8 @@ var
 begin
   Result := False;
   Vorlage := Default(TDruckvorlage);
+  Vorlage.LogoLinksMm := -1;
+  Vorlage.LogoObenMm := -1;
   if not Bereit or (Id <= 0) then
     Exit;
   Parameter := TStringList.Create;
@@ -625,7 +634,8 @@ begin
           SpalteX := SpalteX + Layout.Spalten[s].BreiteMm;
       end;
       NeueSeite;
-      GrafikAufSeite(Doc, Blatt[High(Blatt)], Vorlage, Links);
+      GrafikAufSeite(Doc, Blatt[High(Blatt)], Vorlage, Links,
+        Vorlage.LogoLinksMm, Vorlage.LogoObenMm);
       b := BereichBei('firmenkopf');
       s := FeldBei(b, 'absender');
       if s >= 0 then
@@ -970,7 +980,8 @@ begin
       Rechts := 210 - Vorlage.RandRechtsMm;
       Grenze := SeiteHoch - Vorlage.RandUntenMm - 8;
       NeueSeite;
-      GrafikAufSeite(Doc, Blatt[High(Blatt)], Vorlage, Links);
+      GrafikAufSeite(Doc, Blatt[High(Blatt)], Vorlage, Links,
+        Vorlage.LogoLinksMm, Vorlage.LogoObenMm);
       Text(Links, Vorlage.AnschriftObenMm, 7, Vorlage.Absender, False);
       Strich(Links, Vorlage.AnschriftObenMm + 2, Links + 80,
         Vorlage.AnschriftObenMm + 2);

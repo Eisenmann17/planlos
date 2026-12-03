@@ -277,10 +277,19 @@ object ModulartFenster: TModulartFenster
         Caption = 'Logo beim Öffnen auf'
         TabOrder = 13
       end
+      object ButtonLage: TButton
+        Left = 16
+        Height = 22
+        Top = 36
+        Width = 200
+        Caption = 'Aktuelle Position übernehmen'
+        OnClick = LageKlick
+        TabOrder = 15
+      end
       object CheckKopf: TCheckBox
         Left = 16
         Height = 19
-        Top = 56
+        Top = 68
         Width = 160
         Caption = 'Kopf vorhanden'
         TabOrder = 4

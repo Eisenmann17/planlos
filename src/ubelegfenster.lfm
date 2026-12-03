@@ -33,16 +33,16 @@ object Belegfenster: TBelegfenster
       Left = 360
       Height = 13
       Top = 22
-      Width = 60
-      Caption = 'Briefkopf'
+      Width = 70
+      Caption = 'Briefkopf >'
+      OnClick = BriefkopfSuchen
     end
-    object ComboBriefkopf: TComboBox
+    object EditBriefkopf: TEdit
       Left = 424
       Height = 21
       Top = 18
       Width = 150
-      ItemHeight = 13
-      Style = csDropDownList
+      ReadOnly = True
       TabOrder = 5
     end
     object CheckBriefkopf: TCheckBox
