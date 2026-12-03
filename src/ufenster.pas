@@ -33,7 +33,8 @@ implementation
 
 uses
   LCLType, Dialogs, ubenutzer, udatenbank, ufensterdaten, ufenstereinstellung,
-  ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche;
+  ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
+  ueinstellfenster;
 
 type
   TFensterHaken = class
@@ -303,8 +304,7 @@ begin
   if (Merk.Fenster = 'artikel') or (Formular.ClassName = 'THauptfenster') then
   begin
     if Formular.ClassName = 'THauptfenster' then
-      ShowMessage('Das Hauptfenster hat keine eigenen Einstellungen.' +
-        LineEnding + 'Strg+F6 im Beleg öffnet die Belegart.');
+      AllgemeinZeigen;
     Exit;
   end;
   if Merk.Fenster = 'beleg' then
@@ -331,7 +331,7 @@ begin
   Namen := SpaltenNamen(Formular);
   try
     Offen := True;
-    if EinstellungenZeigen(EinstellungsTitel(Merk.Fenster, Merk.Kontext), Satz,
+    if ufenstereinstellung.EinstellungenZeigen(EinstellungsTitel(Merk.Fenster, Merk.Kontext), Satz,
       Admin, Namen, Formular) then
     begin
       if (Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') or

@@ -723,6 +723,70 @@ begin
     AktionZulaessig('maske', FKuerzel, 'loeschen', Meldung);
 end;
 
+function BerechnungsartMaske(Id: Int64): Int64;
+var
+  Form: TForm;
+  Name: TEdit;
+  Hinweis: TLabel;
+  Fehler: string;
+  Neu: Int64;
+begin
+  Result := 0;
+  Neu := Id;
+  Form := TForm.CreateNew(nil);
+  try
+    Form.Caption := 'Berechnungsart';
+    Form.Position := poScreenCenter;
+    Form.BorderStyle := bsDialog;
+    Form.Width := 420;
+    Form.Height := 200;
+    Hinweis := TLabel.Create(Form);
+    Hinweis.Parent := Form;
+    Hinweis.SetBounds(16, 8, 380, 32);
+    Hinweis.AutoSize := False;
+    Hinweis.WordWrap := True;
+    Hinweis.Caption := QuelleHinweis(QBerechnungGruppe);
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 48, 80, 16);
+      Caption := 'Name';
+    end;
+    Name := TEdit.Create(Form);
+    Name.Parent := Form;
+    Name.SetBounds(100, 44, 280, 22);
+    if Id > 0 then
+      Name.Text := StammBezeichnung('berechnungsart', Id);
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 120, 100, 26);
+      Caption := 'abbrechen';
+      Cancel := True;
+      ModalResult := mrCancel;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      Name := 'ButtonSpeichern';
+      SetBounds(270, 120, 120, 26);
+      Caption := 'speichern';
+      Default := True;
+      ModalResult := mrOk;
+    end;
+    if Form.ShowModal <> mrOk then
+      Exit;
+    if not BerechnungsartSchreiben(Neu, Name.Text, Fehler) then
+    begin
+      ShowMessage(Fehler);
+      Exit;
+    end;
+    Result := Neu;
+  finally
+    Form.Free;
+  end;
+end;
+
 function TSuchfenster.StammAktion(const Aktionsname: string): Boolean;
 var
   Id: Int64;
@@ -732,9 +796,58 @@ begin
     (Aktionsname = 'kopieren') or (Aktionsname = 'loeschen');
   if not Result then
     Exit;
-  if (FKuerzel = 'berechnungsart') or (FKuerzel = 'benutzer') then
+  if FKuerzel = 'benutzer' then
   begin
     ShowMessage('Diese Liste wird nur zum Aussuchen benutzt.');
+    Exit;
+  end;
+  if FKuerzel = 'berechnungsart' then
+  begin
+    if not AktionZulaessig('maske', FKuerzel, Aktionsname, Meldung) then
+    begin
+      ShowMessage(Meldung);
+      Exit;
+    end;
+    if Aktionsname = 'neu' then
+      Id := BerechnungsartMaske(0)
+    else if Aktionsname = 'aendern' then
+    begin
+      Id := GewaehlteId;
+      if Id = 0 then
+      begin
+        ShowMessage('Bitte zuerst eine Zeile auswählen.');
+        Exit;
+      end;
+      Id := BerechnungsartMaske(Id);
+    end
+    else if Aktionsname = 'kopieren' then
+    begin
+      Id := GewaehlteId;
+      if Id = 0 then
+      begin
+        ShowMessage('Bitte zuerst eine Zeile auswählen.');
+        Exit;
+      end;
+      Id := BerechnungsartKopieren(Id, Fehler);
+      if Id = 0 then
+        ShowMessage(Fehler);
+    end
+    else
+    begin
+      Id := GewaehlteId;
+      if Id = 0 then
+        Exit;
+      if MessageDlg('Berechnungsart Nr. ' + IntToStr(Id) + ' löschen?',
+        mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+        Exit;
+      if BerechnungsartLoeschen(Id, Fehler) then
+        ListeLaden
+      else
+        ShowMessage(Fehler);
+      Exit;
+    end;
+    if Id > 0 then
+      UebernehmenNeueId(Id);
     Exit;
   end;
   if FKuerzel = 'modulart' then

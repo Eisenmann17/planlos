@@ -855,7 +855,10 @@ begin
     SetLength(FIds, Zahl);
     if Zahl = 0 then
       GridListe.RowCount := 2;
-    GridListe.ColWidths[1] := 220;
+    if ufensterdaten.ElementZustand('stuecklistewahl', FKontext, 'gruppe') = 'unsichtbar' then
+      GridListe.ColWidths[1] := 0
+    else
+      GridListe.ColWidths[1] := 220;
     if GridListe.ClientWidth > 240 then
       GridListe.ColWidths[0] := GridListe.ClientWidth - 240;
   finally
