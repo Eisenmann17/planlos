@@ -14,12 +14,13 @@ uses
   Classes, SysUtils, ueinstellung;
 
 function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean): Boolean;
+function AllgemeinZeigen: Boolean;
 
 implementation
 
 uses
   Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLType,
-  ubenutzer;
+  ubenutzer, udatenbank;
 
 type
   TEinstellForm = class(TForm)
@@ -31,18 +32,36 @@ type
     MemoSql, MemoHinweis: TMemo;
     CheckKaskade: TCheckBox;
     Schalter: array of TButton;
+    ElementTitel: TStringList;
+    ElementSchluessel: TStringList;
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure SchalterKlick(Sender: TObject);
     procedure SpeichernKlick(Sender: TObject);
     procedure AbbrechenKlick(Sender: TObject);
     procedure KaskadeKlick(Sender: TObject);
+    procedure NurSchliessen(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
-const
-  Elemente: array[0..5] of string = (
-    'neu', 'kopieren', 'aendern', 'loeschen', 'sortieren', 'ende');
-  ElementNamen: array[0..5] of string = (
-    'Neu', 'Kopieren', 'Ändern', 'Löschen', 'Sortieren', 'Ende');
+procedure SchalterListe(Quelle: Integer; Schluessel, Titel: TStrings);
+begin
+  Schluessel.Clear;
+  Titel.Clear;
+  if Quelle = QArtikelAussuchen then
+  begin
+    Schluessel.CommaText := 'neu,aendern,kopieren,loeschen,gruppen,einheit,ek,vk,positionstext';
+    Titel.CommaText := 'Neu,Ändern,Kopieren,Löschen,Gruppen,Einheit,EK,VK,Positionstext';
+  end
+  else if Quelle = QStueckAussuchen then
+  begin
+    Schluessel.CommaText := 'neu,aendern,kopieren,loeschen,gruppen,gruppe';
+    Titel.CommaText := 'Neu,Ändern,Kopieren,Löschen,Gruppen,Gruppe';
+  end
+  else
+  begin
+    Schluessel.CommaText := 'neu,kopieren,aendern,loeschen,sortieren,ende';
+    Titel.CommaText := 'Neu,Kopieren,Ändern,Löschen,Sortieren,Ende';
+  end;
+end;
 
 function NaechsterZustand(const Bisher: string): string;
 begin
@@ -62,7 +81,8 @@ begin
   Knopf := TButton(Sender);
   Zustand := NaechsterZustand(Knopf.Hint);
   Knopf.Hint := Zustand;
-  Knopf.Caption := ElementNamen[Knopf.Tag] + ': ' + Zustand;
+  if (Knopf.Tag >= 0) and (Knopf.Tag < ElementTitel.Count) then
+    Knopf.Caption := ElementTitel[Knopf.Tag] + ': ' + Zustand;
 end;
 
 procedure TEinstellForm.KaskadeKlick(Sender: TObject);
@@ -97,7 +117,7 @@ begin
   Liste := TStringList.Create;
   try
     for i := 0 to High(Schalter) do
-      Liste.Add(Elemente[Schalter[i].Tag] + '=' + Schalter[i].Hint);
+      Liste.Add(ElementSchluessel[Schalter[i].Tag] + '=' + Schalter[i].Hint);
     ElementeSchreiben(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, Liste);
   finally
     Liste.Free;
@@ -108,6 +128,21 @@ end;
 procedure TEinstellForm.AbbrechenKlick(Sender: TObject);
 begin
   ModalResult := mrCancel;
+end;
+
+procedure TEinstellForm.NurSchliessen(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+  end
+  else if Key = VK_F10 then
+  begin
+    ModalResult := mrOk;
+    Key := 0;
+  end;
 end;
 
 procedure TEinstellForm.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -134,16 +169,19 @@ begin
 end;
 
 function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean): Boolean;
-var
+  var
   Form: TEinstellForm;
   Seiten: TPageControl;
   FensterBlatt, Daten: TTabSheet;
   Unten: TPanel;
   Speichern, Abbrechen: TButton;
   Beschriftung: TLabel;
-  i: Integer;
-  Zustand: string;
+  Schluessel, Titel: TStringList;
+  i, HinweisOben, Reihen: Integer;
+  Zustand, FestText: string;
 begin
+  Schluessel := nil;
+  Titel := nil;
   Form := TEinstellForm.CreateNew(nil);
   try
     Form.Satz := Satz;
@@ -207,11 +245,16 @@ begin
     Beschriftung := TLabel.Create(Form);
     Beschriftung.Parent := FensterBlatt;
     Beschriftung.SetBounds(16, 80, 400, 16);
-    Beschriftung.Caption := 'Knöpfe: Klick wechselt sichtbar, ausgegraut, unsichtbar.';
-    SetLength(Form.Schalter, Length(Elemente));
-    for i := 0 to High(Elemente) do
+    Beschriftung.Caption := 'Klick wechselt sichtbar, ausgegraut, unsichtbar.';
+    Schluessel := TStringList.Create;
+    Titel := TStringList.Create;
+    Form.ElementTitel := Titel;
+    Form.ElementSchluessel := Schluessel;
+    SchalterListe(Satz.QuelleId, Schluessel, Titel);
+    SetLength(Form.Schalter, Schluessel.Count);
+    for i := 0 to Schluessel.Count - 1 do
     begin
-      Zustand := ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, Elemente[i]);
+      Zustand := ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, Schluessel[i]);
       if Zustand = '' then
         Zustand := 'sichtbar';
       Form.Schalter[i] := TButton.Create(Form);
@@ -219,20 +262,32 @@ begin
       Form.Schalter[i].SetBounds(16 + (i mod 3) * 190, 104 + (i div 3) * 32, 180, 26);
       Form.Schalter[i].Tag := i;
       Form.Schalter[i].Hint := Zustand;
-      Form.Schalter[i].Caption := ElementNamen[i] + ': ' + Zustand;
+      Form.Schalter[i].Caption := Titel[i] + ': ' + Zustand;
       Form.Schalter[i].OnClick := @Form.SchalterKlick;
+    end;
+    Reihen := (Schluessel.Count + 2) div 3;
+    HinweisOben := 112 + Reihen * 32;
+    FestText := QuelleHinweis(Satz.QuelleId);
+    if FestText <> '' then
+    begin
+      Beschriftung := TLabel.Create(Form);
+      Beschriftung.Parent := FensterBlatt;
+      Beschriftung.SetBounds(16, HinweisOben, 560, 36);
+      Beschriftung.AutoSize := False;
+      Beschriftung.WordWrap := True;
+      Beschriftung.Caption := FestText;
+      HinweisOben := HinweisOben + 40;
     end;
     Beschriftung := TLabel.Create(Form);
     Beschriftung.Parent := FensterBlatt;
-    Beschriftung.SetBounds(16, 180, 400, 16);
+    Beschriftung.SetBounds(16, HinweisOben, 400, 16);
     Beschriftung.Caption := 'Hinweis';
     Form.MemoHinweis := TMemo.Create(Form);
     Form.MemoHinweis.Parent := FensterBlatt;
-    Form.MemoHinweis.SetBounds(16, 200, 560, 72);
-    if Satz.Hinweis <> '' then
-      Form.MemoHinweis.Text := Satz.Hinweis
-    else
-      Form.MemoHinweis.Text := QuelleHinweis(Satz.QuelleId);
+    Form.MemoHinweis.SetBounds(16, HinweisOben + 18, 560, 48);
+    Form.MemoHinweis.Text := Satz.Hinweis;
+    if HinweisOben + 120 > 420 then
+      Form.Height := HinweisOben + 180;
     Form.KaskadeKlick(nil);
     Daten := TTabSheet.Create(Form);
     Daten.PageControl := Seiten;
@@ -262,6 +317,88 @@ begin
     Result := Form.ShowModal = mrOk;
     if Result then
       Satz := Form.Satz;
+  finally
+    Form.Free;
+    Schluessel.Free;
+    Titel.Free;
+  end;
+end;
+
+function AllgemeinZeigen: Boolean;
+var
+  Form: TEinstellForm;
+  Rechts, Unten: TEdit;
+  Hinweis: TLabel;
+begin
+  Form := TEinstellForm.CreateNew(nil);
+  try
+    Form.Caption := 'Einstellungen für Allgemein';
+    Form.Position := poScreenCenter;
+    Form.BorderStyle := bsDialog;
+    Form.Width := 420;
+    Form.Height := 220;
+    Form.KeyPreview := True;
+    Form.OnKeyDown := @Form.NurSchliessen;
+    Hinweis := TLabel.Create(Form);
+    Hinweis.Parent := Form;
+    Hinweis.SetBounds(16, 12, 380, 36);
+    Hinweis.AutoSize := False;
+    Hinweis.WordWrap := True;
+    Hinweis.Caption :=
+      'So weit rückt das nächste Fenster gegenüber dem letzten. ' +
+      'Der Haken „kaskadiert“ steht im einzelnen Fenster.';
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 60, 160, 16);
+      Caption := 'Abstand nach rechts';
+    end;
+    Rechts := TEdit.Create(Form);
+    Rechts.Parent := Form;
+    Rechts.SetBounds(190, 56, 60, 22);
+    Rechts.Text := IntToStr(KaskadenSchritt('schritt_links', 9));
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 92, 160, 16);
+      Caption := 'Abstand nach unten';
+    end;
+    Unten := TEdit.Create(Form);
+    Unten.Parent := Form;
+    Unten.SetBounds(190, 88, 60, 22);
+    Unten.Text := IntToStr(KaskadenSchritt('schritt_oben', 26));
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 140, 110, 26);
+      Caption := 'abbrechen';
+      Cancel := True;
+      ModalResult := mrCancel;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      Name := 'ButtonSpeichern';
+      SetBounds(260, 140, 130, 26);
+      Caption := 'speichern (F10)';
+      Default := True;
+      ModalResult := mrOk;
+    end;
+    Result := Form.ShowModal = mrOk;
+    if not Result then
+      Exit;
+    if StrToIntDef(Trim(Rechts.Text), -1) < 0 then
+    begin
+      ShowMessage('Der Abstand nach rechts muss eine Zahl sein.');
+      Exit(False);
+    end;
+    if StrToIntDef(Trim(Unten.Text), -1) < 0 then
+    begin
+      ShowMessage('Der Abstand nach unten muss eine Zahl sein.');
+      Exit(False);
+    end;
+    PlanlosDB.ParameterSetzen('schritt_links', Trim(Rechts.Text));
+    PlanlosDB.ParameterSetzen('schritt_oben', Trim(Unten.Text));
   finally
     Form.Free;
   end;

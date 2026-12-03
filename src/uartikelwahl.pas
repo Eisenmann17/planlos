@@ -67,6 +67,8 @@ type
     procedure GruppenKlick(Sender: TObject);
     procedure ArtikelLeiste(Sender: TObject);
     procedure ArtikelKlick(Sender: TObject);
+    procedure ZelleVorbereiten(Sender: TObject; aCol, aRow: Integer;
+      aState: TGridDrawState);
   private
     FGruppen: array of Int64;
     FArtikel: array of Int64;
@@ -195,11 +197,12 @@ begin
     PlanlosDB.AlleZeilen(
       'SELECT a.id, a.bezeichnung, ' +
       'CASE WHEN COALESCE(a.einheit_menge, '''') <> '''' THEN a.einheit_menge ' +
-      'ELSE COALESCE(a.einheit_ek, '''') END, a.ek_cent, a.aufschlag_bp ' +
+      'ELSE COALESCE(a.einheit_ek, '''') END, a.ek_cent, a.aufschlag_bp, ' +
+      'COALESCE(a.pos_text, '''') ' +
       'FROM artikel a ' +
       'WHERE (:alle = ''1'' OR a.gruppe_id = :gruppe) AND a.bezeichnung LIKE :muster ' +
       'ORDER BY a.bezeichnung, a.id', Parameter, Spalten, Zeilen);
-    GridArtikel.ColCount := 4;
+    GridArtikel.ColCount := 5;
     if Zeilen.Count = 0 then
       GridArtikel.RowCount := 2
     else
@@ -208,6 +211,7 @@ begin
     GridArtikel.Cells[1, 0] := 'Einheit';
     GridArtikel.Cells[2, 0] := 'EK-Preis';
     GridArtikel.Cells[3, 0] := 'VK-Preis';
+    GridArtikel.Cells[4, 0] := 'Positionstext';
     for i := 1 to 3 do
       GridArtikel.Cells[i, 1] := '';
     GridArtikel.Cells[0, 1] := '';
@@ -228,6 +232,8 @@ begin
         Aufschlag := StrToIntDef(Stueck[4], 0);
       GridArtikel.Cells[2, i + 1] := TextAusCent(Ek);
       GridArtikel.Cells[3, i + 1] := TextAusCent(VerkaufspreisCent(Ek, Aufschlag));
+      if Stueck.Count > 5 then
+        GridArtikel.Cells[4, i + 1] := Stueck[5];
     end;
     SpaltenBreite;
     KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
@@ -352,14 +358,34 @@ end;
 procedure TArtikelWahl.SpaltenBreite;
 var
   Rest: Integer;
+
+  function SpalteSichtbar(const Element: string): Boolean;
+  begin
+    Result := ufensterdaten.ElementZustand('artikelwahl', FKontext, Element) <>
+      'unsichtbar';
+  end;
+
 begin
-  if GridArtikel.ColCount < 4 then
+  if GridArtikel.ColCount < 5 then
     Exit;
-  GridArtikel.ColWidths[1] := 72;
-  GridArtikel.ColWidths[2] := 84;
-  GridArtikel.ColWidths[3] := 84;
+  if SpalteSichtbar('einheit') then
+    GridArtikel.ColWidths[1] := 72
+  else
+    GridArtikel.ColWidths[1] := 0;
+  if SpalteSichtbar('ek') then
+    GridArtikel.ColWidths[2] := 84
+  else
+    GridArtikel.ColWidths[2] := 0;
+  if SpalteSichtbar('vk') then
+    GridArtikel.ColWidths[3] := 84
+  else
+    GridArtikel.ColWidths[3] := 0;
+  if SpalteSichtbar('positionstext') then
+    GridArtikel.ColWidths[4] := 140
+  else
+    GridArtikel.ColWidths[4] := 0;
   Rest := GridArtikel.ClientWidth - 18 - GridArtikel.ColWidths[1] -
-    GridArtikel.ColWidths[2] - GridArtikel.ColWidths[3];
+    GridArtikel.ColWidths[2] - GridArtikel.ColWidths[3] - GridArtikel.ColWidths[4];
   if Rest < 80 then
     Rest := 80;
   GridArtikel.ColWidths[0] := Rest;
@@ -367,10 +393,23 @@ begin
     GridGruppe.ColWidths[0] := GridGruppe.ClientWidth - 18;
 end;
 
+procedure TArtikelWahl.ZelleVorbereiten(Sender: TObject; aCol, aRow: Integer;
+  aState: TGridDrawState);
+const
+  Namen: array[0..4] of string = (
+    'artikel', 'einheit', 'ek', 'vk', 'positionstext');
+begin
+  if (aCol < 0) or (aCol > 4) then
+    Exit;
+  if ufensterdaten.ElementZustand('artikelwahl', FKontext, Namen[aCol]) = 'ausgegraut' then
+    GridArtikel.Canvas.Font.Color := clGray;
+end;
+
 procedure TArtikelWahl.FormZeigen(Sender: TObject);
 begin
   FensterSicher('artikelwahl', FKontext);
   KnoepfeSetzen;
+  GridArtikel.OnPrepareCanvas := @ZelleVorbereiten;
   PanelGruppe.Width := 220;
   GruppenLaden;
   ArtikelLaden;

@@ -543,6 +543,15 @@ object Hauptfenster: THauptfenster
         TabOrder = 6
         OnClick = MenueEinheit
       end
+      object ButtonBerechnung: TButton
+        Left = 291
+        Height = 25
+        Top = 261
+        Width = 150
+        Caption = 'Berechnungsart'
+        TabOrder = 16
+        OnClick = MenueBerechnung
+      end
       object ButtonKategorie: TButton
         Left = 139
         Height = 25
@@ -826,6 +835,10 @@ object Hauptfenster: THauptfenster
       object MenuEinheit: TMenuItem
         Caption = '&Einheit'
         OnClick = MenueEinheit
+      end
+      object MenuBerechnung: TMenuItem
+        Caption = '&Berechnungsart'
+        OnClick = MenueBerechnung
       end
       object MenuKategorie: TMenuItem
         Caption = '&Kategorie'

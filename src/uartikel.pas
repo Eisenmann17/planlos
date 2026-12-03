@@ -70,6 +70,10 @@ type
   end;
 
 function Stammliste(const Kuerzel: string): Boolean;
+function BerechnungsartSchreiben(var Id: Int64; const Name: string;
+  out Fehler: string): Boolean;
+function BerechnungsartLoeschen(Id: Int64; out Fehler: string): Boolean;
+function BerechnungsartKopieren(Id: Int64; out Fehler: string): Int64;
 function VerkaufspreisCent(EkCent: Int64; AufschlagBp: Integer): Int64;
 function BruttoCent(NettoCent: Int64; MwstSatz: Integer): Int64;
 function CentAusText(const Text: string; out Cent: Int64): Boolean;
@@ -735,6 +739,103 @@ begin
     Spalten.Add('Kostenart');
     Spalten.Add('Aufschlag');
   end;
+end;
+
+function BerechnungsartSchreiben(var Id: Int64; const Name: string;
+  out Fehler: string): Boolean;
+var
+  Parameter: TStringList;
+  Bereinigt: string;
+begin
+  Result := False;
+  Fehler := '';
+  Bereinigt := Trim(Name);
+  if Bereinigt = '' then
+  begin
+    Fehler := 'Die Berechnungsart braucht einen Namen.';
+    Exit;
+  end;
+  if not DatenbankBereit then
+  begin
+    Fehler := 'Die Datenbank ist nicht geöffnet.';
+    Exit;
+  end;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['name'] := Bereinigt;
+    Parameter.Values['id'] := IntToStr(Id);
+    if StrToIntDef(PlanlosDB.SkalarMit(
+      'SELECT COUNT(*) FROM berechnungsart WHERE bezeichnung = :name AND id <> :id',
+      Parameter), 0) > 0 then
+    begin
+      Fehler := 'Diesen Namen gibt es schon.';
+      Exit;
+    end;
+    if Id = 0 then
+    begin
+      Parameter.Clear;
+      Parameter.Values['name'] := Bereinigt;
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO berechnungsart (bezeichnung) VALUES (:name)', Parameter);
+      Id := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
+    end
+    else if PlanlosDB.Ausfuehren(
+      'UPDATE berechnungsart SET bezeichnung = :name WHERE id = :id', Parameter) < 1 then
+    begin
+      Fehler := 'Die Berechnungsart wurde nicht gefunden.';
+      Exit;
+    end;
+    Result := Id > 0;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+function BerechnungsartLoeschen(Id: Int64; out Fehler: string): Boolean;
+var
+  Parameter: TStringList;
+begin
+  Result := False;
+  Fehler := '';
+  if not DatenbankBereit or (Id <= 0) then
+  begin
+    Fehler := 'Die Berechnungsart wurde nicht gefunden.';
+    Exit;
+  end;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Id);
+    if StrToIntDef(PlanlosDB.SkalarMit(
+      'SELECT COUNT(*) FROM artikelgruppe WHERE berechnungsart = ' +
+      '(SELECT bezeichnung FROM berechnungsart WHERE id = :id)', Parameter), 0) > 0 then
+    begin
+      Fehler := 'Die Berechnungsart wird noch von einer Artikelgruppe benutzt.';
+      Exit;
+    end;
+    Result := PlanlosDB.Ausfuehren(
+      'DELETE FROM berechnungsart WHERE id = :id', Parameter) > 0;
+    if not Result then
+      Fehler := 'Die Berechnungsart wurde nicht gefunden.';
+  finally
+    Parameter.Free;
+  end;
+end;
+
+function BerechnungsartKopieren(Id: Int64; out Fehler: string): Int64;
+var
+  Name: string;
+  Neu: Int64;
+begin
+  Result := 0;
+  Neu := 0;
+  Name := StammBezeichnung('berechnungsart', Id);
+  if Name = '' then
+  begin
+    Fehler := 'Die Berechnungsart wurde nicht gefunden.';
+    Exit;
+  end;
+  if BerechnungsartSchreiben(Neu, Name + ' Kopie', Fehler) then
+    Result := Neu;
 end;
 
 function StammBezeichnung(const Kuerzel: string; Id: Int64): string;

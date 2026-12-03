@@ -7,6 +7,12 @@ auf diese Sätze auf: ein Recht kann Neu, Ändern, Kopieren und Löschen
 nur noch abschalten, nicht einschalten. Das Abfragefeld ist nur für
 den Administrator änderbar, sonst ausgegraut.
 
+v0.24.1: Strg+F6 im Hauptfenster öffnet Allgemein (Kaskadier-Abstand).
+Die Berechnungsart ist eine Standardliste mit Neu, Kopieren, Ändern und
+Löschen. Artikel aussuchen und Stückliste aussuchen schalten ihre
+Knöpfe und Spalten (Einheit, EK, VK, Positionstext, Gruppe) über
+sichtbar, ausgegraut und unsichtbar.
+
 Seit v0.23.0:
 Die acht Punkte unten sind entschieden. Punkt 1 (eine Zeile
 Artikel aussuchen je Belegart) gilt seit v0.23.0 nicht mehr:

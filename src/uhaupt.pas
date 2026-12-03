@@ -69,6 +69,7 @@ type
     ButtonArtikel: TButton;
     ButtonArtikelgruppe: TButton;
     ButtonEinheit: TButton;
+    ButtonBerechnung: TButton;
     ButtonKategorie: TButton;
     ButtonGruppierung: TButton;
     ButtonStueckliste: TButton;
@@ -107,6 +108,7 @@ type
     MenuArtikel: TMenuItem;
     MenuArtikelgruppe: TMenuItem;
     MenuEinheit: TMenuItem;
+    MenuBerechnung: TMenuItem;
     MenuKategorie: TMenuItem;
     MenuGruppierung: TMenuItem;
     MenuStueckliste: TMenuItem;
@@ -145,6 +147,7 @@ type
     procedure MenueArtikel(Sender: TObject);
     procedure MenueArtikelgruppe(Sender: TObject);
     procedure MenueEinheit(Sender: TObject);
+    procedure MenueBerechnung(Sender: TObject);
     procedure MenueKategorie(Sender: TObject);
     procedure MenueGruppierung(Sender: TObject);
     procedure MenueStueckliste(Sender: TObject);
@@ -1133,6 +1136,11 @@ end;
 procedure THauptfenster.MenueEinheit(Sender: TObject);
 begin
   AdressSucheZeigen('einheit', nil, QEinheitHaupt, BelegartHaupt);
+end;
+
+procedure THauptfenster.MenueBerechnung(Sender: TObject);
+begin
+  AdressSucheZeigen('berechnungsart', nil, QBerechnungGruppe, BelegartHaupt);
 end;
 
 procedure THauptfenster.MenueKategorie(Sender: TObject);

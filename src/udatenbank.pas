@@ -1306,6 +1306,19 @@ begin
         ' WHERE NOT EXISTS (SELECT 1 FROM maskenrecht WHERE rolle_id = ' +
         IntToStr(RolleId) + ' AND maske_id = ' + IntToStr(MaskeId) + ')');
     end;
+  if ParameterLesen('berechnung_recht_v241', '') = '' then
+  begin
+    Direkt(
+      'UPDATE maskenrecht SET neu = 1, aendern = 1, loeschen = 1, kopieren = 1 ' +
+      'WHERE maske_id = 8 AND rolle_id = 1');
+    Direkt(
+      'UPDATE maskenrecht SET neu = 1, aendern = 1, loeschen = 0, kopieren = 1 ' +
+      'WHERE maske_id = 8 AND rolle_id = 2');
+    Direkt(
+      'UPDATE maskenrecht SET neu = 1, aendern = 0, loeschen = 0, kopieren = 1 ' +
+      'WHERE maske_id = 8 AND rolle_id = 3');
+    ParameterSetzen('berechnung_recht_v241', '1');
+  end;
 
   for MaskeId := 5 to 6 do
   begin

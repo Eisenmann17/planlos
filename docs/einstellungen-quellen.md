@@ -31,7 +31,7 @@ Satz für den Benutzer Admin und die Belegart hauptfenster an.
 | 17 | Artikelgruppe im Artikel | Artikelmaske | Standardliste |
 | 18 | Einheit im Artikel | Artikelmaske | Standardliste |
 | 19 | Lieferant im Artikel | Artikelmaske | Kontaktliste |
-| 20 | Berechnungsart in der Artikelgruppe | Artikelgruppe | Standardliste |
+| 20 | Berechnungsart | Stammdaten und Artikelgruppe | Standardliste, Neu/Kopieren/Ändern/Löschen. Feldbezeichnungen: Menge, EK, Aufschlag |
 | 21 | Einheit in der Artikelgruppe | Artikelgruppe | Standardliste |
 | 22 | Lieferant in der Artikelgruppe | Artikelgruppe | Kontaktliste |
 | 23 | Projekt im Beleg | Beleg | Standardliste |
@@ -57,7 +57,7 @@ Satz für den Benutzer Admin und die Belegart hauptfenster an.
 | 51 | Einfache Nachschlagemaske | Einheit, Kategorie | einfache Maske, ein Wort |
 | 52 | Projektmaske | Projektstamm | Sondermaske |
 | 53 | Textbausteinmaske | Textbaustein | Sondermaske |
-| 54 | Allgemein | Kaskadier-Abstand | eigenes Fenster, noch nicht gebaut |
+| 54 | Allgemein | Strg+F6 im Hauptfenster | Abstand der Kaskade nach rechts und unten |
 
 Die Konstanten stehen in `src/ueinstellung.pas`.
 
