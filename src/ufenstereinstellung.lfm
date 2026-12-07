@@ -85,6 +85,7 @@ object FensterEinstellung: TFensterEinstellung
     Visible = False
   end
   object PanelKnopf: TPanel
+    Tag = 2410
     Left = 0
     Height = 48
     Top = 412

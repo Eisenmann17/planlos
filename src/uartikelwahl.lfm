@@ -16,6 +16,7 @@ object ArtikelWahl: TArtikelWahl
   OnResize = FormGroesse
   OnShow = FormZeigen
   object PanelKnopf: TPanel
+    Tag = 2410
     Left = 0
     Height = 40
     Top = 480
@@ -111,6 +112,7 @@ object ArtikelWahl: TArtikelWahl
       ClientWidth = 534
       TabOrder = 0
       object PanelArtikelKnopf: TPanel
+        Tag = 2410
         Left = 0
         Height = 40
         Top = 400

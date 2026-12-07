@@ -276,13 +276,10 @@ procedure TStuecklisteFenster.LeistenOrdnen(Sender: TObject);
     begin
       if Knoepfe[i] = nil then
         Continue;
-      Knoepfe[i].Anchors := [akTop];
-      Knoepfe[i].SetBounds(Links, 16, Breite, 22);
       if (i <= High(Schilder)) and (Schilder[i] <> nil) then
-      begin
-        Schilder[i].Anchors := [akTop];
-        Schilder[i].SetBounds(Links, 0, Breite, 14);
-      end;
+        TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite)
+      else
+        TastenknopfPlatz(Knoepfe[i], nil, Links, Breite);
       Links := Links + Breite + Luecke;
     end;
   end;
@@ -728,6 +725,7 @@ begin
   ListenKnopf.Height := 40;
   ListenKnopf.BevelOuter := bvNone;
   ListenKnopf.OnResize := @Groesse;
+  TastenleisteKennzeichnen(ListenKnopf);
   LabelNeu := Schild(ListenKnopf, 'F2', 8);
   ButtonNeu := TButton.Create(Self);
   ButtonNeu.Parent := ListenKnopf;
@@ -772,6 +770,7 @@ begin
   Unten.Align := alBottom;
   Unten.Height := 40;
   Unten.BevelOuter := bvNone;
+  TastenleisteKennzeichnen(Unten);
   LabelEsc := Schild(Unten, 'ESC', 8);
   Abbruch := TButton.Create(Self);
   ButtonZurueck := Abbruch;
@@ -990,13 +989,10 @@ procedure TStueckWahl.Groesse(Sender: TObject);
     for i := 0 to High(Knoepfe) do
       if Zeigen[i] then
       begin
-        Knoepfe[i].Anchors := [akTop];
-        Knoepfe[i].SetBounds(Links, 16, Breite, 22);
         if (i <= High(Schilder)) and (Schilder[i] <> nil) then
-        begin
-          Schilder[i].Anchors := [akTop];
-          Schilder[i].SetBounds(Links, 0, Breite, 14);
-        end;
+          TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite)
+        else
+          TastenknopfPlatz(Knoepfe[i], nil, Links, Breite);
         Links := Links + Breite + Luecke;
       end;
   end;

@@ -331,6 +331,7 @@ object Hauptfenster: THauptfenster
         TabOrder = 5
       end
       object PanelFunktion: TPanel
+        Tag = 2410
         Left = 256
         Height = 40
         Top = 558
@@ -430,6 +431,7 @@ object Hauptfenster: THauptfenster
         end
       end
       object PanelEnde: TPanel
+        Tag = 2410
         Left = 1118
         Height = 40
         Top = 558

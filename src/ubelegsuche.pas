@@ -162,6 +162,7 @@ begin
   FLeiste.BevelOuter := bvNone;
   FLeiste.Caption := '';
   FLeiste.OnResize := @LeisteRichten;
+  TastenleisteKennzeichnen(FLeiste);
   FLabelNeu := Schild('F2');
   FNeu := Knopf('neu', 'neu');
   FLabelKopieren := Schild('F5');
@@ -326,13 +327,15 @@ procedure TBelegsuche.LeisteRichten(Sender: TObject);
 var
   Knoepfe: array[0..4] of TButton;
   Schilder: array[0..4] of TLabel;
-  i, Rest, Slot, Links, Breite: Integer;
+  i, Rest, Slot, Links, Breite, EndeBreite: Integer;
 begin
   if (FLeiste = nil) or (FEnde = nil) then
     Exit;
-  FEnde.Left := FLeiste.ClientWidth - FEnde.Width - 4;
-  FLabelEnde.Left := FEnde.Left;
-  FLabelEnde.Width := FEnde.Width;
+  EndeBreite := FEnde.Width;
+  if EndeBreite < 36 then
+    EndeBreite := 92;
+  TastenknopfPlatz(FEnde, FLabelEnde,
+    FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(5), EndeBreite);
   Knoepfe[0] := FNeu;
   Knoepfe[1] := FKopieren;
   Knoepfe[2] := FAendern;
@@ -343,7 +346,7 @@ begin
   Schilder[2] := FLabelAendern;
   Schilder[3] := FLabelSortieren;
   Schilder[4] := FLabelLoeschen;
-  Rest := FEnde.Left - 8;
+  Rest := FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(10);
   if Rest < 40 then
     Exit;
   Slot := Rest div 5;
@@ -355,10 +358,7 @@ begin
     Links := i * Slot + (Slot - Breite) div 2;
     if Links < i * Slot then
       Links := i * Slot;
-    Knoepfe[i].Width := Breite;
-    Knoepfe[i].Left := Links;
-    Schilder[i].Left := Links;
-    Schilder[i].Width := Breite;
+    TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite);
   end;
   KnopfgruppenRichten(FLeiste);
 end;
