@@ -188,6 +188,8 @@ type
 
 function BelegBearbeiten(const Kuerzel: string; Id: Int64): Int64;
 
+procedure BelegNeu(Formular: TCustomForm);
+
 implementation
 
 {$R *.lfm}
@@ -1532,6 +1534,22 @@ begin
     Nummern.Free;
     Namen.Free;
   end;
+end;
+
+procedure BelegNeu(Formular: TCustomForm);
+var
+  Fenster: TBelegfenster;
+  Art: TBelegart;
+begin
+  if not (Formular is TBelegfenster) then
+    Exit;
+  Fenster := TBelegfenster(Formular);
+  if BelegartLaden(Fenster.FArt.Kuerzel, Art) then
+    Fenster.FArt := Art;
+  Fenster.Anordnen;
+  Fenster.Knoepfe;
+  Fenster.LageSetzen;
+  Fenster.LeisteOrdnen(nil);
 end;
 
 procedure TBelegfenster.FormZeigen(Sender: TObject);

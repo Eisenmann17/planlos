@@ -101,13 +101,11 @@ type
   private
     FId: Int64;
     FKuerzel: string;
-    ComboBild, ComboArt: TComboBox;
     FVorlagen: array of Int64;
     procedure FelderAusArt(const Art: TBelegartEinstellung);
     procedure ArtAusFeldern(out Art: TBelegartEinstellung);
     procedure VorlagenLaden;
     procedure VorlageWaehlen(Id: Int64);
-    procedure BildFelder(const Kuerzel: string);
   end;
 
 function BelegartBearbeiten(Id: Int64): Int64;
@@ -118,7 +116,7 @@ implementation
 {$R *.lfm}
 
 uses
-  udatenbank, udrucklayoutfenster, ubeleg, ufenster, ueinstellung;
+  udatenbank, udrucklayoutfenster, ubeleg, ufenster;
 
 function BelegartOeffnen(const Kuerzel: string): Boolean;
 var
@@ -348,47 +346,6 @@ begin
     Art.DruckvorlageId := FVorlagen[ComboVorlage.ItemIndex];
 end;
 
-procedure TModulartFenster.BildFelder(const Kuerzel: string);
-var
-  Bildname, ArtName: string;
-begin
-  if ComboBild = nil then
-  begin
-    with TLabel.Create(Self) do
-    begin
-      Parent := TabAussehen;
-      SetBounds(16, 384, 160, 16);
-      Caption := 'Hintergrund der Knopfleiste';
-    end;
-    ComboBild := TComboBox.Create(Self);
-    ComboBild.Parent := TabAussehen;
-    ComboBild.Style := csDropDownList;
-    ComboBild.SetBounds(16, 400, 160, 22);
-    ComboBild.Items.Add('(kein Bild)');
-    ComboBild.Items.Add('Feininger1');
-    ComboBild.Items.Add('MAV');
-    ComboBild.Items.Add('MUCHA4');
-    ComboBild.Items.Add('Madagaskar');
-    ComboBild.Items.Add('Tastaturblau1');
-    ComboBild.Items.Add('Tastaturblau2');
-    ComboArt := TComboBox.Create(Self);
-    ComboArt.Parent := TabAussehen;
-    ComboArt.Style := csDropDownList;
-    ComboArt.SetBounds(184, 400, 120, 22);
-    ComboArt.Items.Add('gekachelt');
-    ComboArt.Items.Add('einpassen');
-  end;
-  Bildname := ElementZustand(QBeleg, BelegartOderHaupt(Kuerzel), AktuellerBenutzer, 'hintergrund');
-  ArtName := ElementZustand(QBeleg, BelegartOderHaupt(Kuerzel), AktuellerBenutzer, 'hintergrund_art');
-  ComboBild.ItemIndex := ComboBild.Items.IndexOf(Bildname);
-  if ComboBild.ItemIndex < 0 then
-    ComboBild.ItemIndex := 0;
-  if ArtName = 'einpassen' then
-    ComboArt.ItemIndex := 1
-  else
-    ComboArt.ItemIndex := 0;
-end;
-
 procedure TModulartFenster.FormZeigen(Sender: TObject);
 var
   Art: TBelegartEinstellung;
@@ -437,7 +394,6 @@ begin
     if Length(FVorlagen) > 1 then
       Art.DruckvorlageId := FVorlagen[1];
     FelderAusArt(Art);
-    BildFelder('');
     SicherFokus(EditKuerzel);
     Exit;
   end;
@@ -449,7 +405,6 @@ begin
   end;
   Caption := 'Belegart ' + Art.Bezeichnung;
   FelderAusArt(Art);
-  BildFelder(Art.Kuerzel);
 end;
 
 procedure TModulartFenster.SpeichernKlick(Sender: TObject);
@@ -463,14 +418,6 @@ begin
     ShowMessage(Fehler)
   else
   begin
-    if (ComboBild <> nil) and (ComboBild.Text <> '') and (ComboBild.Text <> '(kein Bild)') then
-      ElementWertSetzen(QBeleg, Art.Kuerzel, AktuellerBenutzer, 'hintergrund', ComboBild.Text)
-    else
-      ElementWertSetzen(QBeleg, Art.Kuerzel, AktuellerBenutzer, 'hintergrund', 'kein');
-    if (ComboArt <> nil) and (ComboArt.Text = 'einpassen') then
-      ElementWertSetzen(QBeleg, Art.Kuerzel, AktuellerBenutzer, 'hintergrund_art', 'einpassen')
-    else
-      ElementWertSetzen(QBeleg, Art.Kuerzel, AktuellerBenutzer, 'hintergrund_art', 'kachel');
     ModalResult := mrOk;
   end;
 end;

@@ -799,6 +799,8 @@ begin
   end;
 end;
 
+procedure LeistenbildNachAllgemein; forward;
+
 procedure EinstellungMigrieren;
 const
   Masken: array[1..13] of string = (
@@ -827,6 +829,66 @@ begin
     PlanlosDB.Ausfuehren('DROP TABLE fensterelement', nil);
   if TabelleDa('fenstereinstellung') then
     PlanlosDB.Ausfuehren('DROP TABLE fenstereinstellung', nil);
+  LeistenbildNachAllgemein;
+end;
+
+procedure LeistenbildNachAllgemein;
+var
+  Spalten, Zeilen: TStringList;
+  i, Tab: Integer;
+  Benutzer, Name, Art, Bisher: string;
+  Gesehen: TStringList;
+begin
+  if not Bereit then
+    Exit;
+  if PlanlosDB.ParameterLesen('leistenbild_allgemein', '') <> '' then
+    Exit;
+  Spalten := TStringList.Create;
+  Zeilen := TStringList.Create;
+  Gesehen := TStringList.Create;
+  try
+    PlanlosDB.AlleZeilen(
+      'SELECT e.benutzer, el.zustand, ' +
+      '(SELECT el2.zustand FROM einstellung_element el2 ' +
+      'WHERE el2.einstellung_id = e.id AND el2.element = ''hintergrund_art'') ' +
+      'FROM einstellung e JOIN einstellung_element el ON el.einstellung_id = e.id ' +
+      'WHERE e.quelle_id <> ' + IntToStr(QAllgemein) +
+      ' AND el.element = ''hintergrund'' AND TRIM(el.zustand) <> '''' ' +
+      'AND el.zustand <> ''kein'' ORDER BY e.id', nil, Spalten, Zeilen);
+    for i := 0 to Zeilen.Count - 1 do
+    begin
+      Tab := Pos(#9, Zeilen[i]);
+      if Tab < 2 then
+        Continue;
+      Benutzer := Copy(Zeilen[i], 1, Tab - 1);
+      if Gesehen.IndexOf(Benutzer) >= 0 then
+        Continue;
+      Gesehen.Add(Benutzer);
+      Bisher := ElementZustand(QAllgemein, BelegartHaupt, Benutzer, 'hintergrund');
+      if (Bisher <> '') and (Bisher <> 'kein') then
+        Continue;
+      Name := Copy(Zeilen[i], Tab + 1, MaxInt);
+      Tab := Pos(#9, Name);
+      Art := '';
+      if Tab > 0 then
+      begin
+        Art := Copy(Name, Tab + 1, MaxInt);
+        Name := Copy(Name, 1, Tab - 1);
+      end;
+      ElementWertSetzen(QAllgemein, BelegartHaupt, Benutzer, 'hintergrund', Name);
+      if Art = 'einpassen' then
+        ElementWertSetzen(QAllgemein, BelegartHaupt, Benutzer, 'hintergrund_art',
+          'einpassen')
+      else if Art <> '' then
+        ElementWertSetzen(QAllgemein, BelegartHaupt, Benutzer, 'hintergrund_art',
+          'kachel');
+    end;
+    PlanlosDB.ParameterSetzen('leistenbild_allgemein', '1');
+  finally
+    Gesehen.Free;
+    Zeilen.Free;
+    Spalten.Free;
+  end;
 end;
 
 end.

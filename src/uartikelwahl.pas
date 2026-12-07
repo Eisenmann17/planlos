@@ -17,6 +17,7 @@ uses
 
 function ArtikelWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
 function ArtikelwahlEinstellen(Formular: TCustomForm): Boolean;
+procedure ArtikelwahlNeu(Formular: TCustomForm);
 
 implementation
 
@@ -748,10 +749,27 @@ begin
   if not EinstellungBereit(QArtikelAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
     Exit;
   if EinstellungenZeigen(Satz, DarfSqlAendern, Formular) then
-  begin
-    Wahl.FokusSetzen;
-    KnopfleistenQuelle(Wahl, QArtikelAussuchen, Art);
-  end;
+    EinstellungenNeuAnwenden(Formular);
+end;
+
+procedure ArtikelwahlNeu(Formular: TCustomForm);
+var
+  Wahl: TArtikelWahl;
+  Satz: TEinstellung;
+  Neu: Boolean;
+  Art: string;
+begin
+  if not (Formular is TArtikelWahl) then
+    Exit;
+  Wahl := TArtikelWahl(Formular);
+  Art := BelegartOderHaupt(Wahl.FKontext);
+  if EinstellungBereit(QArtikelAussuchen, Art, AktuellerBenutzer, Satz, Neu) and
+     not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+    Wahl.SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
+  Wahl.KnoepfeSetzen;
+  Wahl.SpaltenBreite;
+  Wahl.ArtikelLeiste(nil);
+  Wahl.FokusSetzen;
 end;
 
 end.
