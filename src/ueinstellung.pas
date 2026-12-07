@@ -92,6 +92,7 @@ type
 function QuelleName(Quelle: Integer): string;
 function QuelleHinweis(Quelle: Integer): string;
 function StandardSql(Quelle: Integer): string;
+function SqlPasstZurQuelle(Quelle: Integer; const Sql: string): Boolean;
 function StandardSortierung(Quelle: Integer): string;
 function QuelleDerMaske(const Kuerzel: string): Integer;
 function AktuellerBenutzer: string;
@@ -252,6 +253,40 @@ begin
   else
     Result := '';
   end;
+end;
+
+function SqlPasstZurQuelle(Quelle: Integer; const Sql: string): Boolean;
+var
+  Soll, Ist: string;
+begin
+  Soll := LowerCase(StandardSql(Quelle));
+  Ist := LowerCase(Sql);
+  if (Soll = '') or (Trim(Sql) = '') then
+    Exit(True);
+  if Pos('from einheit', Soll) > 0 then
+    Result := (Pos('from einheit', Ist) > 0) or (Pos('from nachschlage', Ist) > 0)
+  else if Pos('from adresse', Soll) > 0 then
+    Result := Pos('from adresse', Ist) > 0
+  else if Pos('from artikelgruppe', Soll) > 0 then
+    Result := Pos('artikelgruppe', Ist) > 0
+  else if Pos('from artikel', Soll) > 0 then
+    Result := (Pos('from artikel', Ist) > 0) and (Pos('from artikelgruppe', Ist) = 0)
+  else if Pos('from modulart', Soll) > 0 then
+    Result := Pos('from modulart', Ist) > 0
+  else if Pos('from benutzer', Soll) > 0 then
+    Result := Pos('from benutzer', Ist) > 0
+  else if Pos('from projekt', Soll) > 0 then
+    Result := Pos('from projekt', Ist) > 0
+  else if Pos('from textbaustein', Soll) > 0 then
+    Result := Pos('from textbaustein', Ist) > 0
+  else if Pos('from stuecklistengruppe', Soll) > 0 then
+    Result := Pos('stuecklistengruppe', Ist) > 0
+  else if Pos('from nachschlage', Soll) > 0 then
+    Result := Pos('from nachschlage', Ist) > 0
+  else if Pos('from berechnungsart', Soll) > 0 then
+    Result := Pos('berechnungsart', Ist) > 0
+  else
+    Result := True;
 end;
 
 function StandardSortierung(Quelle: Integer): string;
@@ -638,10 +673,10 @@ begin
       Parameter.Clear;
       Parameter.Values['id'] := IntToStr(Satz.Id);
       Parameter.Values['element'] := Name;
-      Parameter.Values['zustand'] := Wert;
       PlanlosDB.Ausfuehren(
         'DELETE FROM einstellung_element WHERE einstellung_id = :id AND element = :element',
         Parameter);
+      Parameter.Values['zustand'] := Wert;
       PlanlosDB.Ausfuehren(
         'INSERT INTO einstellung_element (einstellung_id, element, zustand) ' +
         'VALUES (:id, :element, :zustand)', Parameter);

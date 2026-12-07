@@ -524,6 +524,7 @@ var
   Spalte, Zeile: Integer;
   SatzE: TEinstellung;
   NeuE, SqlGing: Boolean;
+  FehlerSql: string;
 begin
   SatzE := Default(TEinstellung);
   Spalten := TStringList.Create;
@@ -531,6 +532,13 @@ begin
   TeileZeile := TStringList.Create;
   try
     SqlGing := False;
+    if EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, SatzE, NeuE) and
+       (Trim(SatzE.SqlText) <> '') and
+       not SqlPasstZurQuelle(FQuelle, SatzE.SqlText) then
+    begin
+      SatzE.SqlText := StandardSql(FQuelle);
+      EinstellungSpeichern(SatzE, FehlerSql);
+    end;
     if EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, SatzE, NeuE) and
        (Trim(SatzE.SqlText) <> '') then
     begin

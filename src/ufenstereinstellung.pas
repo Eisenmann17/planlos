@@ -727,7 +727,14 @@ begin
       end;
     end
     else
-      SeiteGrau(Daten, 'An dieser Stelle gibt es keine Spaltenliste.');
+    begin
+      Beschriftung := TLabel.Create(Form);
+      Beschriftung.Parent := Daten;
+      Beschriftung.SetBounds(16, 72, 280, 36);
+      Beschriftung.AutoSize := False;
+      Beschriftung.WordWrap := True;
+      Beschriftung.Caption := 'An dieser Stelle gibt es keine Spaltenliste.';
+    end;
     Form.MemoSql := TMemo.Create(Form);
     Form.MemoSql.Parent := Daten;
     Form.MemoSql.SetBounds(310, 68, 280, 80);
@@ -741,6 +748,10 @@ begin
       Beschriftung.Caption := 'Abfrage nur in der Verwaltung';
       Beschriftung.Enabled := False;
     end;
+    SichtBeleg := nil;
+    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'dbpflege') or
+       (Satz.Fenster = 'stueckliste') then
+    begin
     SichtBeleg := TTabSheet.Create(Form);
     SichtBeleg.PageControl := Seiten;
     SichtBeleg.Caption := 'Beleg';
@@ -805,15 +816,15 @@ begin
       Form.CheckStundenBeleg.Caption := 'Stunden in den Beleg übernehmen';
       Form.CheckStundenBeleg.Checked := StundenInBeleg;
     end
-    else
-      SeiteGrau(SichtBeleg, 'Die Belegsicht gilt nur im Beleg.');
-    SichtWahl := TTabSheet.Create(Form);
-    SichtWahl.PageControl := Seiten;
-    SichtWahl.Caption := 'Artikel aussuchen';
+    end;
+    SichtWahl := nil;
     if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'artikelwahl') or
        (Satz.Fenster = 'stuecklistewahl') then
     begin
-      if Satz.Fenster = 'stuecklistewahl' then
+    SichtWahl := TTabSheet.Create(Form);
+    SichtWahl.PageControl := Seiten;
+    SichtWahl.Caption := 'Artikel aussuchen';
+    if Satz.Fenster = 'stuecklistewahl' then
       begin
         SichtWahl.Caption := 'Stückliste aussuchen';
         SchalterAuf(Form, SichtWahl, 'stuecklistewahl', 'neu', 16, 16, 110);
@@ -830,9 +841,7 @@ begin
         SchalterAuf(Form, SichtWahl, 'artikelwahl', 'loeschen', 370, 16, 110);
         SchalterAuf(Form, SichtWahl, 'artikelwahl', 'gruppen', 16, 56, 200);
       end;
-    end
-    else
-      SeiteGrau(SichtWahl, 'Die Artikelsicht gilt im Beleg und beim Aussuchen.');
+    end;
     FensterBlatt := TTabSheet.Create(Form);
     FensterBlatt.PageControl := Seiten;
     FensterBlatt.Caption := 'Fenster';
@@ -894,14 +903,14 @@ begin
     Sitz.SetBounds(16, 120, 200, 28);
     Sitz.Caption := 'aktuellen Sitz speichern';
     Sitz.OnClick := @Form.SitzKlick;
-    if (SpaltenNamen = nil) or (SpaltenNamen.Count = 0) then
-      Daten.Enabled := Satz.Fenster = 'suche';
+    if (Satz.Fenster <> 'suche') and (Satz.Fenster <> 'beleg') and
+       (Satz.Fenster <> 'artikelwahl') and (Satz.Fenster <> 'stuecklistewahl') then
+      Daten.TabVisible := False;
     Unten.BringToFront;
     Seiten.ActivePage := FensterBlatt;
-    if (Satz.Fenster = 'beleg') or (Satz.Fenster = 'stueckliste') or
-       (Satz.Fenster = 'dbpflege') then
+    if SichtBeleg <> nil then
       Seiten.ActivePage := SichtBeleg
-    else if (Satz.Fenster = 'artikelwahl') or (Satz.Fenster = 'stuecklistewahl') then
+    else if SichtWahl <> nil then
       Seiten.ActivePage := SichtWahl;
     Result := Form.ShowModal = mrOk;
     if Result then
