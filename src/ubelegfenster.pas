@@ -1545,6 +1545,7 @@ begin
   FolgeKnopfe;
   Knoepfe;
   LeisteOrdnen(nil);
+  KnopfleistenQuelle(Self, QBeleg, FArt.Kuerzel);
 end;
 
 procedure TBelegfenster.FormGeaendert(Sender: TObject);

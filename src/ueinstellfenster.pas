@@ -21,7 +21,7 @@ implementation
 
 uses
   Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLType,
-  ubenutzer, udatenbank;
+  ubenutzer, udatenbank, ufenster;
 
 type
   TEinstellForm = class(TForm)
@@ -32,6 +32,7 @@ type
     EditSortierung, EditFilter: TEdit;
     MemoSql, MemoHinweis: TMemo;
     CheckKaskade: TCheckBox;
+    ComboFokus, ComboBild, ComboArt: TComboBox;
     Schalter: array of TButton;
     ElementTitel: TStringList;
     ElementSchluessel: TStringList;
@@ -44,6 +45,9 @@ type
     procedure LageKlick(Sender: TObject);
     procedure NurSchliessen(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
+
+function FokusSpeichern(const Text: string): string; forward;
+function BildSpeichern(const Text: string): string; forward;
 
 procedure SchalterListe(Quelle: Integer; Schluessel, Titel: TStrings);
 begin
@@ -140,6 +144,22 @@ begin
   finally
     Liste.Free;
   end;
+  if ComboFokus <> nil then
+    ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'startfokus',
+      FokusSpeichern(ComboFokus.Text));
+  if ComboBild <> nil then
+  begin
+    ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'hintergrund',
+      BildSpeichern(ComboBild.Text));
+    if ComboArt.Text = 'einpassen' then
+      ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer,
+        'hintergrund_art', 'einpassen')
+    else
+      ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer,
+        'hintergrund_art', 'kachel');
+  end;
+  if Quellform <> nil then
+    KnopfleistenQuelle(Quellform, Satz.QuelleId, Satz.Belegart);
   ModalResult := mrOk;
 end;
 
@@ -184,6 +204,39 @@ begin
   Result.Parent := Eltern;
   Result.SetBounds(Links, Oben, Breite, 22);
   Result.Text := Text;
+end;
+
+function FokusSpeichern(const Text: string): string;
+begin
+  if Text = 'Gruppenliste' then
+    Result := 'gruppe'
+  else if (Text = 'Liste') or (Text = 'Artikelliste') or (Text = 'Stücklistenliste') then
+    Result := 'liste'
+  else
+    Result := 'suchfeld';
+end;
+
+function BildSpeichern(const Text: string): string;
+begin
+  if (Text = '') or (Text = '(kein Bild)') then
+    Result := 'kein'
+  else
+    Result := Text;
+end;
+
+procedure FokusWaehlen(Combo: TComboBox; const Wert: string; Aussuchen: Boolean);
+begin
+  if Wert = 'liste' then
+  begin
+    if Aussuchen then
+      Combo.ItemIndex := 2
+    else
+      Combo.ItemIndex := 1;
+  end
+  else if Wert = 'gruppe' then
+    Combo.ItemIndex := 1
+  else
+    Combo.ItemIndex := 0;
 end;
 
 function EinstellungenZeigen(var Satz: TEinstellung; Admin: Boolean;
@@ -271,7 +324,63 @@ begin
     end;
     Beschriftung := TLabel.Create(Form);
     Beschriftung.Parent := FensterBlatt;
-    Beschriftung.SetBounds(16, 104, 500, 16);
+    Beschriftung.SetBounds(16, 104, 110, 16);
+    Beschriftung.Caption := 'Startfokus';
+    Form.ComboFokus := TComboBox.Create(Form);
+    Form.ComboFokus.Parent := FensterBlatt;
+    Form.ComboFokus.Style := csDropDownList;
+    Form.ComboFokus.SetBounds(130, 100, 180, 22);
+    Form.ComboFokus.Items.Add('Suchfeld');
+    if (Satz.QuelleId = QArtikelAussuchen) or (Satz.QuelleId = QStueckAussuchen) then
+    begin
+      Form.ComboFokus.Items.Add('Gruppenliste');
+      if Satz.QuelleId = QArtikelAussuchen then
+        Form.ComboFokus.Items.Add('Artikelliste')
+      else
+        Form.ComboFokus.Items.Add('Stücklistenliste');
+      FokusWaehlen(Form.ComboFokus,
+        ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'startfokus'), True);
+      if ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'startfokus') = '' then
+        Form.ComboFokus.ItemIndex := 1;
+    end
+    else
+    begin
+      Form.ComboFokus.Items.Add('Liste');
+      FokusWaehlen(Form.ComboFokus,
+        ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'startfokus'), False);
+    end;
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(330, 104, 70, 16);
+    Beschriftung.Caption := 'Hintergrund';
+    Form.ComboBild := TComboBox.Create(Form);
+    Form.ComboBild.Parent := FensterBlatt;
+    Form.ComboBild.Style := csDropDownList;
+    Form.ComboBild.SetBounds(410, 100, 150, 22);
+    Form.ComboBild.Items.Add('(kein Bild)');
+    Form.ComboBild.Items.Add('Feininger1');
+    Form.ComboBild.Items.Add('MAV');
+    Form.ComboBild.Items.Add('MUCHA4');
+    Form.ComboBild.Items.Add('Madagaskar');
+    Form.ComboBild.Items.Add('Tastaturblau1');
+    Form.ComboBild.Items.Add('Tastaturblau2');
+    Form.ComboBild.ItemIndex := Form.ComboBild.Items.IndexOf(
+      ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'hintergrund'));
+    if Form.ComboBild.ItemIndex < 0 then
+      Form.ComboBild.ItemIndex := 0;
+    Form.ComboArt := TComboBox.Create(Form);
+    Form.ComboArt.Parent := FensterBlatt;
+    Form.ComboArt.Style := csDropDownList;
+    Form.ComboArt.SetBounds(410, 128, 150, 22);
+    Form.ComboArt.Items.Add('gekachelt');
+    Form.ComboArt.Items.Add('einpassen');
+    if ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'hintergrund_art') = 'einpassen' then
+      Form.ComboArt.ItemIndex := 1
+    else
+      Form.ComboArt.ItemIndex := 0;
+    Beschriftung := TLabel.Create(Form);
+    Beschriftung.Parent := FensterBlatt;
+    Beschriftung.SetBounds(16, 164, 500, 16);
     Beschriftung.Caption := 'Klick wechselt sichtbar, ausgegraut, unsichtbar.';
     Schluessel := TStringList.Create;
     Titel := TStringList.Create;
@@ -286,14 +395,14 @@ begin
         Zustand := 'sichtbar';
       Form.Schalter[i] := TButton.Create(Form);
       Form.Schalter[i].Parent := FensterBlatt;
-      Form.Schalter[i].SetBounds(16 + (i mod 3) * 190, 124 + (i div 3) * 32, 180, 26);
+      Form.Schalter[i].SetBounds(16 + (i mod 3) * 190, 188 + (i div 3) * 32, 180, 26);
       Form.Schalter[i].Tag := i;
       Form.Schalter[i].Hint := Zustand;
       Form.Schalter[i].Caption := Titel[i] + ': ' + Zustand;
       Form.Schalter[i].OnClick := @Form.SchalterKlick;
     end;
     Reihen := (Schluessel.Count + 2) div 3;
-    HinweisOben := 132 + Reihen * 32;
+    HinweisOben := 196 + Reihen * 32;
     FestText := QuelleHinweis(Satz.QuelleId);
     if FestText <> '' then
     begin
@@ -356,6 +465,8 @@ var
   Form: TEinstellForm;
   Rechts, Unten: TEdit;
   Hinweis: TLabel;
+  Bild, Art: TComboBox;
+  Name, ArtName: string;
 begin
   Form := TEinstellForm.CreateNew(nil);
   try
@@ -363,7 +474,7 @@ begin
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
     Form.Width := 420;
-    Form.Height := 220;
+    Form.Height := 300;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.NurSchliessen;
     Hinweis := TLabel.Create(Form);
@@ -394,10 +505,42 @@ begin
     Unten.Parent := Form;
     Unten.SetBounds(190, 88, 60, 22);
     Unten.Text := IntToStr(KaskadenSchritt('schritt_oben', 26));
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 124, 200, 16);
+      Caption := 'Hintergrund der Knopfleisten';
+    end;
+    Bild := TComboBox.Create(Form);
+    Bild.Parent := Form;
+    Bild.Style := csDropDownList;
+    Bild.SetBounds(16, 144, 160, 22);
+    Bild.Items.Add('(kein Bild)');
+    Bild.Items.Add('Feininger1');
+    Bild.Items.Add('MAV');
+    Bild.Items.Add('MUCHA4');
+    Bild.Items.Add('Madagaskar');
+    Bild.Items.Add('Tastaturblau1');
+    Bild.Items.Add('Tastaturblau2');
+    Name := ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund');
+    Bild.ItemIndex := Bild.Items.IndexOf(Name);
+    if Bild.ItemIndex < 0 then
+      Bild.ItemIndex := 0;
+    Art := TComboBox.Create(Form);
+    Art.Parent := Form;
+    Art.Style := csDropDownList;
+    Art.SetBounds(184, 144, 120, 22);
+    Art.Items.Add('gekachelt');
+    Art.Items.Add('einpassen');
+    ArtName := ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund_art');
+    if ArtName = 'einpassen' then
+      Art.ItemIndex := 1
+    else
+      Art.ItemIndex := 0;
     with TButton.Create(Form) do
     begin
       Parent := Form;
-      SetBounds(16, 140, 110, 26);
+      SetBounds(16, 220, 110, 26);
       Caption := 'abbrechen';
       Cancel := True;
       ModalResult := mrCancel;
@@ -406,7 +549,7 @@ begin
     begin
       Parent := Form;
       Name := 'ButtonSpeichern';
-      SetBounds(260, 140, 130, 26);
+      SetBounds(260, 220, 130, 26);
       Caption := 'speichern (F10)';
       Default := True;
       ModalResult := mrOk;
@@ -426,6 +569,14 @@ begin
     end;
     PlanlosDB.ParameterSetzen('schritt_links', Trim(Rechts.Text));
     PlanlosDB.ParameterSetzen('schritt_oben', Trim(Unten.Text));
+    ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund',
+      BildSpeichern(Bild.Text));
+    if Art.Text = 'einpassen' then
+      ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund_art',
+        'einpassen')
+    else
+      ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund_art',
+        'kachel');
   finally
     Form.Free;
   end;

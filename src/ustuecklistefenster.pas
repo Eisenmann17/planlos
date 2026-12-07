@@ -133,6 +133,7 @@ type
     procedure GruppenLaden;
     procedure ListeLaden;
     procedure KnoepfeSetzen;
+    procedure FokusSetzen;
     function GewaehlteId: Int64;
     function GewaehlteGruppe(out Gruppenname: string; out Alle: Boolean): Boolean;
   public
@@ -225,7 +226,7 @@ end;
 
 procedure TStuecklisteFenster.FormErzeugen(Sender: TObject);
 begin
-  GridZeilen.ColCount := 8;
+  GridZeilen.ColCount := 7;
   GridZeilen.Cells[0, 0] := 'Bezeichnung';
   GridZeilen.Cells[1, 0] := 'Menge';
   GridZeilen.Cells[2, 0] := 'Einheit';
@@ -233,7 +234,6 @@ begin
   GridZeilen.Cells[4, 0] := 'Aufschlag';
   GridZeilen.Cells[5, 0] := 'VK';
   GridZeilen.Cells[6, 0] := 'Gewicht';
-  GridZeilen.Cells[7, 0] := 'Stunden';
   GridZeilen.ColWidths[0] := 180;
   GridZeilen.ColWidths[1] := 64;
   GridZeilen.ColWidths[2] := 70;
@@ -241,7 +241,6 @@ begin
   GridZeilen.ColWidths[4] := 70;
   GridZeilen.ColWidths[5] := 64;
   GridZeilen.ColWidths[6] := 70;
-  GridZeilen.ColWidths[7] := 70;
   GridZeilen.OnSelectCell := @ZelleWaehlen;
   ButtonHoch.ParentFont := False;
   ButtonHoch.Font.Height := -16;
@@ -304,7 +303,7 @@ begin
     if Length(FZeilen) = 0 then
     begin
       GridZeilen.RowCount := 2;
-      for i := 0 to 7 do
+      for i := 0 to 6 do
         GridZeilen.Cells[i, 1] := '';
     end
     else
@@ -323,10 +322,6 @@ begin
           GridZeilen.Cells[6, i + 1] := MilliAlsText(ZeilenGewichtMilli(FZeilen[i]))
         else
           GridZeilen.Cells[6, i + 1] := '';
-        if IstStundenZeile(FZeilen[i]) then
-          GridZeilen.Cells[7, i + 1] := MilliAlsText(FZeilen[i].MengeMilli)
-        else
-          GridZeilen.Cells[7, i + 1] := '';
       end;
     end;
   finally
@@ -389,10 +384,6 @@ begin
       Neu[High(Neu)].GewichtMilli := Milli
     else
       Neu[High(Neu)].GewichtMilli := 0;
-    if IstStundenZeile(Neu[High(Neu)]) and
-       (Trim(GridZeilen.Cells[7, i]) <> '') and
-       MilliAusText(GridZeilen.Cells[7, i], Milli) then
-      Neu[High(Neu)].MengeMilli := Milli;
     Ids[High(Ids)] := Neu[High(Neu)].ArtikelId;
   end;
   FZeilen := Neu;
@@ -440,6 +431,7 @@ begin
   Gitter;
   KiKontextSetzen(Self, 'stueckliste', IntToStr(FId));
   LeistenOrdnen(nil);
+  KnopfleistenQuelle(Self, QStuecklisteMaske, BelegartHaupt);
 end;
 
 procedure TStuecklisteFenster.ZeileKlick(Sender: TObject);
@@ -591,9 +583,7 @@ begin
   Index := aRow - 1;
   if (aCol = 5) or
      ((aCol = 6) and (Index >= 0) and (Index <= High(FZeilen)) and
-      (FZeilen[Index].ArtikelId > 0)) or
-     ((aCol = 7) and ((Index < 0) or (Index > High(FZeilen)) or
-      not IstStundenZeile(FZeilen[Index]))) then
+      (FZeilen[Index].ArtikelId > 0)) then
     GridZeilen.Options := GridZeilen.Options - [goEditing];
 end;
 
@@ -940,8 +930,34 @@ begin
   GruppenLaden;
   ListeLaden;
   Groesse(nil);
-  if EditFilter.CanFocus then
-    EditFilter.SetFocus;
+  FokusSetzen;
+  KnopfleistenQuelle(Self, QStueckAussuchen, BelegartOderHaupt(FKontext));
+end;
+
+procedure TStueckWahl.FokusSetzen;
+var
+  Wahl: string;
+begin
+  GridGruppe.TabStop := True;
+  EditFilter.TabStop := True;
+  GridListe.TabStop := True;
+  ButtonNeu.TabStop := False;
+  ButtonAendern.TabStop := False;
+  ButtonKopieren.TabStop := False;
+  ButtonLoeschen.TabStop := False;
+  ButtonGruppen.TabStop := False;
+  if ButtonZurueck <> nil then
+    ButtonZurueck.TabStop := False;
+  if ButtonUebernehmen <> nil then
+    ButtonUebernehmen.TabStop := False;
+  Wahl := ueinstellung.ElementZustand(QStueckAussuchen, BelegartOderHaupt(FKontext),
+    AktuellerBenutzer, 'startfokus');
+  if (Wahl = 'suchfeld') and EditFilter.CanFocus then
+    EditFilter.SetFocus
+  else if (Wahl = 'liste') and GridListe.CanFocus then
+    GridListe.SetFocus
+  else if GridGruppe.CanFocus then
+    GridGruppe.SetFocus;
 end;
 
 procedure TStueckWahl.Groesse(Sender: TObject);
@@ -1139,6 +1155,50 @@ end;
 
 procedure TStueckWahl.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  if (ActiveControl = GridGruppe) and (Key = VK_TAB) and (ssShift in Shift) then
+  begin
+    if EditFilter.CanFocus then
+      EditFilter.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = EditFilter) and (Key = VK_TAB) then
+  begin
+    if ssShift in Shift then
+    begin
+      if GridGruppe.CanFocus then
+        GridGruppe.SetFocus;
+    end
+    else if GridListe.CanFocus then
+      GridListe.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = GridListe) and (Key = VK_TAB) then
+  begin
+    if ssShift in Shift then
+    begin
+      if EditFilter.CanFocus then
+        EditFilter.SetFocus;
+    end
+    else if GridGruppe.CanFocus then
+      GridGruppe.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = GridGruppe) and (Shift = []) and
+     ((Key = VK_RETURN) or (Key = VK_TAB)) then
+  begin
+    if GridListe.CanFocus then
+      GridListe.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = GridListe) and (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    Exit;
+  end;
   if (Key = VK_ESCAPE) or (Key = VK_F12) then
   begin
     ModalResult := mrCancel;
@@ -1300,14 +1360,19 @@ begin
     if not EinstellungBereit(QStuecklisteMaske, BelegartHaupt, AktuellerBenutzer,
       Satz, Neu) then
       Exit;
-    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular);
+    if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular) then
+      KnopfleistenQuelle(Formular, QStuecklisteMaske, BelegartHaupt);
   end
   else if Formular is TStueckWahl then
   begin
     Art := BelegartOderHaupt(TStueckWahl(Formular).FKontext);
     if not EinstellungBereit(QStueckAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
       Exit;
-    EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular);
+    if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular) then
+    begin
+      TStueckWahl(Formular).FokusSetzen;
+      KnopfleistenQuelle(Formular, QStueckAussuchen, Art);
+    end;
   end
   else
     Result := False;

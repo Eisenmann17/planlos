@@ -85,6 +85,7 @@ type
     procedure KnoepfeSetzen;
     procedure FlaecheTeilen;
     procedure SpaltenBreite;
+    procedure FokusSetzen;
     function GewaehlterArtikel: Int64;
     function ArtikelErlaubt(const Aktion: string): Boolean;
   end;
@@ -415,7 +416,35 @@ begin
   ArtikelLaden;
   ArtikelLeiste(nil);
   KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
-  EditFilter.SetFocus;
+  FokusSetzen;
+  KnopfleistenQuelle(Self, QArtikelAussuchen, BelegartOderHaupt(FKontext));
+end;
+
+procedure TArtikelWahl.FokusSetzen;
+var
+  Wahl: string;
+begin
+  GridGruppe.TabOrder := 0;
+  EditFilter.TabOrder := 1;
+  GridArtikel.TabOrder := 2;
+  GridGruppe.TabStop := True;
+  EditFilter.TabStop := True;
+  GridArtikel.TabStop := True;
+  ButtonNeu.TabStop := False;
+  ButtonAendern.TabStop := False;
+  ButtonKopieren.TabStop := False;
+  ButtonLoeschen.TabStop := False;
+  ButtonGruppen.TabStop := False;
+  ButtonZurueck.TabStop := False;
+  ButtonUebernehmen.TabStop := False;
+  Wahl := ueinstellung.ElementZustand(QArtikelAussuchen, BelegartOderHaupt(FKontext),
+    AktuellerBenutzer, 'startfokus');
+  if (Wahl = 'suchfeld') and EditFilter.CanFocus then
+    EditFilter.SetFocus
+  else if (Wahl = 'liste') and GridArtikel.CanFocus then
+    GridArtikel.SetFocus
+  else if GridGruppe.CanFocus then
+    GridGruppe.SetFocus;
 end;
 
 procedure TArtikelWahl.FormGroesse(Sender: TObject);
@@ -625,6 +654,50 @@ end;
 procedure TArtikelWahl.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if (ActiveControl = GridGruppe) and (Key = VK_TAB) and (ssShift in Shift) then
+  begin
+    if EditFilter.CanFocus then
+      EditFilter.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = EditFilter) and (Key = VK_TAB) then
+  begin
+    if ssShift in Shift then
+    begin
+      if GridGruppe.CanFocus then
+        GridGruppe.SetFocus;
+    end
+    else if GridArtikel.CanFocus then
+      GridArtikel.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = GridArtikel) and (Key = VK_TAB) then
+  begin
+    if ssShift in Shift then
+    begin
+      if EditFilter.CanFocus then
+        EditFilter.SetFocus;
+    end
+    else if GridGruppe.CanFocus then
+      GridGruppe.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = GridGruppe) and (Shift = []) and
+     ((Key = VK_RETURN) or (Key = VK_TAB)) then
+  begin
+    if GridArtikel.CanFocus then
+      GridArtikel.SetFocus;
+    Key := 0;
+    Exit;
+  end;
+  if (ActiveControl = GridArtikel) and (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    Exit;
+  end;
   if (Key = VK_ESCAPE) or (Key = VK_F12) then
   begin
     ModalResult := mrCancel;
@@ -671,7 +744,11 @@ begin
   Art := BelegartOderHaupt(Wahl.FKontext);
   if not EinstellungBereit(QArtikelAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
     Exit;
-  EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular);
+  if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular) then
+  begin
+    Wahl.FokusSetzen;
+    KnopfleistenQuelle(Wahl, QArtikelAussuchen, Art);
+  end;
 end;
 
 end.
