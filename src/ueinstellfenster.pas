@@ -182,19 +182,6 @@ begin
   if ComboFokus <> nil then
     ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'startfokus',
       FokusSpeichern(ComboFokus.Text));
-  if ComboBild <> nil then
-  begin
-    ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'hintergrund',
-      BildSpeichern(ComboBild.Text));
-    if ComboArt.Text = 'einpassen' then
-      ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer,
-        'hintergrund_art', 'einpassen')
-    else
-      ElementWertSetzen(Satz.QuelleId, Satz.Belegart, Satz.Benutzer,
-        'hintergrund_art', 'kachel');
-  end;
-  if Quellform <> nil then
-    KnopfleistenQuelle(Quellform, Satz.QuelleId, Satz.Belegart);
   ModalResult := mrOk;
 end;
 
@@ -386,35 +373,6 @@ begin
     end;
     Beschriftung := TLabel.Create(Form);
     Beschriftung.Parent := FensterBlatt;
-    Beschriftung.SetBounds(330, 104, 70, 16);
-    Beschriftung.Caption := 'Hintergrund';
-    Form.ComboBild := TComboBox.Create(Form);
-    Form.ComboBild.Parent := FensterBlatt;
-    Form.ComboBild.Style := csDropDownList;
-    Form.ComboBild.SetBounds(410, 100, 150, 22);
-    Form.ComboBild.Items.Add('(kein Bild)');
-    Form.ComboBild.Items.Add('Feininger1');
-    Form.ComboBild.Items.Add('MAV');
-    Form.ComboBild.Items.Add('MUCHA4');
-    Form.ComboBild.Items.Add('Madagaskar');
-    Form.ComboBild.Items.Add('Tastaturblau1');
-    Form.ComboBild.Items.Add('Tastaturblau2');
-    Form.ComboBild.ItemIndex := Form.ComboBild.Items.IndexOf(
-      ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'hintergrund'));
-    if Form.ComboBild.ItemIndex < 0 then
-      Form.ComboBild.ItemIndex := 0;
-    Form.ComboArt := TComboBox.Create(Form);
-    Form.ComboArt.Parent := FensterBlatt;
-    Form.ComboArt.Style := csDropDownList;
-    Form.ComboArt.SetBounds(410, 128, 150, 22);
-    Form.ComboArt.Items.Add('gekachelt');
-    Form.ComboArt.Items.Add('einpassen');
-    if ElementZustand(Satz.QuelleId, Satz.Belegart, Satz.Benutzer, 'hintergrund_art') = 'einpassen' then
-      Form.ComboArt.ItemIndex := 1
-    else
-      Form.ComboArt.ItemIndex := 0;
-    Beschriftung := TLabel.Create(Form);
-    Beschriftung.Parent := FensterBlatt;
     Beschriftung.SetBounds(16, 164, 500, 16);
     Beschriftung.Caption := 'Klick wechselt sichtbar, ausgegraut, unsichtbar.';
     Schluessel := TStringList.Create;
@@ -546,7 +504,7 @@ begin
     begin
       Parent := Form;
       SetBounds(16, 124, 200, 16);
-      Caption := 'Hintergrund der Knopfleisten';
+      Caption := 'Knopfleisten, für das ganze Programm';
     end;
     Bild := TComboBox.Create(Form);
     Bild.Parent := Form;
@@ -659,7 +617,7 @@ begin
         IntToHex(ColorToRGB(Muster.Color) and $FFFFFF, 6))
     else
       ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'titel_farbe', '');
-    TitelleistenAktualisieren;
+    EinstellungenNeuAnwenden(nil);
   finally
     Form.Free;
   end;

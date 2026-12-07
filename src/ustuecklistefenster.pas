@@ -79,6 +79,7 @@ function StuecklisteBearbeiten(Id: Int64; const Gruppe: string): Int64;
 function StuecklisteZeilenBearbeiten(var Bezeichnung, Einheit, Positionstext: string;
   var Zeilen: TStueckZeilen): Boolean;
 function StueckEinstellen(Formular: TCustomForm): Boolean;
+procedure StueckNeu(Formular: TCustomForm);
 function StueckgruppeBearbeiten(const Bezeichnung: string): Boolean;
 
 implementation
@@ -1406,7 +1407,7 @@ begin
       Satz, Neu) then
       Exit;
     if EinstellungenZeigen(Satz, DarfSqlAendern, Formular) then
-      KnopfleistenQuelle(Formular, QStuecklisteMaske, BelegartHaupt);
+      EinstellungenNeuAnwenden(Formular);
   end
   else if Formular is TStueckWahl then
   begin
@@ -1414,13 +1415,34 @@ begin
     if not EinstellungBereit(QStueckAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
       Exit;
     if EinstellungenZeigen(Satz, DarfSqlAendern, Formular) then
-    begin
-      TStueckWahl(Formular).FokusSetzen;
-      KnopfleistenQuelle(Formular, QStueckAussuchen, Art);
-    end;
+      EinstellungenNeuAnwenden(Formular);
   end
   else
     Result := False;
+end;
+
+procedure StueckNeu(Formular: TCustomForm);
+var
+  Satz: TEinstellung;
+  Neu: Boolean;
+  Art: string;
+begin
+  if Formular is TStuecklisteFenster then
+  begin
+    if EinstellungBereit(QStuecklisteMaske, BelegartHaupt, AktuellerBenutzer, Satz, Neu) and
+       not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+      Formular.SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
+  end
+  else if Formular is TStueckWahl then
+  begin
+    Art := BelegartOderHaupt(TStueckWahl(Formular).FKontext);
+    if EinstellungBereit(QStueckAussuchen, Art, AktuellerBenutzer, Satz, Neu) and
+       not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+      Formular.SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
+    TStueckWahl(Formular).KnoepfeSetzen;
+    TStueckWahl(Formular).Groesse(nil);
+    TStueckWahl(Formular).FokusSetzen;
+  end;
 end;
 
 end.

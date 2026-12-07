@@ -101,6 +101,7 @@ function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64;
 function ListenWahlMit(const Kuerzel, Einschraenkung: string; Bearbeiten: Boolean;
   out Id: Int64; Quelle: Integer = 0; const Belegart: string = ''): Boolean;
 function SucheEinstellen(Formular: TCustomForm): Boolean;
+procedure SuchfensterNeu(Formular: TCustomForm);
 
 implementation
 
@@ -198,6 +199,30 @@ begin
   Result := Formular is TSuchfenster;
   if Result then
     TSuchfenster(Formular).Einstellungen;
+end;
+
+procedure SuchfensterNeu(Formular: TCustomForm);
+var
+  Fenster: TSuchfenster;
+  Satz: TEinstellung;
+  Neu: Boolean;
+begin
+  if not (Formular is TSuchfenster) then
+    Exit;
+  Fenster := TSuchfenster(Formular);
+  if not EinstellungBereit(Fenster.FQuelle, Fenster.FBelegart, AktuellerBenutzer,
+    Satz, Neu) then
+    Exit;
+  if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+    Fenster.SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
+  if Satz.Hinweis <> '' then
+    Fenster.FHinweis.Caption := Satz.Hinweis;
+  if Satz.Filter <> '' then
+    Fenster.FFilter.Text := Satz.Filter;
+  Fenster.ListeLaden;
+  Fenster.KnoepfeStellen;
+  Fenster.LeisteRichten(nil);
+  Fenster.FokusSetzen;
 end;
 
 procedure TSuchfenster.SetzeEinschraenkung(const Wert: string);
@@ -433,12 +458,7 @@ begin
   if EinstellungenZeigen(Satz, DarfSqlAendern, Self) then
   begin
     FNeueId := 0;
-    if Satz.Filter <> '' then
-      FFilter.Text := Satz.Filter;
-    ListeLaden;
-    KnoepfeStellen;
-    KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
-    FokusSetzen;
+    EinstellungenNeuAnwenden(Self);
   end
   else
   begin
@@ -456,14 +476,7 @@ begin
   if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
     Exit;
   if EinstellungenZeigen(Satz, DarfSqlAendern, Self) then
-  begin
-    if Satz.Filter <> '' then
-      FFilter.Text := Satz.Filter;
-    ListeLaden;
-    KnoepfeStellen;
-    KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
-    FokusSetzen;
-  end;
+    EinstellungenNeuAnwenden(Self);
 end;
 
 procedure TSuchfenster.TastenAusDaten;

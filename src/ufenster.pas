@@ -35,6 +35,8 @@ procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Intege
 procedure KnopfgruppenRichten(Leiste: TWinControl);
 { Titelleistenfarbe aus Allgemein auf alle offenen Fenster legen. }
 procedure TitelleistenAktualisieren;
+{ Nach OK im Einstellfenster. Programmweite Werte gelten in allen Fenstern. }
+procedure EinstellungenNeuAnwenden(Formular: TCustomForm);
 
 type
   TKiKontext = record
@@ -56,7 +58,7 @@ uses
   {$ENDIF}
   ufenstereinstellung,
   ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
-  ueinstellfenster;
+  ueinstellfenster, ubelegfenster;
 
 type
   TFensterHaken = class
@@ -350,12 +352,14 @@ begin
     AllgemeinZeigen;
     Exit;
   end;
-  if Merk.Fenster = 'beleg' then
-  begin
-    if not BelegartOeffnen(Merk.Kontext) then
-      ShowMessage('Die Belegart wurde nicht gefunden.');
-    Exit;
-  end;
+    if Merk.Fenster = 'beleg' then
+    begin
+      if not BelegartOeffnen(Merk.Kontext) then
+        ShowMessage('Die Belegart wurde nicht gefunden.')
+      else
+        EinstellungenNeuAnwenden(Formular);
+      Exit;
+    end;
   if (Merk.Fenster = 'artikelwahl') and ArtikelwahlEinstellen(Formular) then
     Exit;
   if ((Merk.Fenster = 'stueckliste') or (Merk.Fenster = 'stuecklistewahl')) and
@@ -376,12 +380,7 @@ begin
     Offen := True;
     if ufenstereinstellung.EinstellungenZeigen(EinstellungsTitel(Merk.Fenster, Merk.Kontext), Satz,
       Admin, Namen, Formular) then
-    begin
-      if (Merk.Fenster = 'beleg') or (Merk.Fenster = 'artikelwahl') or
-         (Merk.Fenster = 'stuecklistewahl') then
-        SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
-      SpaltenAnwenden(Formular, Satz.Spalten);
-    end;
+      EinstellungenNeuAnwenden(Formular);
   finally
     Offen := False;
     Namen.Free;
@@ -1058,42 +1057,48 @@ end;
 
 procedure GruppeFuellen(Gruppe: TTastengruppe; Knopf: TButton; Schild: TLabel);
 var
-  SchildH, KnopfH, Spalt: Integer;
+  SchildH, KnopfH, Spalt, Breite: Integer;
 begin
+  { Align lässt den Knopf auf Windows in den Spalt wachsen. Deshalb stehen
+    Beschriftung und Knopf fest in Pixeln. }
   SchildH := LeistenPx(Gruppe, 14);
   KnopfH := Knopf.Height;
   if KnopfH < LeistenPx(Gruppe, 18) then
     KnopfH := LeistenPx(Gruppe, 22);
   Spalt := LeistenPx(Gruppe, 2);
   GruppeFaerben(Gruppe);
-  Gruppe.BorderSpacing.Left := 0;
-  Gruppe.BorderSpacing.Right := 0;
-  Gruppe.BorderSpacing.Top := 0;
-  Gruppe.BorderSpacing.Bottom := 0;
+  Breite := Gruppe.ClientWidth;
+  if Breite < 1 then
+    Breite := Gruppe.Width;
   if Schild <> nil then
   begin
     Schild.Parent := Gruppe;
+    Schild.Align := alNone;
     Schild.AutoSize := False;
-    Schild.Align := alTop;
+    Schild.Anchors := [akLeft, akTop];
     Schild.Alignment := taCenter;
     Schild.Layout := tlCenter;
-    Schild.Anchors := [akLeft, akTop, akRight];
     Schild.Transparent := False;
     Schild.ParentColor := False;
     Schild.Color := SchildFarbe(Gruppe);
     Schild.BorderSpacing.Left := 0;
     Schild.BorderSpacing.Right := 0;
     Schild.BorderSpacing.Top := 0;
-    Schild.BorderSpacing.Bottom := Spalt;
-    Schild.Height := SchildH;
+    Schild.BorderSpacing.Bottom := 0;
+    Schild.SetBounds(0, 0, Breite, SchildH);
   end;
   Knopf.Parent := Gruppe;
-  Knopf.Align := alClient;
+  Knopf.Align := alNone;
+  Knopf.AutoSize := False;
   Knopf.Anchors := [akLeft, akTop];
   Knopf.BorderSpacing.Left := 0;
   Knopf.BorderSpacing.Right := 0;
   Knopf.BorderSpacing.Top := 0;
   Knopf.BorderSpacing.Bottom := 0;
+  if Schild <> nil then
+    Knopf.SetBounds(0, SchildH + Spalt, Breite, KnopfH)
+  else
+    Knopf.SetBounds(0, 0, Breite, KnopfH);
   if Schild <> nil then
     Gruppe.Height := SchildH + Spalt + KnopfH
   else
@@ -1168,6 +1173,7 @@ begin
   else
     Gruppe.Anchors := [akLeft, akTop];
   Gruppe.SetBounds(Links, Rand, Breite, Gruppe.Height);
+  GruppeFuellen(Gruppe, Knopf, Schild);
   LeisteHoeher(Leiste, Rand + Gruppe.Height + Rand);
 end;
 
@@ -1237,6 +1243,7 @@ begin
       else
         Gruppe.Anchors := [akLeft, akTop];
       Gruppe.SetBounds(Links, Rand, Breite, Gruppe.Height);
+      GruppeFuellen(Gruppe, Knopf, Schild);
       if Gruppe.Top + Gruppe.Height > Unten then
         Unten := Gruppe.Top + Gruppe.Height;
     end;
@@ -1309,7 +1316,7 @@ procedure BeschriftungLesen(Leiste: TWinControl; MitBild: Boolean);
         Schild.AutoSize := False;
         Schild.BorderSpacing.Left := 0;
         Schild.BorderSpacing.Right := 0;
-        Schild.BorderSpacing.Bottom := LeistenPx(Schild, 2);
+        Schild.BorderSpacing.Bottom := 0;
         if MitBild then
           Schild.Color := clWhite
         else
@@ -1346,18 +1353,13 @@ begin
     LeistenbildWeg(Panel);
     Exit;
   end;
-  Name := ueinstellung.ElementZustand(Quelle, BelegartOderHaupt(Belegart),
-    AktuellerBenutzer, 'hintergrund');
-  Art := ueinstellung.ElementZustand(Quelle, BelegartOderHaupt(Belegart),
-    AktuellerBenutzer, 'hintergrund_art');
-  Eigen := Name <> '';
-  if Name = '' then
-  begin
-    Name := ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
-      'hintergrund');
-    Art := ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
-      'hintergrund_art');
-  end;
+  { Leistenbild und Leistenoptik gelten für das ganze Programm, nicht je Fenster.
+    Quelle und Belegart bleiben in der Signatur, damit die Aufrufe gleich bleiben. }
+  Name := ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
+    'hintergrund');
+  Art := ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
+    'hintergrund_art');
+  Eigen := False;
   if Art = '' then
     Art := 'kachel';
   Maler := nil;
@@ -1691,6 +1693,32 @@ var
 begin
   for i := 0 to Screen.CustomFormCount - 1 do
     TitelleisteFaerben(Screen.CustomForms[i]);
+end;
+
+procedure EinstellungenNeuAnwenden(Formular: TCustomForm);
+var
+  i: Integer;
+  Merk: TMerk;
+begin
+  TitelleistenAktualisieren;
+  for i := 0 to Screen.CustomFormCount - 1 do
+    KnopfleistenQuelle(Screen.CustomForms[i], QAllgemein, BelegartHaupt);
+  if Formular = nil then
+    Exit;
+  SuchfensterNeu(Formular);
+  ArtikelwahlNeu(Formular);
+  StueckNeu(Formular);
+  BelegNeu(Formular);
+  if (Formular is TSuchfenster) or (Formular.ClassName = 'TArtikelWahl') or
+     (Formular.ClassName = 'TStueckWahl') or
+     (Formular.ClassName = 'TStuecklisteFenster') or
+     (Formular is TBelegfenster) then
+    Exit;
+  Merk := MerkSuchen(Formular);
+  if Merk = nil then
+    Exit;
+  FensterAnwenden(Formular);
+  SichtAnwenden(Formular, Merk.Fenster, Merk.Kontext);
 end;
 
 initialization
