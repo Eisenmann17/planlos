@@ -812,9 +812,10 @@ begin
   ButtonUebernehmen.Name := 'ButtonUebernehmen';
   ButtonUebernehmen.SetBounds(8, 16, 120, 22);
   ButtonUebernehmen.Anchors := [akTop, akRight];
-  ButtonUebernehmen.Caption := 'Übernehmen (F10)';
+  ButtonUebernehmen.Caption := 'übernehmen';
   ButtonUebernehmen.OnClick := @UebernehmenKlick;
   Unten.BringToFront;
+  OnResize := @Groesse;
 end;
 
 procedure TStueckWahl.KnoepfeSetzen;
@@ -959,6 +960,7 @@ begin
   Groesse(nil);
   FokusSetzen;
   KnopfleistenQuelle(Self, QStueckAussuchen, BelegartOderHaupt(FKontext));
+  Groesse(nil);
 end;
 
 procedure TStueckWahl.FokusSetzen;
@@ -1026,16 +1028,31 @@ procedure TStueckWahl.Groesse(Sender: TObject);
 begin
   if GridListe = nil then
     Exit;
-  if GridListe.ClientWidth > 160 then
-    GridListe.ColWidths[0] := GridListe.ClientWidth - 240;
+  if GridGruppe <> nil then
+    GridGruppe.ColWidths[0] := GridGruppe.ClientWidth - 4;
+  if GridListe.ColCount > 1 then
+  begin
+    if GridListe.ClientWidth > 220 then
+      GridListe.ColWidths[1] := 180
+    else
+      GridListe.ColWidths[1] := 80;
+    GridListe.ColWidths[0] := GridListe.ClientWidth - GridListe.ColWidths[1] - 4;
+    if GridListe.ColWidths[0] < 80 then
+      GridListe.ColWidths[0] := 80;
+  end;
   if (ButtonGruppen <> nil) and (ButtonGruppen.Parent <> nil) then
     ButtonGruppen.Width := ButtonGruppen.Parent.ClientWidth - 16;
   if ButtonNeu <> nil then
     Reihe(ButtonNeu.Parent, [ButtonNeu, ButtonKopieren, ButtonAendern, ButtonLoeschen],
       [LabelNeu, LabelKopieren, LabelAendern, LabelLoeschen]);
-  if ButtonZurueck <> nil then
-    Reihe(ButtonZurueck.Parent, [ButtonZurueck, ButtonUebernehmen],
-      [LabelEsc, FLabelF10]);
+  if (ButtonZurueck <> nil) and (ButtonZurueck.Parent <> nil) then
+  begin
+    TastenknopfPlatz(ButtonZurueck, LabelEsc, ButtonZurueck.Parent.Scale96ToForm(8),
+      ButtonZurueck.Parent.Scale96ToForm(110));
+    TastenknopfPlatz(ButtonUebernehmen, FLabelF10,
+      ButtonZurueck.Parent.ClientWidth - ButtonZurueck.Parent.Scale96ToForm(150),
+      ButtonZurueck.Parent.Scale96ToForm(140));
+  end;
   if ButtonNeu <> nil then
     KnopfgruppenRichten(ButtonNeu.Parent);
   if ButtonZurueck <> nil then
