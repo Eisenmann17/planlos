@@ -786,6 +786,8 @@ begin
     Schilder[i].Left := Links;
     Schilder[i].Width := Knoepfe[i].Width;
   end;
+  KnopfgruppenRichten(PanelFunktion);
+  KnopfgruppenRichten(PanelEnde);
 end;
 
 procedure THauptfenster.KnoepfeStellen;

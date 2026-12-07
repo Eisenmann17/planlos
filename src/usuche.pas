@@ -723,6 +723,7 @@ begin
     Schilder[i].Left := Links;
     Schilder[i].Width := Breite;
   end;
+  KnopfgruppenRichten(FLeiste);
 end;
 
 function TSuchfenster.SpalteFuer(const Feld: string): Integer;

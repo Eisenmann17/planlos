@@ -650,6 +650,8 @@ begin
       Links := Links + Breite + Luecke;
     end;
   ButtonGruppen.SetBounds(8, 16, PanelGruppeKnopf.ClientWidth - 16, 22);
+  KnopfgruppenRichten(PanelArtikelKnopf);
+  KnopfgruppenRichten(PanelGruppeKnopf);
 end;
 
 procedure TArtikelWahl.FormKeyDown(Sender: TObject; var Key: Word;
