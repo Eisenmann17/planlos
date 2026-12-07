@@ -58,7 +58,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, uartikel, ueinstellung;
+  usuche, uartikel, ueinstellung, ufenster;
 
 function ProjektBearbeiten(Id: Int64): Int64;
 var
@@ -126,7 +126,7 @@ begin
   else if Sender = LabelGeaendert then
     Ziel := EditGeaendert;
   if (Ziel <> nil) and (Sender is TLabel) then
-    Ziel.SetFocus;
+    SicherFokus(Ziel);
   if Ziel = EditKunde then
   begin
     if ListenWahl('kunde', False, Id, QKundeProjekt, BelegartHaupt) then

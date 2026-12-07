@@ -21,7 +21,7 @@ implementation
 {$R *.lfm}
 
 uses
-  udatum;
+  udatum, ufenster;
 
 type
   TDatumFenster = class(TForm)
@@ -297,7 +297,7 @@ begin
     FSync := False;
   end;
   SetzeDatum(Jahr, Monat, TagNr);
-  Kalender.SetFocus;
+  SicherFokus(Kalender);
 end;
 
 procedure TDatumFenster.MonatGeaendert(Sender: TObject);
@@ -335,7 +335,7 @@ var
 begin
   DecodeDate(Date, Jahr, Monat, TagNr);
   SetzeDatum(Jahr, Monat, TagNr);
-  Kalender.SetFocus;
+  SicherFokus(Kalender);
 end;
 
 procedure TDatumFenster.AbbrechenKlick(Sender: TObject);
@@ -403,7 +403,7 @@ begin
   if Edit = nil then
     Exit;
   if Edit.CanFocus then
-    Edit.SetFocus;
+    SicherFokus(Edit);
   Oeffnen(Edit);
 end;
 

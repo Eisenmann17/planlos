@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, Graphics,
-  LCLType, ufensterdaten, ugrafik;
+  LCLType, ufensterdaten, ugrafik, ufenster;
 
 type
   TBriefkopfFenster = class(TForm)
@@ -167,7 +167,7 @@ end;
 procedure TBriefkopfFenster.NeuKlick(Sender: TObject);
 begin
   Leeren;
-  EditName.SetFocus;
+  SicherFokus(EditName);
 end;
 
 procedure TBriefkopfFenster.LoeschenKlick(Sender: TObject);

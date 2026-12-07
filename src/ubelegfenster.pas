@@ -341,7 +341,8 @@ begin
   FRand.Align := alBottom;
   FRand.BevelOuter := bvNone;
   FRand.Caption := '';
-  FRand.Height := PanelUnten.Height + PanelLeiste.Height;
+  PanelLeiste.BorderSpacing.Top := 8;
+  FRand.Height := PanelUnten.Height + PanelLeiste.Height + 8;
   PanelLeiste.Parent := FRand;
   PanelLeiste.Align := alBottom;
   PanelLeiste.OnResize := @LeisteOrdnen;
@@ -799,7 +800,8 @@ begin
   Unten := SummeH + FussH;
   PanelUnten.Visible := Unten > 0;
   if FRand <> nil then
-    FRand.Height := Unten + PanelLeiste.Height;
+    PanelLeiste.BorderSpacing.Top := 8;
+    FRand.Height := Unten + PanelLeiste.Height + 8;
   FeldSichten;
   PanelMitte.Visible := FArt.Positionen;
   if FUeberschrift <> nil then
@@ -1337,6 +1339,8 @@ begin
   try
     Dialog.Title := 'Logo';
     Dialog.Filter := 'Bilder (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg';
+    Dialog.InitialDir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
+      'bilder' + PathDelim + 'logo';
     if not Dialog.Execute then
       Exit;
     Strom := TFileStream.Create(Dialog.FileName, fmOpenRead or fmShareDenyNone);
@@ -1587,7 +1591,7 @@ begin
   GridPos.Row := Index * 2 + 1;
   GridPos.Col := CArtikel;
   if GridPos.CanFocus then
-    GridPos.SetFocus;
+    SicherFokus(GridPos);
 end;
 
 procedure TBelegfenster.TextfeldSpeichern;
@@ -1632,7 +1636,7 @@ begin
   EditPosText.Text := Zusatztext(FZeilen[Index]);
   EditPosText.Visible := True;
   if EditPosText.CanFocus then
-    EditPosText.SetFocus;
+    SicherFokus(EditPosText);
 end;
 
 procedure TBelegfenster.TextfeldNachziehen(Data: PtrInt);

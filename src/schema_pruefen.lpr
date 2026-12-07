@@ -147,8 +147,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 25 then
-        Fehlschlag('Das Schema soll auf Version 25 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 26 then
+        Fehlschlag('Das Schema soll auf Version 26 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
         Fehlschlag('Die Positionstext-Zeile soll mit 3 Zeilen beginnen.');
@@ -963,7 +963,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 25 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 26 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');

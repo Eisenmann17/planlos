@@ -21,7 +21,7 @@ implementation
 {$R *.lfm}
 
 uses
-  urechner;
+  urechner, ufenster;
 
 type
   TRechnerFenster = class(TForm)
@@ -138,13 +138,13 @@ end;
 procedure TRechnerFenster.LeerenKlick(Sender: TObject);
 begin
   EditAusdruck.Text := '';
-  EditAusdruck.SetFocus;
+  SicherFokus(EditAusdruck);
 end;
 
 procedure TRechnerFenster.FormZeigen(Sender: TObject);
 begin
   EditAusdruck.Text := FStart;
-  EditAusdruck.SetFocus;
+  SicherFokus(EditAusdruck);
   EditAusdruck.SelStart := Length(EditAusdruck.Text);
 end;
 
@@ -156,7 +156,7 @@ begin
   if not RechnerAuswerten(EditAusdruck.Text, Wert, Fehler) then
   begin
     ShowMessage(Fehler);
-    EditAusdruck.SetFocus;
+    SicherFokus(EditAusdruck);
     Exit;
   end;
   FErgebnis := RechnerText(Wert);

@@ -421,7 +421,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 25) then
+  if (Version <= 0) or (Version >= 26) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -1100,10 +1100,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 25, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 26, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 25 then
-    Direkt('UPDATE schema_info SET version = 25 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 26 then
+    Direkt('UPDATE schema_info SET version = 26 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1176,7 +1176,12 @@ begin
     'id INTEGER PRIMARY KEY, ' +
     'bezeichnung TEXT NOT NULL UNIQUE, ' +
     'art TEXT NOT NULL, ' +
-    'daten TEXT NOT NULL)');
+    'daten TEXT NOT NULL, ' +
+    'zweck TEXT NOT NULL DEFAULT ''logo'')');
+  Spalte('grafik', 'zweck', 'TEXT NOT NULL DEFAULT ''logo''');
+  Direkt(
+    'UPDATE grafik SET zweck = ''leiste'' WHERE bezeichnung IN ' +
+    '(''Feininger1'', ''MAV'', ''MUCHA4'', ''Madagaskar'', ''Tastaturblau1'', ''Tastaturblau2'')');
   Direkt(
     'CREATE TABLE IF NOT EXISTS stueckliste (' +
     'id INTEGER PRIMARY KEY, ' +

@@ -217,7 +217,7 @@ begin
     else if Sender = LabelLieferant then
       Ziel := EditLieferant;
     if Ziel <> nil then
-      Ziel.SetFocus;
+      SicherFokus(Ziel);
   end;
   if Ziel = EditGruppe then
   begin

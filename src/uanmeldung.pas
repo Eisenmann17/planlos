@@ -39,7 +39,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer;
+  ubenutzer, ufenster;
 
 function AnmeldungZeigen: Boolean;
 var
@@ -56,7 +56,7 @@ end;
 procedure TAnmeldeFenster.FormZeigen(Sender: TObject);
 begin
   if EditPasswort <> nil then
-    EditPasswort.SetFocus;
+    SicherFokus(EditPasswort);
 end;
 
 procedure TAnmeldeFenster.Pruefen;
@@ -68,7 +68,7 @@ begin
   else
   begin
     ShowMessage(Meldung);
-    EditPasswort.SetFocus;
+    SicherFokus(EditPasswort);
     EditPasswort.SelectAll;
   end;
 end;

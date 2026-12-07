@@ -81,7 +81,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, ueinstellung;
+  usuche, ueinstellung, ufenster;
 
 function GruppeBearbeiten(Id: Int64): Int64;
 var
@@ -192,7 +192,7 @@ begin
   else if Sender = LabelVLieferant then
     Ziel := EditVLieferant;
   if (Ziel <> nil) and (Sender is TLabel) then
-    Ziel.SetFocus;
+    SicherFokus(Ziel);
   if Ziel = EditBerechnung then
   begin
     if ListenWahl('berechnungsart', False, Id, QBerechnungGruppe, BelegartHaupt) then

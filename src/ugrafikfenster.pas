@@ -150,6 +150,8 @@ begin
   try
     Dialog.Title := 'Grafik wählen';
     Dialog.Filter := 'PNG und JPG|*.png;*.jpg;*.jpeg';
+    Dialog.InitialDir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
+      'bilder' + PathDelim + 'logo';
     if not Dialog.Execute then
       Exit;
     Dateiname := Dialog.FileName;
