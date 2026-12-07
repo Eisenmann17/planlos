@@ -1039,19 +1039,21 @@ begin
 end;
 
 procedure GruppeFaerben(Gruppe: TTastengruppe);
-var
-  MitBild: Boolean;
 begin
-  MitBild := (Gruppe.Parent is TPanel) and Assigned(TPanel(Gruppe.Parent).OnPaint);
+  { Die Gruppe deckt nichts ab. Im Spalt scheint das Leistenbild durch. }
   Gruppe.BevelOuter := bvNone;
   Gruppe.BevelInner := bvNone;
   Gruppe.Caption := '';
-  Gruppe.ParentColor := False;
-  Gruppe.ParentBackground := False;
-  if MitBild then
-    Gruppe.Color := clWhite
+  Gruppe.ParentBackground := True;
+  Gruppe.ParentColor := True;
+end;
+
+function SchildFarbe(Gruppe: TTastengruppe): TColor;
+begin
+  if (Gruppe.Parent is TPanel) and Assigned(TPanel(Gruppe.Parent).OnPaint) then
+    Result := clWhite
   else
-    Gruppe.Color := clBtnFace;
+    Result := clBtnFace;
 end;
 
 procedure GruppeFuellen(Gruppe: TTastengruppe; Knopf: TButton; Schild: TLabel);
@@ -1078,7 +1080,7 @@ begin
     Schild.Anchors := [akLeft, akTop, akRight];
     Schild.Transparent := False;
     Schild.ParentColor := False;
-    Schild.Color := Gruppe.Color;
+    Schild.Color := SchildFarbe(Gruppe);
     Schild.BorderSpacing.Left := 0;
     Schild.BorderSpacing.Right := 0;
     Schild.BorderSpacing.Top := 0;
@@ -1312,11 +1314,10 @@ procedure BeschriftungLesen(Leiste: TWinControl; MitBild: Boolean);
           Schild.Color := clWhite
         else
           Schild.Color := clBtnFace;
-        if (Schild.Parent is TPanel) and (Schild.Parent.Tag <> TastenleistenTag) then
+        if Schild.Parent is TTastengruppe then
         begin
-          TPanel(Schild.Parent).ParentColor := False;
-          TPanel(Schild.Parent).ParentBackground := False;
-          TPanel(Schild.Parent).Color := Schild.Color;
+          TTastengruppe(Schild.Parent).ParentBackground := True;
+          TTastengruppe(Schild.Parent).ParentColor := True;
         end;
       end
       else if Eltern.Controls[i] is TWinControl then
