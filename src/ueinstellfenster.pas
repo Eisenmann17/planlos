@@ -258,7 +258,7 @@ begin
   try
     Form.Satz := Satz;
     Form.Quellform := Quellform;
-    Form.Admin := Admin or (Sitzung.Rolle = 'Administrator');
+    Form.Admin := Admin or DarfSqlAendern;
     Form.Caption := 'Einstellungen für ' + QuelleName(Satz.QuelleId);
     Form.Width := 640;
     Form.Height := 480;

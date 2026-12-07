@@ -100,8 +100,14 @@ begin
         Fehlschlag('Es soll einen Anwender geben.');
       if DB.Skalar(
         'SELECT r.bezeichnung FROM benutzer b JOIN rolle r ON r.id = b.rolle_id ' +
-        'WHERE b.name = ''Admin''') <> 'Administrator' then
-        Fehlschlag('Admin soll die Rolle Administrator haben.');
+        'WHERE b.name = ''Admin''') <> 'Admin' then
+        Fehlschlag('Admin soll die Rolle Admin haben.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM benutzer_rolle br JOIN rolle r ON r.id = br.rolle_id ' +
+        'JOIN benutzer b ON b.id = br.benutzer_id WHERE b.name = ''Admin'' AND r.bezeichnung = ''Admin''') <> 1 then
+        Fehlschlag('Der Benutzer Admin soll die Rolle Admin zusätzlich tragen.');
+      if DB.Skalar('SELECT status FROM benutzer WHERE name = ''Admin''') <> 'aktiv' then
+        Fehlschlag('Der Benutzer Admin soll aktiv sein.');
       if DB.Skalar(
         'SELECT a.nachname FROM benutzer b JOIN adresse a ON a.id = b.adresse_id ' +
         'WHERE b.name = ''Admin''') <> 'Admin' then
@@ -112,10 +118,14 @@ begin
         Fehlschlag('Das Passwort darf nicht im Klartext liegen.');
       if not Anmelden('Admin', '0000', Meldung) then
         Fehlschlag('Anmeldung Admin/0000: ' + Meldung);
-      if DB.Ganzzahl('SELECT COUNT(*) FROM rolle') <> 3 then
-        Fehlschlag('Es sollen 3 Rollen angelegt sein.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM rolle WHERE bezeichnung IN ' +
+        '(''Admin'', ''DBAdmin'', ''Verkäufer'', ''Einkäufer'', ''Benutzer'')') <> 5 then
+        Fehlschlag('Die fünf vorgegebenen Rollen fehlen.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM recht') <> 15 then
-        Fehlschlag('Es sollen 15 Rechte angelegt sein.');
+        Fehlschlag('Die alten Belegrechte sollen erhalten bleiben.');
+      if DB.Ganzzahl('SELECT COUNT(*) FROM rollenrecht') < 5 then
+        Fehlschlag('Die neuen Rollenrechte fehlen.');
       Name := DB.Skalar(
         'SELECT bezeichnung FROM modulart WHERE kuerzel = ''auftragsbestaetigung''');
       if Name <> 'Auftragsbestätigung' then
@@ -137,8 +147,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 24 then
-        Fehlschlag('Das Schema soll auf Version 24 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 25 then
+        Fehlschlag('Das Schema soll auf Version 25 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
         Fehlschlag('Die Positionstext-Zeile soll mit 3 Zeilen beginnen.');
@@ -362,7 +372,15 @@ begin
       if not FeldSichtbar('lieferant', 'telefax') then
         Fehlschlag('Die Lieferantenmaske soll das Telefax zeigen.');
       if not MaskenRecht('Administrator', 'mitarbeiter', 'loeschen') then
-        Fehlschlag('Der Administrator darf Mitarbeiter löschen.');
+        Fehlschlag('Die alte Rolle Administrator darf Mitarbeiter löschen.');
+      if DB.Skalar(
+        'SELECT loeschen FROM rollenrecht t JOIN rolle r ON r.id = t.rolle_id ' +
+        'WHERE r.bezeichnung = ''Admin'' AND t.zielart = ''maske'' AND t.ziel = ''mitarbeiter''') <> '1' then
+        Fehlschlag('Die Rolle Admin darf Mitarbeiter löschen.');
+      if DB.Skalar(
+        'SELECT loeschen FROM rollenrecht t JOIN rolle r ON r.id = t.rolle_id ' +
+        'WHERE r.bezeichnung = ''Benutzer'' AND t.zielart = ''beleg'' AND t.ziel = ''angebot''') <> '0' then
+        Fehlschlag('Die Grundrolle darf nichts löschen.');
       if MaskenRecht('Gruppenleiter', 'kunde', 'loeschen') then
         Fehlschlag('Der Gruppenleiter darf nicht löschen.');
       if not MaskenRecht('Gruppenleiter', 'kunde', 'neu') then
@@ -711,20 +729,45 @@ begin
       DB.Ausfuehren(
         'UPDATE maske SET kopieren_an = 1 WHERE kuerzel = ''kunde''', nil);
       Sitz := Sitzung;
-      Sitz.Rolle := 'Gruppenleiter';
+      Sitz.Rolle := 'Benutzer';
+      Sitz.RollenListe := 'Benutzer';
       SitzungSetzen(Sitz);
       if AktionZulaessig('maske', 'mitarbeiter', 'loeschen', Meldung) then
-        Fehlschlag('Der Gruppenleiter darf nicht löschen.');
-      if not AktionZulaessig('maske', 'kunde', 'neu', Meldung) then
-        Fehlschlag('Der Gruppenleiter darf anlegen.');
-      if not AktionZulaessig('beleg', 'angebot', 'kopieren', Meldung) then
-        Fehlschlag('Der Gruppenleiter darf kopieren.');
+        Fehlschlag('Die Grundrolle darf nicht löschen.');
+      if AktionZulaessig('maske', 'kunde', 'neu', Meldung) then
+        Fehlschlag('Die Grundrolle darf nicht anlegen.');
+      if not AktionZulaessig('beleg', 'angebot', 'sehen', Meldung) then
+        Fehlschlag('Die Grundrolle darf ansehen.');
+      if not AktionZulaessig('beleg', 'rechnung', 'drucken', Meldung) then
+        Fehlschlag('Die Grundrolle darf drucken.');
       if AktionZulaessig('beleg', 'angebot', 'aendern', Meldung) then
-        Fehlschlag('Der Gruppenleiter darf nicht ändern.');
-      if AktionZulaessig('beleg', 'rechnung', 'drucken', Meldung) then
-        Fehlschlag('Der Gruppenleiter darf nicht drucken.');
+        Fehlschlag('Die Grundrolle darf nicht ändern.');
+      Sitz.Rolle := 'Verkäufer';
+      Sitz.RollenListe := 'Verkäufer';
+      SitzungSetzen(Sitz);
+      if not AktionZulaessig('beleg', 'angebot', 'neu', Meldung) then
+        Fehlschlag('Der Verkäufer darf ein Angebot anlegen.');
+      if AktionZulaessig('beleg', 'bestellung', 'neu', Meldung) then
+        Fehlschlag('Der Verkäufer darf keine Bestellung anlegen.');
+      if FeldRecht('beleg', 'angebot', 'ek') <> 'ausgegraut' then
+        Fehlschlag('Der Einkaufspreis des Verkäufers soll ausgegraut sein.');
+      Sitz.Rolle := 'Benutzer|Verkäufer';
+      Sitz.RollenListe := 'Benutzer|Verkäufer';
+      SitzungSetzen(Sitz);
+      if not AktionZulaessig('beleg', 'angebot', 'neu', Meldung) then
+        Fehlschlag('Mehrere Rollen werden zusammengezählt.');
       if not Anmelden('Admin', '0000', Meldung) then
         Fehlschlag('Zurück zu Admin: ' + Meldung);
+      DB.Ausfuehren(
+        'INSERT INTO benutzer (name, passwort_salz, passwort_hash, rolle_id, aktiv, status) ' +
+        'SELECT ''Gesperrt'', passwort_salz, passwort_hash, rolle_id, 0, ''gesperrt'' ' +
+        'FROM benutzer WHERE name = ''Admin'' AND NOT EXISTS ' +
+        '(SELECT 1 FROM benutzer WHERE name = ''Gesperrt'')', nil);
+      if Anmelden('Gesperrt', '0000', Meldung) then
+        Fehlschlag('Ein gesperrter Benutzer darf sich nicht anmelden.');
+      DB.Ausfuehren('DELETE FROM benutzer WHERE name = ''Gesperrt''', nil);
+      if not Anmelden('Admin', '0000', Meldung) then
+        Fehlschlag('Zurück zu Admin nach der Sperre: ' + Meldung);
 
       Filter := Default(TExplorerFilter);
       Filter.Modulart := 'angebot';
@@ -920,7 +963,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 24 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 25 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -928,7 +971,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-24-*.sqlite',
+        'sicherung' + DirectorySeparator + 'planlos-vor-14-*.sqlite',
         faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else

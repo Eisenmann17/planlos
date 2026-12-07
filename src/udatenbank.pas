@@ -38,6 +38,7 @@ type
     procedure NachschlageSchema;
     procedure ProjektTextSchema;
     procedure SicherungVorMigration;
+    procedure RollenPaket;
   public
     constructor Create;
     destructor Destroy; override;
@@ -420,12 +421,12 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 24) then
+  if (Version <= 0) or (Version >= 25) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
     ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-24-' +
+  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-' + IntToStr(Version) + '-' +
     FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
   DateiKopieren(FPfad, Ziel);
 end;
@@ -621,6 +622,163 @@ begin
     'Free Pascal (Unit pqconnection), Host ' + Host + ', Datenbank ' +
     Datenbankname + ', Benutzer ' + Benutzer + ', Port ' + IntToStr(Port) + '.' +
     LineEnding + PasswortHinweis);
+end;
+
+procedure TPlanlosDatenbank.RollenPaket;
+
+  procedure RolleNeu(const Name, Text: string);
+  begin
+    Direkt(
+      'INSERT INTO rolle (bezeichnung, beschreibung) SELECT ' +
+      QuotedStr(Name) + ', ' + QuotedStr(Text) +
+      ' WHERE NOT EXISTS (SELECT 1 FROM rolle WHERE bezeichnung = ' +
+      QuotedStr(Name) + ')');
+  end;
+
+  procedure Recht(const Rolle, Zielart, Ziel: string;
+    Sehen, Neu, Aendern, Kopieren, Loeschen, Drucken: Integer);
+  begin
+    Direkt(
+      'INSERT INTO rollenrecht (rolle_id, zielart, ziel, sehen, neu, aendern, ' +
+      'kopieren, loeschen, drucken) SELECT r.id, ' + QuotedStr(Zielart) + ', ' +
+      QuotedStr(Ziel) + ', ' + IntToStr(Sehen) + ', ' + IntToStr(Neu) + ', ' +
+      IntToStr(Aendern) + ', ' + IntToStr(Kopieren) + ', ' + IntToStr(Loeschen) + ', ' +
+      IntToStr(Drucken) + ' FROM rolle r WHERE r.bezeichnung = ' + QuotedStr(Rolle) +
+      ' AND NOT EXISTS (SELECT 1 FROM rollenrecht x WHERE x.rolle_id = r.id AND ' +
+      'x.zielart = ' + QuotedStr(Zielart) + ' AND x.ziel = ' + QuotedStr(Ziel) + ')');
+  end;
+
+  procedure Feld(const Rolle, Zielart, Ziel, Element, Zustand: string);
+  begin
+    Direkt(
+      'INSERT INTO rollenfeld (rolle_id, zielart, ziel, element, zustand) ' +
+      'SELECT r.id, ' + QuotedStr(Zielart) + ', ' + QuotedStr(Ziel) + ', ' +
+      QuotedStr(Element) + ', ' + QuotedStr(Zustand) +
+      ' FROM rolle r WHERE r.bezeichnung = ' + QuotedStr(Rolle) +
+      ' AND NOT EXISTS (SELECT 1 FROM rollenfeld x WHERE x.rolle_id = r.id AND ' +
+      'x.zielart = ' + QuotedStr(Zielart) + ' AND x.ziel = ' + QuotedStr(Ziel) +
+      ' AND x.element = ' + QuotedStr(Element) + ')');
+  end;
+
+  procedure Alles(const Rolle, Zielart, Ziel: string);
+  begin
+    Recht(Rolle, Zielart, Ziel, 1, 1, 1, 1, 1, 1);
+  end;
+
+var
+  Spalten, Zeilen: TStringList;
+  i: Integer;
+begin
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''benutzer'') WHERE name = ''status''') = 0 then
+    Direkt('ALTER TABLE benutzer ADD COLUMN status TEXT NOT NULL DEFAULT ''aktiv''');
+  Direkt(
+    'UPDATE benutzer SET status = ''gesperrt'' WHERE aktiv = 0 AND ' +
+    '(status IS NULL OR status = '''' OR status = ''aktiv'')');
+  Direkt('UPDATE benutzer SET status = ''aktiv'' WHERE status IS NULL OR status = ''''');
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS benutzer_rolle (' +
+    'benutzer_id INTEGER NOT NULL, ' +
+    'rolle_id INTEGER NOT NULL, ' +
+    'PRIMARY KEY (benutzer_id, rolle_id))');
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS rollenrecht (' +
+    'id INTEGER PRIMARY KEY, ' +
+    'rolle_id INTEGER NOT NULL, ' +
+    'zielart TEXT NOT NULL, ' +
+    'ziel TEXT NOT NULL, ' +
+    'sehen INTEGER NOT NULL DEFAULT 0, ' +
+    'neu INTEGER NOT NULL DEFAULT 0, ' +
+    'aendern INTEGER NOT NULL DEFAULT 0, ' +
+    'kopieren INTEGER NOT NULL DEFAULT 0, ' +
+    'loeschen INTEGER NOT NULL DEFAULT 0, ' +
+    'drucken INTEGER NOT NULL DEFAULT 0, ' +
+    'UNIQUE (rolle_id, zielart, ziel))');
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS rollenfeld (' +
+    'id INTEGER PRIMARY KEY, ' +
+    'rolle_id INTEGER NOT NULL, ' +
+    'zielart TEXT NOT NULL, ' +
+    'ziel TEXT NOT NULL, ' +
+    'element TEXT NOT NULL, ' +
+    'zustand TEXT NOT NULL, ' +
+    'UNIQUE (rolle_id, zielart, ziel, element))');
+  Direkt(
+    'INSERT INTO benutzer_rolle (benutzer_id, rolle_id) ' +
+    'SELECT b.id, b.rolle_id FROM benutzer b ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM benutzer_rolle br ' +
+    'WHERE br.benutzer_id = b.id AND br.rolle_id = b.rolle_id)');
+
+  RolleNeu('Admin',
+    'Alles, auch Benutzer, Rollen und alle Einstellungen.');
+  RolleNeu('DBAdmin',
+    'Datenbankpflege, SQL, Sicherung und Rücksicherung, Artikel- und Stücklistengruppen. Keine Benutzer und Rechte.');
+  RolleNeu('Verkäufer',
+    'Kunden, Angebot, Auftrag und Rechnung. Einkaufspreise nur ausgegraut.');
+  RolleNeu('Einkäufer',
+    'Lieferanten, Bestellung und Einkaufspreise.');
+  RolleNeu('Benutzer',
+    'Ansehen und drucken, eigene Fenster einstellen, nichts löschen.');
+
+  Direkt(
+    'INSERT INTO benutzer_rolle (benutzer_id, rolle_id) ' +
+    'SELECT b.id, r.id FROM benutzer b, rolle r ' +
+    'WHERE b.name = ''Admin'' AND r.bezeichnung = ''Admin'' ' +
+    'AND NOT EXISTS (SELECT 1 FROM benutzer_rolle br ' +
+    'WHERE br.benutzer_id = b.id AND br.rolle_id = r.id)');
+  Direkt(
+    'UPDATE benutzer SET rolle_id = (SELECT id FROM rolle WHERE bezeichnung = ''Admin'') ' +
+    'WHERE name = ''Admin'' AND EXISTS (SELECT 1 FROM rolle WHERE bezeichnung = ''Admin'')');
+
+  if ParameterLesen('rollen_paket_v25', '') <> '' then
+    Exit;
+
+  Spalten := TStringList.Create;
+  Zeilen := TStringList.Create;
+  try
+    AlleZeilen('SELECT kuerzel FROM modulart ORDER BY id', nil, Spalten, Zeilen);
+    for i := 0 to Zeilen.Count - 1 do
+    begin
+      Alles('Admin', 'beleg', Zeilen[i]);
+      Recht('Benutzer', 'beleg', Zeilen[i], 1, 0, 0, 0, 0, 1);
+    end;
+    Recht('Verkäufer', 'beleg', 'angebot', 1, 1, 1, 1, 0, 1);
+    Recht('Verkäufer', 'beleg', 'auftragsbestaetigung', 1, 1, 1, 1, 0, 1);
+    Recht('Verkäufer', 'beleg', 'rechnung', 1, 1, 1, 1, 0, 1);
+    Recht('Einkäufer', 'beleg', 'bestellung', 1, 1, 1, 1, 0, 1);
+    Feld('Verkäufer', 'beleg', 'angebot', 'ek', 'ausgegraut');
+    Feld('Verkäufer', 'beleg', 'auftragsbestaetigung', 'ek', 'ausgegraut');
+    Feld('Verkäufer', 'beleg', 'rechnung', 'ek', 'ausgegraut');
+    Feld('Verkäufer', 'quelle', '45', 'ek', 'ausgegraut');
+
+    Zeilen.Clear;
+    AlleZeilen('SELECT kuerzel FROM maske ORDER BY id', nil, Spalten, Zeilen);
+    for i := 0 to Zeilen.Count - 1 do
+    begin
+      Alles('Admin', 'maske', Zeilen[i]);
+      Recht('Benutzer', 'maske', Zeilen[i], 1, 0, 0, 0, 0, 0);
+    end;
+    Recht('Verkäufer', 'maske', 'kunde', 1, 1, 1, 1, 0, 1);
+    Recht('Einkäufer', 'maske', 'lieferant', 1, 1, 1, 1, 0, 1);
+    Recht('Einkäufer', 'maske', 'artikel', 1, 0, 1, 0, 0, 1);
+    Recht('DBAdmin', 'maske', 'artikelgruppe', 1, 1, 1, 1, 0, 0);
+    Recht('DBAdmin', 'maske', 'stuecklistengruppe', 1, 1, 1, 1, 0, 0);
+
+    for i := 1 to 54 do
+      Alles('Admin', 'quelle', IntToStr(i));
+    Alles('Admin', 'quelle', 'sql');
+    Alles('Admin', 'quelle', 'benutzer');
+    Alles('Admin', 'quelle', 'rolle');
+    Alles('Admin', 'quelle', 'recht');
+    Alles('DBAdmin', 'quelle', '49');
+    Alles('DBAdmin', 'quelle', 'sql');
+    Recht('DBAdmin', 'quelle', '6', 1, 1, 1, 1, 0, 0);
+    Recht('DBAdmin', 'quelle', '10', 1, 1, 1, 1, 0, 0);
+  finally
+    Zeilen.Free;
+    Spalten.Free;
+  end;
+  ParameterSetzen('rollen_paket_v25', '1');
 end;
 
 procedure TPlanlosDatenbank.SchemaSicherstellen;
@@ -938,13 +1096,14 @@ begin
   if PlanlosDB = nil then
     PlanlosDB := Self;
   BenutzerSicherstellen;
+  RollenPaket;
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 24, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 25, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 24 then
-    Direkt('UPDATE schema_info SET version = 24 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 25 then
+    Direkt('UPDATE schema_info SET version = 25 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +

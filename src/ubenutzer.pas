@@ -22,6 +22,8 @@ type
     Name: string;
     RolleId: Integer;
     Rolle: string;
+    { Mehrere Rollen, durch | getrennt. Leer heißt: nur Rolle. }
+    RollenListe: string;
     AdresseId: Int64;
   end;
 
@@ -32,7 +34,17 @@ function Anmelden(const Name, Passwort: string; out Meldung: string): Boolean;
 function AngemeldeterMitarbeiter: Int64;
 { Art ist 'maske' oder 'beleg'. Aktion: sehen, neu, aendern, loeschen, drucken, kopieren. }
 function AktionZulaessig(const Art, Kuerzel, Aktion: string; out Meldung: string): Boolean;
+{ Leer, wenn keine Rolle das Feld begrenzt. Sonst sichtbar, ausgegraut oder unsichtbar. }
+function FeldRecht(const Zielart, Ziel, Element: string): string;
+function DarfSqlAendern: Boolean;
+function DarfRollenPflegen: Boolean;
 procedure BenutzerSicherstellen;
+function BenutzerAnlegen(const Name, Passwort: string; out Fehler: string): Int64;
+procedure BenutzerStatusSetzen(Id: Int64; const Status: string);
+procedure BenutzerRollenSetzen(Id: Int64; Rollen: TStrings);
+function RolleAnlegen(const Name, Text: string; out Fehler: string): Int64;
+procedure RechtSchreiben(const Rolle, Zielart, Ziel: string;
+  Sehen, Neu, Aendern, Kopieren, Loeschen, Drucken: Boolean);
 
 implementation
 
@@ -40,6 +52,7 @@ uses
   udatenbank, umaske;
 
 function ArtSchalter(const Art, Kuerzel, Aktion: string): Boolean; forward;
+function RollenLesen(BenutzerId: Int64): string; forward;
 
 type
   TBlock = array[0..63] of Byte;
@@ -59,6 +72,15 @@ const
 
 var
   GSitzung: TSitzung;
+  GCache: TStringList;
+  GCacheSchlussel: string;
+
+procedure CacheLeeren;
+begin
+  GCacheSchlussel := '';
+  if GCache <> nil then
+    GCache.Clear;
+end;
 
 function Rot(X: Cardinal; N: Integer): Cardinal;
 begin
@@ -240,6 +262,7 @@ end;
 procedure SitzungSetzen(const Neu: TSitzung);
 begin
   GSitzung := Neu;
+  CacheLeeren;
 end;
 
 function DatenbankBereit: Boolean;
@@ -276,17 +299,12 @@ begin
     Parameter.Values['name'] := Trim(Name);
     PlanlosDB.ErsteZeile(
       'SELECT b.id, b.name, b.passwort_salz, b.passwort_hash, b.rolle_id, ' +
-      'b.adresse_id, b.aktiv, r.bezeichnung AS rolle FROM benutzer b ' +
-      'JOIN rolle r ON r.id = b.rolle_id WHERE b.name = :name',
+      'b.adresse_id, b.aktiv, b.status, r.bezeichnung AS rolle FROM benutzer b ' +
+      'LEFT JOIN rolle r ON r.id = b.rolle_id WHERE b.name = :name',
       Parameter, Zeile);
     if Zeile.Values['id'] = '' then
     begin
       Meldung := 'Diesen Anwender gibt es nicht.';
-      Exit;
-    end;
-    if Zeile.Values['aktiv'] = '0' then
-    begin
-      Meldung := 'Dieser Anwender ist abgeschaltet.';
       Exit;
     end;
     if not GleichLangsam(Zeile.Values['passwort_hash'],
@@ -295,12 +313,27 @@ begin
       Meldung := 'Das Passwort stimmt nicht.';
       Exit;
     end;
+    if (Zeile.Values['status'] = 'gesperrt') or
+       ((Zeile.Values['status'] = '') and (Zeile.Values['aktiv'] = '0')) then
+    begin
+      Meldung := 'Dieses Benutzerkonto ist gesperrt.';
+      Exit;
+    end;
+    if Zeile.Values['status'] = 'ausgeschieden' then
+    begin
+      Meldung := 'Dieses Benutzerkonto ist ausgeschieden.';
+      Exit;
+    end;
     Neu.Aktiv := True;
     Neu.Id := StrToInt64Def(Zeile.Values['id'], 0);
     Neu.Name := Zeile.Values['name'];
     Neu.RolleId := StrToIntDef(Zeile.Values['rolle_id'], 0);
-    Neu.Rolle := Zeile.Values['rolle'];
     Neu.AdresseId := StrToInt64Def(Zeile.Values['adresse_id'], 0);
+    Neu.RollenListe := RollenLesen(Neu.Id);
+    if Neu.RollenListe = '' then
+      Neu.Rolle := Zeile.Values['rolle']
+    else
+      Neu.Rolle := StringReplace(Neu.RollenListe, '|', ', ', [rfReplaceAll]);
     SitzungSetzen(Neu);
     Result := True;
   finally
@@ -315,6 +348,36 @@ begin
     Result := GSitzung.AdresseId
   else
     Result := 0;
+end;
+
+function RollenLesen(BenutzerId: Int64): string;
+var
+  Parameter, Spalten, Zeilen: TStringList;
+  i: Integer;
+begin
+  Result := '';
+  if not DatenbankBereit or (BenutzerId <= 0) then
+    Exit;
+  Parameter := TStringList.Create;
+  Spalten := TStringList.Create;
+  Zeilen := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(BenutzerId);
+    PlanlosDB.AlleZeilen(
+      'SELECT r.bezeichnung FROM benutzer_rolle br JOIN rolle r ON r.id = br.rolle_id ' +
+      'WHERE br.benutzer_id = :id ORDER BY r.bezeichnung',
+      Parameter, Spalten, Zeilen);
+    for i := 0 to Zeilen.Count - 1 do
+    begin
+      if Result <> '' then
+        Result := Result + '|';
+      Result := Result + Zeilen[i];
+    end;
+  finally
+    Zeilen.Free;
+    Spalten.Free;
+    Parameter.Free;
+  end;
 end;
 
 function BelegRecht(const Rolle, Kuerzel, Aktion: string): Boolean;
@@ -360,6 +423,208 @@ begin
   end;
 end;
 
+function SitzungsNamen: TStringList;
+var
+  Rest, Stueck: string;
+  PosTab: Integer;
+begin
+  Result := TStringList.Create;
+  Result.CaseSensitive := False;
+  if Trim(GSitzung.RollenListe) <> '' then
+    Rest := GSitzung.RollenListe
+  else
+    Rest := GSitzung.Rolle;
+  while Rest <> '' do
+  begin
+    PosTab := Pos('|', Rest);
+    if PosTab = 0 then
+    begin
+      Stueck := Trim(Rest);
+      Rest := '';
+    end
+    else
+    begin
+      Stueck := Trim(Copy(Rest, 1, PosTab - 1));
+      Delete(Rest, 1, PosTab);
+    end;
+    if (Stueck <> '') and (Result.IndexOf(Stueck) < 0) then
+      Result.Add(Stueck);
+  end;
+end;
+
+function BitAn(const Zeile: TStrings; const Aktion: string): Boolean;
+begin
+  if Aktion = 'sehen' then
+    Result := Zeile.Values['sehen'] = '1'
+  else if Aktion = 'neu' then
+    Result := Zeile.Values['neu'] = '1'
+  else if Aktion = 'aendern' then
+    Result := Zeile.Values['aendern'] = '1'
+  else if Aktion = 'loeschen' then
+    Result := Zeile.Values['loeschen'] = '1'
+  else if Aktion = 'drucken' then
+    Result := Zeile.Values['drucken'] = '1'
+  else if Aktion = 'kopieren' then
+    Result := Zeile.Values['kopieren'] = '1'
+  else
+    Result := False;
+end;
+
+function RollenRecht(const Rolle, Zielart, Ziel, Aktion: string): Boolean;
+var
+  Parameter, Zeile: TStringList;
+begin
+  Result := False;
+  if not DatenbankBereit or (Rolle = '') then
+    Exit;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Parameter.Values['rolle'] := Rolle;
+    Parameter.Values['art'] := Zielart;
+    Parameter.Values['ziel'] := Ziel;
+    PlanlosDB.ErsteZeile(
+      'SELECT sehen, neu, aendern, kopieren, loeschen, drucken FROM rollenrecht t ' +
+      'JOIN rolle r ON r.id = t.rolle_id WHERE r.bezeichnung = :rolle AND ' +
+      't.zielart = :art AND t.ziel = :ziel', Parameter, Zeile);
+    if Zeile.Count > 0 then
+      Result := BitAn(Zeile, Aktion);
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+function EinzelRecht(const Rolle, Art, Kuerzel, Aktion: string): Boolean;
+begin
+  Result := RollenRecht(Rolle, Art, Kuerzel, Aktion);
+  if Result then
+    Exit;
+  if Art = 'maske' then
+    Result := MaskenRecht(Rolle, Kuerzel, Aktion)
+  else if Art = 'beleg' then
+    Result := BelegRecht(Rolle, Kuerzel, Aktion);
+end;
+
+function RolleErlaubt(const Art, Kuerzel, Aktion: string): Boolean;
+var
+  Namen: TStringList;
+  i: Integer;
+  Schlussel, Key: string;
+begin
+  Schlussel := GSitzung.RollenListe + #1 + GSitzung.Rolle;
+  if GCacheSchlussel <> Schlussel then
+  begin
+    if GCache = nil then
+      GCache := TStringList.Create;
+    GCache.Clear;
+    GCacheSchlussel := Schlussel;
+  end;
+  Key := Art + '|' + Kuerzel + '|' + Aktion;
+  if GCache.IndexOfName(Key) >= 0 then
+    Exit(GCache.Values[Key] = '1');
+  Result := False;
+  Namen := SitzungsNamen;
+  try
+    for i := 0 to Namen.Count - 1 do
+      if EinzelRecht(Namen[i], Art, Kuerzel, Aktion) then
+        Result := True;
+  finally
+    Namen.Free;
+  end;
+  if Result then
+    GCache.Values[Key] := '1'
+  else
+    GCache.Values[Key] := '0';
+end;
+
+function FeldRecht(const Zielart, Ziel, Element: string): string;
+var
+  Namen: TStringList;
+  i, Beste, Rang: Integer;
+  Parameter, Zeile: TStringList;
+  Zustand: string;
+
+  function RangVon(const Wert: string): Integer;
+  begin
+    if Wert = 'sichtbar' then
+      Result := 3
+    else if Wert = 'ausgegraut' then
+      Result := 2
+    else if Wert = 'unsichtbar' then
+      Result := 1
+    else
+      Result := 0;
+  end;
+
+begin
+  Result := '';
+  Beste := 0;
+  Namen := SitzungsNamen;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    for i := 0 to Namen.Count - 1 do
+    begin
+      Parameter.Clear;
+      Zeile.Clear;
+      Parameter.Values['rolle'] := Namen[i];
+      Parameter.Values['art'] := Zielart;
+      Parameter.Values['ziel'] := Ziel;
+      Parameter.Values['element'] := Element;
+      PlanlosDB.ErsteZeile(
+        'SELECT zustand FROM rollenfeld f JOIN rolle r ON r.id = f.rolle_id ' +
+        'WHERE r.bezeichnung = :rolle AND f.zielart = :art AND f.ziel = :ziel ' +
+        'AND f.element = :element', Parameter, Zeile);
+      Zustand := Zeile.Values['zustand'];
+      Rang := RangVon(Zustand);
+      if Rang > Beste then
+      begin
+        Beste := Rang;
+        Result := Zustand;
+      end;
+    end;
+  finally
+    Zeile.Free;
+    Parameter.Free;
+    Namen.Free;
+  end;
+end;
+
+function DarfSqlAendern: Boolean;
+var
+  Namen: TStringList;
+  i: Integer;
+begin
+  Namen := SitzungsNamen;
+  try
+    Result := False;
+    for i := 0 to Namen.Count - 1 do
+      if (Namen[i] = 'Admin') or (Namen[i] = 'Administrator') or (Namen[i] = 'DBAdmin') then
+        Result := True;
+  finally
+    Namen.Free;
+  end;
+  if not Result then
+    Result := RolleErlaubt('quelle', 'sql', 'aendern');
+end;
+
+function DarfRollenPflegen: Boolean;
+var
+  Namen: TStringList;
+  i: Integer;
+begin
+  Namen := SitzungsNamen;
+  try
+    Result := False;
+    for i := 0 to Namen.Count - 1 do
+      if (Namen[i] = 'Admin') or (Namen[i] = 'Administrator') then
+        Result := True;
+  finally
+    Namen.Free;
+  end;
+end;
+
 function AktionZulaessig(const Art, Kuerzel, Aktion: string; out Meldung: string): Boolean;
 var
   Erlaubt: Boolean;
@@ -370,15 +635,10 @@ begin
     Meldung := 'Bitte zuerst anmelden.';
     Exit(False);
   end;
-  if Art = 'maske' then
-    Erlaubt := MaskenRecht(GSitzung.Rolle, Kuerzel, Aktion)
-  else if Art = 'beleg' then
-    Erlaubt := BelegRecht(GSitzung.Rolle, Kuerzel, Aktion)
-  else
-    Erlaubt := False;
+  Erlaubt := RolleErlaubt(Art, Kuerzel, Aktion);
   if not Erlaubt then
   begin
-    Meldung := 'Die Rolle ' + GSitzung.Rolle + ' darf das hier nicht.';
+    Meldung := 'Dafür fehlt das Recht.';
     Exit(False);
   end;
   if not ArtSchalter(Art, Kuerzel, Aktion) then
@@ -473,5 +733,198 @@ begin
     Parameter.Free;
   end;
 end;
+
+function BenutzerAnlegen(const Name, Passwort: string; out Fehler: string): Int64;
+var
+  Parameter: TStringList;
+  RolleId: string;
+begin
+  Result := 0;
+  Fehler := '';
+  if Trim(Name) = '' then
+  begin
+    Fehler := 'Der Benutzer braucht einen Namen.';
+    Exit;
+  end;
+  if Passwort = '' then
+  begin
+    Fehler := 'Das Passwort fehlt.';
+    Exit;
+  end;
+  if not DatenbankBereit then
+  begin
+    Fehler := 'Die Datenbank ist nicht geöffnet.';
+    Exit;
+  end;
+  if PlanlosDB.Ganzzahl('SELECT COUNT(*) FROM benutzer WHERE name = ' +
+    QuotedStr(Trim(Name))) > 0 then
+  begin
+    Fehler := 'Diesen Namen gibt es schon.';
+    Exit;
+  end;
+  RolleId := Trim(PlanlosDB.Skalar(
+    'SELECT id FROM rolle WHERE bezeichnung = ''Benutzer'''));
+  if RolleId = '' then
+    RolleId := '1';
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['name'] := Trim(Name);
+    Parameter.Values['salz'] := NeuesSalz;
+    Parameter.Values['hash'] := PasswortHash(Parameter.Values['salz'], Passwort);
+    Parameter.Values['rolle'] := RolleId;
+    PlanlosDB.Ausfuehren(
+      'INSERT INTO benutzer (name, passwort_salz, passwort_hash, rolle_id, aktiv, status) ' +
+      'VALUES (:name, :salz, :hash, :rolle, 1, ''aktiv'')', Parameter);
+    Result := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
+    if Result > 0 then
+    begin
+      Parameter.Clear;
+      Parameter.Values['id'] := IntToStr(Result);
+      Parameter.Values['rolle'] := RolleId;
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO benutzer_rolle (benutzer_id, rolle_id) VALUES (:id, :rolle)',
+        Parameter);
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure BenutzerStatusSetzen(Id: Int64; const Status: string);
+var
+  Parameter: TStringList;
+  Aktiv: string;
+begin
+  if not DatenbankBereit or (Id <= 0) then
+    Exit;
+  if Status = 'aktiv' then
+    Aktiv := '1'
+  else
+    Aktiv := '0';
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Id);
+    Parameter.Values['status'] := Status;
+    Parameter.Values['aktiv'] := Aktiv;
+    PlanlosDB.Ausfuehren(
+      'UPDATE benutzer SET status = :status, aktiv = :aktiv WHERE id = :id', Parameter);
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure BenutzerRollenSetzen(Id: Int64; Rollen: TStrings);
+var
+  Parameter: TStringList;
+  i: Integer;
+  RolleId: string;
+begin
+  if not DatenbankBereit or (Id <= 0) or (Rollen = nil) then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Id);
+    PlanlosDB.Ausfuehren(
+      'DELETE FROM benutzer_rolle WHERE benutzer_id = :id', Parameter);
+    for i := 0 to Rollen.Count - 1 do
+    begin
+      RolleId := Trim(PlanlosDB.Skalar(
+        'SELECT id FROM rolle WHERE bezeichnung = ' + QuotedStr(Rollen[i])));
+      if RolleId = '' then
+        Continue;
+      Parameter.Clear;
+      Parameter.Values['id'] := IntToStr(Id);
+      Parameter.Values['rolle'] := RolleId;
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO benutzer_rolle (benutzer_id, rolle_id) VALUES (:id, :rolle)',
+        Parameter);
+      if i = 0 then
+        PlanlosDB.Ausfuehren(
+          'UPDATE benutzer SET rolle_id = :rolle WHERE id = :id', Parameter);
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+function RolleAnlegen(const Name, Text: string; out Fehler: string): Int64;
+var
+  Parameter: TStringList;
+begin
+  Result := 0;
+  Fehler := '';
+  if Trim(Name) = '' then
+  begin
+    Fehler := 'Die Rolle braucht einen Namen.';
+    Exit;
+  end;
+  if not DatenbankBereit then
+  begin
+    Fehler := 'Die Datenbank ist nicht geöffnet.';
+    Exit;
+  end;
+  if PlanlosDB.Ganzzahl('SELECT COUNT(*) FROM rolle WHERE bezeichnung = ' +
+    QuotedStr(Trim(Name))) > 0 then
+  begin
+    Fehler := 'Diese Rolle gibt es schon.';
+    Exit;
+  end;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['name'] := Trim(Name);
+    Parameter.Values['text'] := Text;
+    PlanlosDB.Ausfuehren(
+      'INSERT INTO rolle (bezeichnung, beschreibung) VALUES (:name, :text)', Parameter);
+    Result := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure RechtSchreiben(const Rolle, Zielart, Ziel: string;
+  Sehen, Neu, Aendern, Kopieren, Loeschen, Drucken: Boolean);
+
+  function Bit(An: Boolean): string;
+  begin
+    if An then
+      Result := '1'
+    else
+      Result := '0';
+  end;
+
+var
+  Parameter: TStringList;
+begin
+  if not DatenbankBereit or (Rolle = '') or (Ziel = '') then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['rolle'] := Rolle;
+    Parameter.Values['art'] := Zielart;
+    Parameter.Values['ziel'] := Ziel;
+    Parameter.Values['sehen'] := Bit(Sehen);
+    Parameter.Values['neu'] := Bit(Neu);
+    Parameter.Values['aendern'] := Bit(Aendern);
+    Parameter.Values['kopieren'] := Bit(Kopieren);
+    Parameter.Values['loeschen'] := Bit(Loeschen);
+    Parameter.Values['drucken'] := Bit(Drucken);
+    if PlanlosDB.Ausfuehren(
+      'UPDATE rollenrecht SET sehen = :sehen, neu = :neu, aendern = :aendern, ' +
+      'kopieren = :kopieren, loeschen = :loeschen, drucken = :drucken ' +
+      'WHERE rolle_id = (SELECT id FROM rolle WHERE bezeichnung = :rolle) ' +
+      'AND zielart = :art AND ziel = :ziel', Parameter) < 1 then
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO rollenrecht (rolle_id, zielart, ziel, sehen, neu, aendern, ' +
+        'kopieren, loeschen, drucken) SELECT id, :art, :ziel, :sehen, :neu, ' +
+        ':aendern, :kopieren, :loeschen, :drucken FROM rolle WHERE bezeichnung = :rolle',
+        Parameter);
+  finally
+    Parameter.Free;
+  end;
+  CacheLeeren;
+end;
+
+finalization
+  GCache.Free;
 
 end.

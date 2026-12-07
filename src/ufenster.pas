@@ -683,9 +683,9 @@ begin
   end
   else if (Key = VK_F6) and (ssAlt in Shift) then
   begin
-    if Sitzung.Rolle <> 'Administrator' then
+    if not DarfSqlAendern then
     begin
-      ShowMessage('Die Verwaltungsansicht ist dem Administrator vorbehalten.');
+      ShowMessage('Die Verwaltungsansicht ist Admin und DBAdmin vorbehalten.');
       Key := 0;
       Exit;
     end;
