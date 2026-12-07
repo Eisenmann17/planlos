@@ -43,6 +43,8 @@ type
     procedure AbbrechenKlick(Sender: TObject);
     procedure KaskadeKlick(Sender: TObject);
     procedure LageKlick(Sender: TObject);
+    procedure FarbeWaehlen(Sender: TObject);
+    procedure FarbeStandard(Sender: TObject);
     procedure NurSchliessen(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
@@ -105,6 +107,39 @@ begin
   EditHoehe.Text := IntToStr(Quellform.Height);
   CheckKaskade.Checked := False;
   KaskadeKlick(nil);
+end;
+
+procedure TEinstellForm.FarbeWaehlen(Sender: TObject);
+var
+  Dialog: TColorDialog;
+  Muster: TPanel;
+begin
+  Muster := TPanel(FindComponent('PanelTitelFarbe'));
+  if Muster = nil then
+    Exit;
+  Dialog := TColorDialog.Create(Self);
+  try
+    if Muster.Tag = 1 then
+      Dialog.Color := Muster.Color;
+    if Dialog.Execute then
+    begin
+      Muster.Color := Dialog.Color;
+      Muster.Tag := 1;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TEinstellForm.FarbeStandard(Sender: TObject);
+var
+  Muster: TPanel;
+begin
+  Muster := TPanel(FindComponent('PanelTitelFarbe'));
+  if Muster = nil then
+    Exit;
+  Muster.Tag := 0;
+  Muster.Color := clBtnFace;
 end;
 
 procedure TEinstellForm.KaskadeKlick(Sender: TObject);
@@ -466,7 +501,9 @@ var
   Rechts, Unten: TEdit;
   Hinweis: TLabel;
   Bild, Art: TComboBox;
-  Name, ArtName: string;
+  Muster: TPanel;
+  Name, ArtName, Farbtext: string;
+  Farbwert: Integer;
 begin
   Form := TEinstellForm.CreateNew(nil);
   try
@@ -474,7 +511,7 @@ begin
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
     Form.Width := 420;
-    Form.Height := 300;
+    Form.Height := 360;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.NurSchliessen;
     Hinweis := TLabel.Create(Form);
@@ -537,10 +574,50 @@ begin
       Art.ItemIndex := 1
     else
       Art.ItemIndex := 0;
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 180, 280, 16);
+      Caption := 'Farbe der Titelleiste';
+    end;
+    Muster := TPanel.Create(Form);
+    Muster.Name := 'PanelTitelFarbe';
+    Muster.Parent := Form;
+    Muster.SetBounds(16, 202, 36, 22);
+    Muster.BevelOuter := bvLowered;
+    Muster.ParentColor := False;
+    Muster.ParentBackground := False;
+    Muster.Caption := '';
+    Farbtext := Trim(ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
+      'titel_farbe'));
+    if (Length(Farbtext) >= 6) and TryStrToInt('$' + Farbtext, Farbwert) then
+    begin
+      Muster.Tag := 1;
+      Muster.Color := Farbwert and $FFFFFF;
+    end
+    else
+    begin
+      Muster.Tag := 0;
+      Muster.Color := clBtnFace;
+    end;
     with TButton.Create(Form) do
     begin
       Parent := Form;
-      SetBounds(16, 220, 110, 26);
+      SetBounds(60, 200, 110, 26);
+      Caption := 'auswählen';
+      OnClick := @Form.FarbeWaehlen;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(178, 200, 110, 26);
+      Caption := 'Standard';
+      OnClick := @Form.FarbeStandard;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 280, 110, 26);
       Caption := 'abbrechen';
       Cancel := True;
       ModalResult := mrCancel;
@@ -549,7 +626,7 @@ begin
     begin
       Parent := Form;
       Name := 'ButtonSpeichern';
-      SetBounds(260, 220, 130, 26);
+      SetBounds(260, 280, 130, 26);
       Caption := 'speichern (F10)';
       Default := True;
       ModalResult := mrOk;
@@ -577,6 +654,12 @@ begin
     else
       ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund_art',
         'kachel');
+    if Muster.Tag = 1 then
+      ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'titel_farbe',
+        IntToHex(ColorToRGB(Muster.Color) and $FFFFFF, 6))
+    else
+      ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'titel_farbe', '');
+    TitelleistenAktualisieren;
   finally
     Form.Free;
   end;

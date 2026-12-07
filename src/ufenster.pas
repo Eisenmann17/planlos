@@ -33,6 +33,8 @@ procedure TastenleisteKennzeichnen(Leiste: TWinControl);
 { Legt Beschriftung und Knopf in eine gemeinsame Gruppe und setzt sie. }
 procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
 procedure KnopfgruppenRichten(Leiste: TWinControl);
+{ Titelleistenfarbe aus Allgemein auf alle offenen Fenster legen. }
+procedure TitelleistenAktualisieren;
 
 type
   TKiKontext = record
@@ -49,6 +51,9 @@ implementation
 uses
   LCLType, Dialogs, Graphics, ExtCtrls, ubenutzer, udatenbank, ueinstellung,
   ufensterdaten,
+  {$IFDEF MSWINDOWS}
+  dynlibs,
+  {$ENDIF}
   ufenstereinstellung,
   ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
   ueinstellfenster;
@@ -57,6 +62,7 @@ type
   TFensterHaken = class
     procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure Sichtbar(Sender: TObject; Formular: TCustomForm);
+    procedure Aktiv(Sender: TObject; Formular: TCustomForm);
     procedure Weg(Sender: TObject; Formular: TCustomForm);
     procedure MikrofonKlick(Sender: TObject);
   end;
@@ -630,6 +636,8 @@ procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm); forward;
 procedure LeistenAbstand(Formular: TCustomForm); forward;
 procedure LeistenInhalt(Formular: TCustomForm); forward;
 
+procedure TitelleisteFaerben(Formular: TCustomForm); forward;
+
 procedure TFensterHaken.Sichtbar(Sender: TObject; Formular: TCustomForm);
 begin
   if (Formular = nil) or not Formular.Visible or Offen then
@@ -640,6 +648,14 @@ begin
   KnopfleistenOhneEigenesBild(Formular);
   LeistenInhalt(Formular);
   AuswahlFarben(Formular);
+  TitelleisteFaerben(Formular);
+end;
+
+procedure TFensterHaken.Aktiv(Sender: TObject; Formular: TCustomForm);
+begin
+  if Offen then
+    Exit;
+  TitelleistenAktualisieren;
 end;
 
 procedure SicherFokus(Control: TWinControl);
@@ -918,7 +934,7 @@ end;
 
 procedure LeisteHoeher(Leiste: TWinControl; Need: Integer);
 var
-  Delta, AltOben, i, Soll: Integer;
+  Delta, AltOben, Boden, NeuTop, i, Soll: Integer;
   Eltern: TWinControl;
   Nachbar: TControl;
   AltGroesse: TNotifyEvent;
@@ -961,25 +977,38 @@ begin
           Eltern.Height := Soll;
       end;
     end
-    else if Leiste.Height <> Need then
+    else if (Leiste.Height <> Need) or
+            ((akBottom in Leiste.Anchors) and not (akTop in Leiste.Anchors)) then
     begin
-      Delta := Need - Leiste.Height;
-      AltOben := Leiste.Top;
-      Leiste.Height := Need;
       Eltern := Leiste.Parent;
-      if (Delta > 0) and (Eltern <> nil) and (akBottom in Leiste.Anchors) and
-         not (akTop in Leiste.Anchors) then
+      AltOben := Leiste.Top;
+      Boden := AltOben + Leiste.Height;
+      if (Eltern <> nil) and (Eltern.ClientHeight > 0) and
+         (Boden > Eltern.ClientHeight) then
+        Boden := Eltern.ClientHeight;
+      if (akBottom in Leiste.Anchors) and not (akTop in Leiste.Anchors) then
+        NeuTop := Boden - Need
+      else
+        NeuTop := AltOben;
+      if NeuTop < 0 then
+        NeuTop := 0;
+      if (Leiste.Top <> NeuTop) or (Leiste.Height <> Need) then
+        Leiste.SetBounds(Leiste.Left, NeuTop, Leiste.Width, Need);
+      Delta := AltOben - Leiste.Top;
+      if (Delta > 0) and (Eltern <> nil) then
         for i := 0 to Eltern.ControlCount - 1 do
         begin
           Nachbar := Eltern.Controls[i];
-          if (Nachbar = Leiste) or
-             (Nachbar.Top + Nachbar.Height <> AltOben) then
+          if (Nachbar = Leiste) or (Nachbar.Top >= Leiste.Top) then
+            Continue;
+          if Nachbar.Top + Nachbar.Height <= Leiste.Top then
             Continue;
           if (Nachbar.Left >= Leiste.Left + Leiste.Width) or
              (Leiste.Left >= Nachbar.Left + Nachbar.Width) then
             Continue;
-          if Nachbar.Height > Delta + 20 then
-            Nachbar.Height := Nachbar.Height - Delta;
+          if Leiste.Top - Nachbar.Top > 20 then
+            Nachbar.SetBounds(Nachbar.Left, Nachbar.Top, Nachbar.Width,
+              Leiste.Top - Nachbar.Top);
         end;
     end;
   finally
@@ -1009,17 +1038,32 @@ begin
       Exit(TLabel(Gruppe.Controls[i]));
 end;
 
+procedure GruppeFaerben(Gruppe: TTastengruppe);
+var
+  MitBild: Boolean;
+begin
+  MitBild := (Gruppe.Parent is TPanel) and Assigned(TPanel(Gruppe.Parent).OnPaint);
+  Gruppe.BevelOuter := bvNone;
+  Gruppe.BevelInner := bvNone;
+  Gruppe.Caption := '';
+  Gruppe.ParentColor := False;
+  Gruppe.ParentBackground := False;
+  if MitBild then
+    Gruppe.Color := clWhite
+  else
+    Gruppe.Color := clBtnFace;
+end;
+
 procedure GruppeFuellen(Gruppe: TTastengruppe; Knopf: TButton; Schild: TLabel);
 var
-  SchildH, KnopfH: Integer;
+  SchildH, KnopfH, Spalt: Integer;
 begin
   SchildH := LeistenPx(Gruppe, 14);
   KnopfH := Knopf.Height;
   if KnopfH < LeistenPx(Gruppe, 18) then
     KnopfH := LeistenPx(Gruppe, 22);
-  Gruppe.BevelOuter := bvNone;
-  Gruppe.Caption := '';
-  Gruppe.ParentBackground := True;
+  Spalt := LeistenPx(Gruppe, 2);
+  GruppeFaerben(Gruppe);
   Gruppe.BorderSpacing.Left := 0;
   Gruppe.BorderSpacing.Right := 0;
   Gruppe.BorderSpacing.Top := 0;
@@ -1032,23 +1076,46 @@ begin
     Schild.Alignment := taCenter;
     Schild.Layout := tlCenter;
     Schild.Anchors := [akLeft, akTop, akRight];
+    Schild.Transparent := False;
+    Schild.ParentColor := False;
+    Schild.Color := Gruppe.Color;
     Schild.BorderSpacing.Left := 0;
     Schild.BorderSpacing.Right := 0;
     Schild.BorderSpacing.Top := 0;
-    Schild.BorderSpacing.Bottom := LeistenPx(Gruppe, 3);
+    Schild.BorderSpacing.Bottom := Spalt;
     Schild.Height := SchildH;
   end;
   Knopf.Parent := Gruppe;
   Knopf.Align := alClient;
-  Knopf.Anchors := [akLeft, akTop, akBottom];
+  Knopf.Anchors := [akLeft, akTop];
   Knopf.BorderSpacing.Left := 0;
   Knopf.BorderSpacing.Right := 0;
   Knopf.BorderSpacing.Top := 0;
   Knopf.BorderSpacing.Bottom := 0;
   if Schild <> nil then
-    Gruppe.Height := SchildH + LeistenPx(Gruppe, 3) + KnopfH
+    Gruppe.Height := SchildH + Spalt + KnopfH
   else
     Gruppe.Height := KnopfH;
+end;
+
+procedure SeiteHalten(Leiste: TWinControl; var Links, Breite: Integer; Rechts: Boolean);
+var
+  Seite, Frei: Integer;
+begin
+  if (Leiste = nil) or (Leiste.ClientWidth < 1) then
+    Exit;
+  Seite := LeistenPx(Leiste, 4);
+  if Leiste.ClientWidth <= Seite * 2 then
+    Exit;
+  Frei := Leiste.ClientWidth - Seite * 2;
+  if Breite > Frei then
+    Breite := Frei;
+  if Breite < 1 then
+    Breite := 1;
+  if Rechts and (Links + Breite > Leiste.ClientWidth - Seite) then
+    Links := Leiste.ClientWidth - Seite - Breite;
+  if Links < Seite then
+    Links := Seite;
 end;
 
 function GruppeSicher(Leiste: TWinControl; Knopf: TButton; Schild: TLabel): TTastengruppe;
@@ -1093,6 +1160,7 @@ begin
     Breite := LeistenPx(Leiste, 36);
   Gruppe := GruppeSicher(Leiste, Knopf, Schild);
   Rand := LeistenPx(Leiste, 5);
+  SeiteHalten(Leiste, Links, Breite, Rechts);
   if Rechts then
     Gruppe.Anchors := [akTop, akRight]
   else
@@ -1161,6 +1229,7 @@ begin
       if Breite < LeistenPx(Leiste, 36) then
         Breite := LeistenPx(Leiste, 36);
       Gruppe := GruppeSicher(Leiste, Knopf, Schild);
+      SeiteHalten(Leiste, Links, Breite, RechtsBuendig);
       if RechtsBuendig or (akRight in Gruppe.Anchors) then
         Gruppe.Anchors := [akTop, akRight]
       else
@@ -1233,13 +1302,22 @@ procedure BeschriftungLesen(Leiste: TWinControl; MitBild: Boolean);
       if Eltern.Controls[i] is TLabel then
       begin
         Schild := TLabel(Eltern.Controls[i]);
-        Schild.Transparent := not MitBild;
-        Schild.ParentColor := not MitBild;
+        Schild.Transparent := False;
+        Schild.ParentColor := False;
         Schild.AutoSize := False;
         Schild.BorderSpacing.Left := 0;
         Schild.BorderSpacing.Right := 0;
+        Schild.BorderSpacing.Bottom := LeistenPx(Schild, 2);
         if MitBild then
-          Schild.Color := clWhite;
+          Schild.Color := clWhite
+        else
+          Schild.Color := clBtnFace;
+        if (Schild.Parent is TPanel) and (Schild.Parent.Tag <> TastenleistenTag) then
+        begin
+          TPanel(Schild.Parent).ParentColor := False;
+          TPanel(Schild.Parent).ParentBackground := False;
+          TPanel(Schild.Parent).Color := Schild.Color;
+        end;
       end
       else if Eltern.Controls[i] is TWinControl then
         Suchen(TWinControl(Eltern.Controls[i]));
@@ -1512,17 +1590,115 @@ begin
     Suchen(Formular);
 end;
 
+{$IFDEF MSWINDOWS}
+type
+  TDwmSetAttr = function(hwnd: THandle; attr: Cardinal; pv: Pointer;
+    cb: Cardinal): LongInt; stdcall;
+
+var
+  DwmLib: TLibHandle = NilHandle;
+  DwmSet: TDwmSetAttr = nil;
+  DwmGeprueft: Boolean = False;
+
+function DwmBereit: Boolean;
+begin
+  if not DwmGeprueft then
+  begin
+    DwmGeprueft := True;
+    DwmSet := nil;
+    DwmLib := LoadLibrary('dwmapi.dll');
+    if DwmLib <> NilHandle then
+      Pointer(DwmSet) := GetProcAddress(DwmLib, 'DwmSetWindowAttribute');
+  end;
+  Result := Assigned(DwmSet);
+end;
+{$ENDIF}
+
+function TitelTextHell(const Farbe: TColor): Boolean;
+var
+  C: TColor;
+  Rot, Gruen, Blau, Hell: Integer;
+begin
+  C := ColorToRGB(Farbe);
+  Rot := Red(C);
+  Gruen := Green(C);
+  Blau := Blue(C);
+  Hell := (Rot * 299 + Gruen * 587 + Blau * 114) div 1000;
+  Result := Hell < 140;
+end;
+
+function TitelFarbeGelesen(out Farbe: TColor): Boolean;
+var
+  Text: string;
+  Wert: Integer;
+begin
+  Result := False;
+  Farbe := clBtnFace;
+  Text := Trim(ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
+    'titel_farbe'));
+  if (Length(Text) < 6) or not TryStrToInt('$' + Text, Wert) then
+    Exit;
+  Farbe := Wert and $FFFFFF;
+  Result := True;
+end;
+
+procedure TitelleisteFaerben(Formular: TCustomForm);
+{$IFDEF MSWINDOWS}
+const
+  DWMWA_CAPTION_COLOR = 35;
+  DWMWA_TEXT_COLOR = 36;
+  DWMWA_COLOR_DEFAULT = $FFFFFFFF;
+var
+  Farbe: TColor;
+  CaptionFarbe, TextFarbe: Cardinal;
+{$ENDIF}
+begin
+{$IFDEF MSWINDOWS}
+  if (Formular = nil) or (csDestroying in Formular.ComponentState) then
+    Exit;
+  if not Formular.HandleAllocated then
+    Exit;
+  if not DwmBereit then
+    Exit;
+  if TitelFarbeGelesen(Farbe) then
+  begin
+    CaptionFarbe := Cardinal(ColorToRGB(Farbe)) and $FFFFFF;
+    if TitelTextHell(Farbe) then
+      TextFarbe := Cardinal(ColorToRGB(clWhite)) and $FFFFFF
+    else
+      TextFarbe := Cardinal(ColorToRGB(clBlack)) and $FFFFFF;
+  end
+  else
+  begin
+    CaptionFarbe := DWMWA_COLOR_DEFAULT;
+    TextFarbe := DWMWA_COLOR_DEFAULT;
+  end;
+  DwmSet(Formular.Handle, DWMWA_CAPTION_COLOR, @CaptionFarbe, SizeOf(CaptionFarbe));
+  DwmSet(Formular.Handle, DWMWA_TEXT_COLOR, @TextFarbe, SizeOf(TextFarbe));
+{$ENDIF}
+end;
+
+procedure TitelleistenAktualisieren;
+var
+  i: Integer;
+begin
+  for i := 0 to Screen.CustomFormCount - 1 do
+    TitelleisteFaerben(Screen.CustomForms[i]);
+end;
+
 initialization
   Merker := TList.Create;
   KiStaende := TList.Create;
   Haken := TFensterHaken.Create;
   Offen := False;
   Screen.AddHandlerFormVisibleChanged(@Haken.Sichtbar);
+  Screen.AddHandlerActiveFormChanged(@Haken.Aktiv);
   Screen.AddHandlerRemoveForm(@Haken.Weg);
   Application.AddOnKeyDownBeforeHandler(@Haken.Taste);
 
 finalization
   Application.RemoveOnKeyDownBeforeHandler(@Haken.Taste);
+  Screen.RemoveHandlerActiveFormChanged(@Haken.Aktiv);
   Screen.RemoveHandlerFormVisibleChanged(@Haken.Sichtbar);
   Screen.RemoveHandlerRemoveForm(@Haken.Weg);
   Haken.Free;
