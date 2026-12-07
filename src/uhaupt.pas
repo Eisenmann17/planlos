@@ -117,6 +117,7 @@ type
     MenuTextbaustein: TMenuItem;
     MenuBriefkopf: TMenuItem;
     MenuGrafik: TMenuItem;
+    MenuRollen: TMenuItem;
     MenuBelege: TMenuItem;
     MenuAngebot: TMenuItem;
     MenuAuftrag: TMenuItem;
@@ -159,6 +160,7 @@ type
     procedure MenueBelegart(Sender: TObject);
     procedure MenueFensterliste(Sender: TObject);
     procedure MenueDbPflege(Sender: TObject);
+    procedure MenueRollen(Sender: TObject);
     procedure BelegartenSchluss(Sender: TObject);
     procedure MenueAngebot(Sender: TObject);
     procedure MenueAuftrag(Sender: TObject);
@@ -231,7 +233,8 @@ implementation
 
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ubriefkopffenster, ugrafikfenster,
-  ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung;
+  ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
+  urollenfenster;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -1223,6 +1226,11 @@ end;
 procedure THauptfenster.MenueDbPflege(Sender: TObject);
 begin
   DatenbankpflegeZeigen;
+end;
+
+procedure THauptfenster.MenueRollen(Sender: TObject);
+begin
+  RollenFensterZeigen;
 end;
 
 procedure THauptfenster.MenueFensterliste(Sender: TObject);

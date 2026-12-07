@@ -1360,7 +1360,7 @@ begin
     if not EinstellungBereit(QStuecklisteMaske, BelegartHaupt, AktuellerBenutzer,
       Satz, Neu) then
       Exit;
-    if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular) then
+    if EinstellungenZeigen(Satz, DarfSqlAendern, Formular) then
       KnopfleistenQuelle(Formular, QStuecklisteMaske, BelegartHaupt);
   end
   else if Formular is TStueckWahl then
@@ -1368,7 +1368,7 @@ begin
     Art := BelegartOderHaupt(TStueckWahl(Formular).FKontext);
     if not EinstellungBereit(QStueckAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
       Exit;
-    if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular) then
+    if EinstellungenZeigen(Satz, DarfSqlAendern, Formular) then
     begin
       TStueckWahl(Formular).FokusSetzen;
       KnopfleistenQuelle(Formular, QStueckAussuchen, Art);

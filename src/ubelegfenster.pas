@@ -1696,6 +1696,9 @@ var
   Index: Integer;
 begin
   Index := PositionsIndex(aRow);
+  if (aCol = CEk) and (FeldRecht('beleg', FArt.Kuerzel, 'ek') = 'ausgegraut') and
+     not (gdSelected in aState) then
+    GridPos.Canvas.Font.Color := clGrayText;
   if (Index < 0) or (Index > High(FZeilen)) or not FZeilen[Index].Optional then
     Exit;
   GridPos.Canvas.Font.Style := [fsItalic];

@@ -362,8 +362,8 @@ var
 
   function SpalteSichtbar(const Element: string): Boolean;
   begin
-    Result := ufensterdaten.ElementZustand('artikelwahl', FKontext, Element) <>
-      'unsichtbar';
+    Result := (ufensterdaten.ElementZustand('artikelwahl', FKontext, Element) <>
+      'unsichtbar') and (FeldRecht('quelle', '45', Element) <> 'unsichtbar');
   end;
 
 begin
@@ -402,7 +402,8 @@ const
 begin
   if (aCol < 0) or (aCol > 4) then
     Exit;
-  if ufensterdaten.ElementZustand('artikelwahl', FKontext, Namen[aCol]) = 'ausgegraut' then
+  if (ufensterdaten.ElementZustand('artikelwahl', FKontext, Namen[aCol]) = 'ausgegraut') or
+     (FeldRecht('quelle', '45', Namen[aCol]) = 'ausgegraut') then
     GridArtikel.Canvas.Font.Color := clGray;
 end;
 
@@ -744,7 +745,7 @@ begin
   Art := BelegartOderHaupt(Wahl.FKontext);
   if not EinstellungBereit(QArtikelAussuchen, Art, AktuellerBenutzer, Satz, Neu) then
     Exit;
-  if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Formular) then
+  if EinstellungenZeigen(Satz, DarfSqlAendern, Formular) then
   begin
     Wahl.FokusSetzen;
     KnopfleistenQuelle(Wahl, QArtikelAussuchen, Art);

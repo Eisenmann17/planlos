@@ -355,7 +355,7 @@ begin
   Caption := 'Planlos - ' + Info.Bezeichnung;
   if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
     Exit(False);
-  if Neu and not EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator') then
+  if Neu and not EinstellungenZeigen(Satz, DarfSqlAendern) then
     Exit(False);
   Position := poDesigned;
   if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
@@ -394,7 +394,7 @@ var
 begin
   if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
     Exit;
-  if EinstellungenZeigen(Satz, Sitzung.Rolle = 'Administrator', Self) then
+  if EinstellungenZeigen(Satz, DarfSqlAendern, Self) then
   begin
     if Satz.Filter <> '' then
       FFilter.Text := Satz.Filter;

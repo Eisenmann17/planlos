@@ -118,7 +118,7 @@ begin
   Auswahl := 0;
   if Gewaehlt >= 0 then
     Auswahl := FIds[Gewaehlt];
-  FAdmin := Sitzung.Rolle = 'Administrator';
+  FAdmin := DarfSqlAendern;
   if FAdmin then
     SpaltenZahl := 3
   else

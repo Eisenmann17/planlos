@@ -1,6 +1,39 @@
 # Einstellungen und Rechte
 
-Stand: v0.24.0. Die Quellen stehen in docs/einstellungen-quellen.md.
+Stand: v0.25.0. Die Quellen stehen in docs/einstellungen-quellen.md.
+
+Paket 2 ist seit v0.25.0 im Programm. Schema 25 sichert vorher
+nach `sicherung/planlos-vor-<alte Version>-…sqlite`.
+
+Ein Benutzer hat einen Status: aktiv, gesperrt oder ausgeschieden.
+Gesperrte und ausgeschiedene Benutzer können sich nicht anmelden.
+Benutzer werden nicht gelöscht, damit alte Belege ihren Bearbeiter
+behalten.
+
+Ein Benutzer kann mehrere Rollen haben. Die Rechte werden
+zusammengezählt: was eine Rolle erlaubt, bleibt erlaubt. Die Rollen
+sind Datensätze. Unter Stammdaten, Benutzer und Rollen, legt nur
+Admin weitere an, zum Beispiel Werkstatt oder Buchhaltung.
+
+Vorgegeben sind Admin, DBAdmin, Verkäufer, Einkäufer und Benutzer.
+Der bestehende Benutzer Admin trägt die Rolle Admin. DBAdmin pflegt
+die Datenbank, die SQL-Felder und Sicherungen und legt Artikel- sowie
+Stücklistengruppen an, aber keine Benutzer und Rechte. Der Verkäufer
+arbeitet mit Kunden, Angebot, Auftragsbestätigung und Rechnung.
+Sein Einkaufspreis ist ausgegraut. Der Einkäufer arbeitet mit
+Lieferanten, Bestellung und dem Artikelstamm. Lieferschein, Anfrage,
+Wareneingang und ein eigenes Lager gibt es noch nicht als Belegart.
+Die Grundrolle Benutzer sieht und druckt, stellt die eigenen Fenster
+ein und löscht nichts.
+
+Ein Recht gilt je Rolle und je Belegart oder Quelle. Es kennt ansehen,
+neu, ändern, kopieren, löschen und drucken. Ein Feldrecht kann einen
+Knopf oder ein Feld auf sichtbar, ausgegraut oder unsichtbar begrenzen.
+Die Einstellung zeichnet das Fenster, das Recht nimmt nur weg. Fehlt
+das Recht, wird der Knopf ausgegraut, nicht entfernt. Eine Änderung
+gilt ab der nächsten Anmeldung.
+
+Stand vorher, v0.24.0: Die Quellen stehen in docs/einstellungen-quellen.md.
 Die Tabellen fenstereinstellung und fensterelement gibt es nicht mehr.
 Ein Satz ist Quelle plus Belegart plus Benutzer. Paket 2 setzt später
 auf diese Sätze auf: ein Recht kann Neu, Ändern, Kopieren und Löschen

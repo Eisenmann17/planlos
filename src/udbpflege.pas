@@ -220,9 +220,9 @@ procedure DatenbankpflegeZeigen;
 var
   Fenster: TDbPflege;
 begin
-  if Sitzung.Rolle <> 'Administrator' then
+  if not DarfSqlAendern then
   begin
-    ShowMessage('Die Datenbankpflege ist dem Administrator vorbehalten.');
+    ShowMessage('Die Datenbankpflege ist Admin und DBAdmin vorbehalten.');
     Exit;
   end;
   if (PlanlosDB = nil) or not PlanlosDB.Verbunden then
