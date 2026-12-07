@@ -110,6 +110,9 @@ procedure EinstellungAuflisten(Ziel: TStrings);
 
 function ElementZustand(Quelle: Integer; const Belegart, Benutzer, Element: string): string;
 procedure ElementSetzen(Quelle: Integer; const Belegart, Benutzer, Element, Zustand: string);
+{ Speichert einen freien Text, zum Beispiel ein Bild oder den Startfokus. }
+procedure ElementWertSetzen(Quelle: Integer; const Belegart, Benutzer, Element,
+  Wert: string);
 procedure ElementeSchreiben(Quelle: Integer; const Belegart, Benutzer: string;
   Elemente: TStrings);
 function KnopfAn(Quelle: Integer; const Belegart, Benutzer, Element: string): Boolean;
@@ -572,6 +575,40 @@ begin
   end;
 end;
 
+procedure ElementWertSetzen(Quelle: Integer; const Belegart, Benutzer, Element,
+  Wert: string);
+var
+  Satz: TEinstellung;
+  Neu: Boolean;
+  Parameter: TStringList;
+begin
+  if Element = '' then
+    Exit;
+  if not EinstellungBereit(Quelle, Belegart, Benutzer, Satz, Neu) then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Satz.Id);
+    Parameter.Values['element'] := Element;
+    if Trim(Wert) = '' then
+    begin
+      PlanlosDB.Ausfuehren(
+        'DELETE FROM einstellung_element WHERE einstellung_id = :id AND element = :element',
+        Parameter);
+      Exit;
+    end;
+    Parameter.Values['zustand'] := Trim(Wert);
+    if PlanlosDB.Ausfuehren(
+      'UPDATE einstellung_element SET zustand = :zustand ' +
+      'WHERE einstellung_id = :id AND element = :element', Parameter) < 1 then
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO einstellung_element (einstellung_id, element, zustand) ' +
+        'VALUES (:id, :element, :zustand)', Parameter);
+  finally
+    Parameter.Free;
+  end;
+end;
+
 procedure ElementeSchreiben(Quelle: Integer; const Belegart, Benutzer: string;
   Elemente: TStrings);
 var
@@ -585,9 +622,6 @@ begin
     Exit;
   Parameter := TStringList.Create;
   try
-    Parameter.Values['id'] := IntToStr(Satz.Id);
-    PlanlosDB.Ausfuehren(
-      'DELETE FROM einstellung_element WHERE einstellung_id = :id', Parameter);
     if Elemente = nil then
       Exit;
     for i := 0 to Elemente.Count - 1 do
@@ -605,6 +639,9 @@ begin
       Parameter.Values['id'] := IntToStr(Satz.Id);
       Parameter.Values['element'] := Name;
       Parameter.Values['zustand'] := Wert;
+      PlanlosDB.Ausfuehren(
+        'DELETE FROM einstellung_element WHERE einstellung_id = :id AND element = :element',
+        Parameter);
       PlanlosDB.Ausfuehren(
         'INSERT INTO einstellung_element (einstellung_id, element, zustand) ' +
         'VALUES (:id, :element, :zustand)', Parameter);

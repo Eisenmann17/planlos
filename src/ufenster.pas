@@ -19,6 +19,11 @@ procedure FensterStaffeln(Formular: TCustomForm);
 { Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
 function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
 procedure SichtAnwenden(Formular: TCustomForm; const Fenster, Kontext: string);
+{ Bild der Knopfleiste aus der Einstellung des Benutzers, sonst aus Allgemein. }
+procedure KnopfleisteHintergrund(Leiste: TWinControl; Quelle: Integer;
+  const Belegart: string);
+procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
+  const Belegart: string);
 
 type
   TKiKontext = record
@@ -33,7 +38,9 @@ function KiLetzterKontext: TKiKontext;
 implementation
 
 uses
-  LCLType, Dialogs, ubenutzer, udatenbank, ufensterdaten, ufenstereinstellung,
+  LCLType, Dialogs, Graphics, ExtCtrls, ubenutzer, udatenbank, ueinstellung,
+  ufensterdaten,
+  ufenstereinstellung,
   ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
   ueinstellfenster;
 
@@ -608,12 +615,15 @@ begin
       Exit(TButton(Formular.Components[i]));
 end;
 
+procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm); forward;
+
 procedure TFensterHaken.Sichtbar(Sender: TObject; Formular: TCustomForm);
 begin
   if (Formular = nil) or not Formular.Visible or Offen then
     Exit;
   KiKnopf(Formular);
   FensterAnwenden(Formular);
+  KnopfleistenOhneEigenesBild(Formular);
 end;
 
 procedure TFensterHaken.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -720,6 +730,234 @@ end;
 procedure TFensterHaken.Weg(Sender: TObject; Formular: TCustomForm);
 begin
   MerkWeg(Formular);
+end;
+
+type
+  TLeistenMaler = class(TComponent)
+  public
+    Bild: TPicture;
+    Art: string;
+    procedure Malen(Sender: TObject);
+    destructor Destroy; override;
+  end;
+
+destructor TLeistenMaler.Destroy;
+begin
+  Bild.Free;
+  inherited Destroy;
+end;
+
+procedure TLeistenMaler.Malen(Sender: TObject);
+var
+  Leiste: TPanel;
+  Breite, Hoehe, FaktorB, FaktorH, ZielB, ZielH, X, Y: Integer;
+  Bereich: TRect;
+begin
+  if not (Sender is TPanel) then
+    Exit;
+  Leiste := TPanel(Sender);
+  Leiste.Canvas.Brush.Color := clBtnFace;
+  Leiste.Canvas.FillRect(Leiste.ClientRect);
+  if (Bild = nil) or (Bild.Graphic = nil) or Bild.Graphic.Empty then
+    Exit;
+  Breite := Bild.Width;
+  Hoehe := Bild.Height;
+  if (Breite < 1) or (Hoehe < 1) then
+    Exit;
+  if Art = 'einpassen' then
+  begin
+    FaktorB := Leiste.ClientWidth * 1000 div Breite;
+    FaktorH := Leiste.ClientHeight * 1000 div Hoehe;
+    if FaktorB > FaktorH then
+      FaktorB := FaktorH;
+    if FaktorB < 1 then
+      FaktorB := 1;
+    ZielB := Breite * FaktorB div 1000;
+    ZielH := Hoehe * FaktorB div 1000;
+    if ZielB < 1 then
+      ZielB := 1;
+    if ZielH < 1 then
+      ZielH := 1;
+    Bereich.Left := (Leiste.ClientWidth - ZielB) div 2;
+    Bereich.Top := (Leiste.ClientHeight - ZielH) div 2;
+    Bereich.Right := Bereich.Left + ZielB;
+    Bereich.Bottom := Bereich.Top + ZielH;
+    Leiste.Canvas.StretchDraw(Bereich, Bild.Graphic);
+  end
+  else
+  begin
+    Y := 0;
+    while Y < Leiste.ClientHeight do
+    begin
+      X := 0;
+      while X < Leiste.ClientWidth do
+      begin
+        Leiste.Canvas.Draw(X, Y, Bild.Graphic);
+        X := X + Breite;
+      end;
+      Y := Y + Hoehe;
+    end;
+  end;
+end;
+
+function HintergrundPfad(const Name: string): string;
+var
+  Basis: string;
+begin
+  Result := '';
+  if Trim(Name) = '' then
+    Exit;
+  Basis := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
+  Result := Basis + 'bilder' + PathDelim + 'hintergrund' + PathDelim + Name + '.png';
+  if FileExists(Result) then
+    Exit;
+  Result := Basis + '..' + PathDelim + 'bilder' + PathDelim + 'hintergrund' +
+    PathDelim + Name + '.png';
+  if not FileExists(Result) then
+    Result := '';
+end;
+
+procedure BeschriftungLesen(Leiste: TWinControl; MitBild: Boolean);
+var
+  i: Integer;
+  Schild: TLabel;
+begin
+  for i := 0 to Leiste.ControlCount - 1 do
+    if Leiste.Controls[i] is TLabel then
+    begin
+      Schild := TLabel(Leiste.Controls[i]);
+      Schild.Transparent := not MitBild;
+      Schild.ParentColor := not MitBild;
+      if MitBild then
+        Schild.Color := clWhite;
+    end;
+end;
+
+procedure KnopfleisteHintergrund(Leiste: TWinControl; Quelle: Integer;
+  const Belegart: string);
+var
+  Name, Art, Datei: string;
+  Maler: TLeistenMaler;
+  i: Integer;
+  Panel: TPanel;
+begin
+  if not (Leiste is TPanel) then
+    Exit;
+  Panel := TPanel(Leiste);
+  Name := ueinstellung.ElementZustand(Quelle, BelegartOderHaupt(Belegart),
+    AktuellerBenutzer, 'hintergrund');
+  Art := ueinstellung.ElementZustand(Quelle, BelegartOderHaupt(Belegart),
+    AktuellerBenutzer, 'hintergrund_art');
+  if Name = '' then
+  begin
+    Name := ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
+      'hintergrund');
+    Art := ueinstellung.ElementZustand(QAllgemein, BelegartHaupt, AktuellerBenutzer,
+      'hintergrund_art');
+    Panel.Tag := 2404;
+  end
+  else
+    Panel.Tag := 2403;
+  if Art = '' then
+    Art := 'kachel';
+  Maler := nil;
+  for i := 0 to Panel.ComponentCount - 1 do
+    if Panel.Components[i] is TLeistenMaler then
+      Maler := TLeistenMaler(Panel.Components[i]);
+  if (Name = '') or (Name = 'kein') then
+  begin
+    Panel.OnPaint := nil;
+    Panel.Invalidate;
+    BeschriftungLesen(Panel, False);
+    if Maler <> nil then
+      Maler.Free;
+    Exit;
+  end;
+  Datei := HintergrundPfad(Name);
+  if Datei = '' then
+  begin
+    Panel.OnPaint := nil;
+    BeschriftungLesen(Panel, False);
+    Exit;
+  end;
+  if Maler = nil then
+    Maler := TLeistenMaler.Create(Panel);
+  if Maler.Bild = nil then
+    Maler.Bild := TPicture.Create;
+  try
+    Maler.Bild.LoadFromFile(Datei);
+  except
+    Panel.OnPaint := nil;
+    BeschriftungLesen(Panel, False);
+    Exit;
+  end;
+  Maler.Art := Art;
+  Panel.ParentBackground := False;
+  Panel.OnPaint := @Maler.Malen;
+  BeschriftungLesen(Panel, True);
+  Panel.Invalidate;
+end;
+
+procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm);
+
+  procedure Suchen(Eltern: TWinControl);
+  var
+    i, n: Integer;
+    Knopf: Boolean;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[i] is TWinControl then
+        Suchen(TWinControl(Eltern.Controls[i]));
+    if not (Eltern is TPanel) or (Eltern.Tag = 2403) then
+      Exit;
+    Knopf := False;
+    for n := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[n] is TButton then
+        Knopf := True;
+    if not Knopf then
+      Exit;
+    if (Eltern.Align <> alBottom) and (Eltern.Height > 56) then
+      Exit;
+    KnopfleisteHintergrund(Eltern, QAllgemein, BelegartHaupt);
+  end;
+
+begin
+  if Formular <> nil then
+    Suchen(Formular);
+end;
+
+procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
+  const Belegart: string);
+
+  procedure Suchen(Eltern: TWinControl);
+  var
+    i, n: Integer;
+    Knopf: Boolean;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[i] is TWinControl then
+        Suchen(TWinControl(Eltern.Controls[i]));
+    if not (Eltern is TPanel) then
+      Exit;
+    Knopf := False;
+    for n := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[n] is TButton then
+        Knopf := True;
+    if not Knopf then
+      Exit;
+    if (Eltern.Align <> alBottom) and (Eltern.Height > 56) then
+      Exit;
+    Eltern.Tag := 0;
+    KnopfleisteHintergrund(Eltern, Quelle, Belegart);
+  end;
+
+begin
+  if Formular <> nil then
+    Suchen(Formular);
 end;
 
 initialization

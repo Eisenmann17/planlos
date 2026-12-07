@@ -42,6 +42,8 @@ type
     FLabelLoeschen: TLabel;
     FLabelEnde: TLabel;
     FSortierung: Integer;
+    FSortManuell: Boolean;
+    FSqlOrdnet: Boolean;
     FNeuAn: Boolean;
     FKopierenAn: Boolean;
     FAendernAn: Boolean;
@@ -56,7 +58,11 @@ type
     procedure ListeDoppel(Sender: TObject);
     procedure LeisteRichten(Sender: TObject);
     procedure ZeilenSortieren;
+    procedure NachFeldSortieren(const Feld: string);
+    function SpalteFuer(const Feld: string): Integer;
+    procedure ZeilenSortierenNach(Spalte: Integer);
     function SortierText: string;
+    procedure FokusSetzen;
     procedure KnoepfeStellen;
     function VorgabeErlaubt(const Aktionsname: string): Boolean;
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -300,6 +306,16 @@ begin
     goRowSelect, goColSizing, goThumbTracking];
   FListe.OnClick := @ListeKlick;
   FListe.OnDblClick := @ListeDoppel;
+  FFilter.TabStop := True;
+  FFilter.TabOrder := 0;
+  FListe.TabStop := True;
+  FListe.TabOrder := 1;
+  FNeu.TabStop := False;
+  FKopieren.TabStop := False;
+  FAendern.TabStop := False;
+  FSortieren.TabStop := False;
+  FLoeschen.TabStop := False;
+  FEnde.TabStop := False;
   LeisteRichten(nil);
 end;
 
@@ -367,6 +383,8 @@ begin
   ListeLaden;
   KnoepfeStellen;
   LeisteRichten(nil);
+  KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
+  FokusSetzen;
 end;
 
 procedure TSuchfenster.Einstellungen;
@@ -382,6 +400,8 @@ begin
       FFilter.Text := Satz.Filter;
     ListeLaden;
     KnoepfeStellen;
+    KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
+    FokusSetzen;
   end;
 end;
 
@@ -410,6 +430,33 @@ begin
   until False;
 end;
 
+function SqlHatOrder(const SQL: string): Boolean;
+var
+  Text: string;
+  i: Integer;
+begin
+  Text := LowerCase(SQL);
+  i := Pos('order by', Text);
+  Result := i > 0;
+end;
+
+procedure ZeilenFiltern(Zeilen: TStrings; const Suchtext: string);
+var
+  i, p: Integer;
+  Nadel, Heu: string;
+begin
+  Nadel := LowerCase(Trim(Suchtext));
+  if Nadel = '' then
+    Exit;
+  for i := Zeilen.Count - 1 downto 0 do
+  begin
+    Heu := LowerCase(Zeilen[i]);
+    p := Pos(Nadel, Heu);
+    if p = 0 then
+      Zeilen.Delete(i);
+  end;
+end;
+
 procedure TSuchfenster.ListeLaden;
 var
   Spalten, Zeilen, TeileZeile: TStringList;
@@ -417,6 +464,7 @@ var
   SatzE: TEinstellung;
   NeuE, SqlGing: Boolean;
 begin
+  SatzE := Default(TEinstellung);
   Spalten := TStringList.Create;
   Zeilen := TStringList.Create;
   TeileZeile := TStringList.Create;
@@ -434,6 +482,8 @@ begin
             LineEnding + E.Message);
       end;
     end;
+    if SqlGing and (Trim(FFilter.Text) <> '') then
+      ZeilenFiltern(Zeilen, FFilter.Text);
     if not SqlGing then
     begin
       if FKuerzel = 'projekt' then
@@ -485,9 +535,17 @@ begin
       FListe.Row := 1;
       FAuswahl := 1;
     end;
-    ZeilenSortieren;
-    FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Sortierung: ' +
-      SortierText;
+    FSqlOrdnet := SqlGing and SqlHatOrder(SatzE.SqlText);
+    if FSqlOrdnet then
+      FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Reihenfolge aus der Abfrage'
+    else if FSortManuell then
+    begin
+      ZeilenSortieren;
+      FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Sortierung: ' +
+        SortierText;
+    end
+    else
+      NachFeldSortieren(SatzE.Sortierung);
     KiKontextSetzen(Self, 'suche', FKuerzel + '#' + IntToStr(GewaehlteId));
     KnoepfeStellen;
   finally
@@ -607,6 +665,91 @@ begin
   end;
 end;
 
+function TSuchfenster.SpalteFuer(const Feld: string): Integer;
+var
+  i: Integer;
+  Gesucht, Kopf: string;
+begin
+  Result := -1;
+  Gesucht := LowerCase(Trim(Feld));
+  if (Gesucht = '') or (FListe = nil) then
+    Exit;
+  for i := 0 to FListe.ColCount - 1 do
+    if LowerCase(Trim(FListe.Cells[i, 0])) = Gesucht then
+      Exit(i);
+  if (Gesucht = 'name') or (Gesucht = 'nachname') or (Gesucht = 'bezeichnung') then
+    for i := 0 to FListe.ColCount - 1 do
+    begin
+      Kopf := LowerCase(Trim(FListe.Cells[i, 0]));
+      if (Kopf = 'name') or (Kopf = 'nachname') or (Kopf = 'bezeichnung') or
+         (Pos('name', Kopf) > 0) then
+        Exit(i);
+    end;
+end;
+
+procedure TSuchfenster.NachFeldSortieren(const Feld: string);
+var
+  Spalte: Integer;
+begin
+  Spalte := SpalteFuer(Feld);
+  if Spalte < 0 then
+    Spalte := SpalteFuer('name');
+  if Spalte < 0 then
+    Spalte := 0;
+  ZeilenSortierenNach(Spalte);
+end;
+
+procedure TSuchfenster.ZeilenSortierenNach(Spalte: Integer);
+var
+  i, j, c: Integer;
+  Zelle: string;
+  Id: Int64;
+
+  function Kleiner(a, b: Integer): Boolean;
+  begin
+    if Spalte <= 0 then
+      Result := FIds[a - 1] < FIds[b - 1]
+    else
+      Result := CompareText(FListe.Cells[Spalte, a], FListe.Cells[Spalte, b]) < 0;
+  end;
+
+begin
+  if (FListe = nil) or (Length(FIds) < 2) then
+    Exit;
+  if Spalte >= FListe.ColCount then
+    Spalte := 0;
+  for i := 1 to Length(FIds) - 1 do
+    for j := i + 1 to Length(FIds) do
+      if Kleiner(j, i) then
+      begin
+        for c := 0 to FListe.ColCount - 1 do
+        begin
+          Zelle := FListe.Cells[c, i];
+          FListe.Cells[c, i] := FListe.Cells[c, j];
+          FListe.Cells[c, j] := Zelle;
+        end;
+        Id := FIds[i - 1];
+        FIds[i - 1] := FIds[j - 1];
+        FIds[j - 1] := Id;
+      end;
+  if Spalte <= 0 then
+    FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Sortierung: ID'
+  else
+    FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Sortierung: ' +
+      FListe.Cells[Spalte, 0];
+end;
+
+procedure TSuchfenster.FokusSetzen;
+var
+  Wahl: string;
+begin
+  Wahl := ueinstellung.ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'startfokus');
+  if (Wahl = 'liste') and (FListe <> nil) and FListe.CanFocus then
+    FListe.SetFocus
+  else if (FFilter <> nil) and FFilter.CanFocus then
+    FFilter.SetFocus;
+end;
+
 procedure TSuchfenster.ZeilenSortieren;
 var
   i, j, Spalte, Richtung, c: Integer;
@@ -618,9 +761,9 @@ var
     if FSortierung = 3 then
       Result := FIds[a - 1] < FIds[b - 1]
     else if Richtung < 0 then
-      Result := FListe.Cells[Spalte, a] > FListe.Cells[Spalte, b]
+      Result := CompareText(FListe.Cells[Spalte, a], FListe.Cells[Spalte, b]) > 0
     else
-      Result := FListe.Cells[Spalte, a] < FListe.Cells[Spalte, b];
+      Result := CompareText(FListe.Cells[Spalte, a], FListe.Cells[Spalte, b]) < 0;
   end;
 
 begin
@@ -1167,10 +1310,16 @@ begin
         UebernehmenNeueId(Id);
     end;
   end
-  else if Aktionsname = 'sortieren' then
+    else if Aktionsname = 'sortieren' then
   begin
-    FSortierung := (FSortierung + 1) mod 4;
-    ListeLaden;
+    if FSqlOrdnet then
+      ShowMessage('Die Reihenfolge steht in der Abfrage (ORDER BY).')
+    else
+    begin
+      FSortManuell := True;
+      FSortierung := (FSortierung + 1) mod 4;
+      ListeLaden;
+    end;
   end
   else if Aktionsname = 'loeschen' then
   begin
