@@ -1505,6 +1505,7 @@ procedure TAuswahlMaler.Zeichnen(Sender: TObject; aCol, aRow: Integer;
   aState: TGridDrawState);
 var
   Grid: TCustomGrid;
+  Formular: TCustomForm;
 begin
   if Assigned(AltZeichnen) then
     AltZeichnen(Sender, aCol, aRow, aState);
@@ -1513,9 +1514,14 @@ begin
   Grid := TCustomGrid(Sender);
   if gdFixed in aState then
   begin
-    Grid.Canvas.Brush.Color := $00E6F0F0;
-    Grid.Canvas.Font.Color := clBlack;
-    Grid.Canvas.Font.Style := [];
+    { Im Hauptfenster gelten die Farben aus KopfFarbe, passend zu den Filtern. }
+    Formular := GetParentForm(Grid);
+    if (Formular = nil) or (Formular.ClassName <> 'THauptfenster') then
+    begin
+      Grid.Canvas.Brush.Color := $00E6F0F0;
+      Grid.Canvas.Font.Color := clBlack;
+      Grid.Canvas.Font.Style := [];
+    end;
     Exit;
   end;
   if not (gdSelected in aState) then

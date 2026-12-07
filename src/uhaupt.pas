@@ -923,7 +923,11 @@ begin
   if (ARow = 0) and (ACol >= 0) and (ACol <= 8) then
   begin
     GridModule.Canvas.Brush.Color := Farben[ACol];
-    GridModule.Canvas.Font.Color := clBlack;
+    if (Farben[ACol] = clTeal) or (Farben[ACol] = clOlive) or
+       (Farben[ACol] = clGreen) then
+      GridModule.Canvas.Font.Color := clWhite
+    else
+      GridModule.Canvas.Font.Color := clBlack;
   end;
 end;
 
