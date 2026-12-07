@@ -297,7 +297,7 @@ begin
   for i := 0 to Parameter.Count - 1 do
   begin
     Name := Parameter.Names[i];
-    if Name <> '' then
+    if (Name <> '') and (Result.Params.FindParam(Name) <> nil) then
       Result.ParamByName(Name).AsString := Parameter.ValueFromIndex[i];
   end;
 end;

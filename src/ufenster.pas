@@ -918,34 +918,56 @@ end;
 
 procedure LeisteHoeher(Leiste: TWinControl; Need: Integer);
 var
-  Delta, AltOben, i: Integer;
+  Delta, AltOben, i, Soll: Integer;
   Eltern: TWinControl;
   Nachbar: TControl;
   AltGroesse: TNotifyEvent;
 begin
-  if (Leiste = nil) or (Need <= Leiste.ClientHeight) then
+  if (Leiste = nil) or (Need < 28) then
     Exit;
-  Delta := Need - Leiste.ClientHeight;
   AltGroesse := Leiste.OnResize;
   Leiste.OnResize := nil;
   try
     if (Leiste.Align = alClient) and (Leiste.Parent is TWinControl) and
        (TWinControl(Leiste.Parent).Align = alBottom) then
-      TWinControl(Leiste.Parent).Height := TWinControl(Leiste.Parent).Height + Delta
+    begin
+      Eltern := TWinControl(Leiste.Parent);
+      Soll := Need;
+      for i := 0 to Eltern.ControlCount - 1 do
+      begin
+        Nachbar := Eltern.Controls[i];
+        if (Nachbar <> Leiste) and (Nachbar.Align in [alTop, alBottom]) then
+          Soll := Soll + Nachbar.Height;
+      end;
+      if Eltern.Height <> Soll then
+        Eltern.Height := Soll;
+    end
     else if Leiste.Align = alBottom then
     begin
-      Leiste.Height := Leiste.Height + Delta;
-      if (Leiste.Parent is TWinControl) and
+      Delta := Need - Leiste.Height;
+      Leiste.Height := Need;
+      if (Delta <> 0) and (Leiste.Parent is TWinControl) and
          (TWinControl(Leiste.Parent).Align = alBottom) then
-        TWinControl(Leiste.Parent).Height :=
-          TWinControl(Leiste.Parent).Height + Delta;
+      begin
+        Eltern := TWinControl(Leiste.Parent);
+        Soll := 0;
+        for i := 0 to Eltern.ControlCount - 1 do
+        begin
+          Nachbar := Eltern.Controls[i];
+          if Nachbar.Align in [alTop, alBottom, alClient] then
+            Soll := Soll + Nachbar.Height;
+        end;
+        if (Soll > 0) and (Eltern.Height <> Soll) then
+          Eltern.Height := Soll;
+      end;
     end
-    else
+    else if Leiste.Height <> Need then
     begin
+      Delta := Need - Leiste.Height;
       AltOben := Leiste.Top;
-      Leiste.Height := Leiste.Height + Delta;
+      Leiste.Height := Need;
       Eltern := Leiste.Parent;
-      if (Eltern <> nil) and (akBottom in Leiste.Anchors) and
+      if (Delta > 0) and (Eltern <> nil) and (akBottom in Leiste.Anchors) and
          not (akTop in Leiste.Anchors) then
         for i := 0 to Eltern.ControlCount - 1 do
         begin
@@ -1013,7 +1035,7 @@ begin
     Schild.BorderSpacing.Left := 0;
     Schild.BorderSpacing.Right := 0;
     Schild.BorderSpacing.Top := 0;
-    Schild.BorderSpacing.Bottom := 0;
+    Schild.BorderSpacing.Bottom := LeistenPx(Gruppe, 3);
     Schild.Height := SchildH;
   end;
   Knopf.Parent := Gruppe;
@@ -1024,7 +1046,7 @@ begin
   Knopf.BorderSpacing.Top := 0;
   Knopf.BorderSpacing.Bottom := 0;
   if Schild <> nil then
-    Gruppe.Height := SchildH + KnopfH
+    Gruppe.Height := SchildH + LeistenPx(Gruppe, 3) + KnopfH
   else
     Gruppe.Height := KnopfH;
 end;
@@ -1408,10 +1430,18 @@ var
 begin
   if Assigned(AltZeichnen) then
     AltZeichnen(Sender, aCol, aRow, aState);
-  if (not (Sender is TCustomGrid)) or (gdFixed in aState) or
-     not (gdSelected in aState) then
+  if not (Sender is TCustomGrid) then
     Exit;
   Grid := TCustomGrid(Sender);
+  if gdFixed in aState then
+  begin
+    Grid.Canvas.Brush.Color := $00E6F0F0;
+    Grid.Canvas.Font.Color := clBlack;
+    Grid.Canvas.Font.Style := [];
+    Exit;
+  end;
+  if not (gdSelected in aState) then
+    Exit;
   if Grid.Focused then
   begin
     Grid.Canvas.Brush.Color := clHighlight;
