@@ -842,6 +842,45 @@ begin
     Result := '';
 end;
 
+function IstKnopfleiste(const Leiste: TWinControl): Boolean;
+var
+  i: Integer;
+  HatKnopf: Boolean;
+  Kind: TControl;
+begin
+  Result := False;
+  if (Leiste = nil) or not (Leiste is TPanel) or (Leiste.Height > 72) then
+    Exit;
+  HatKnopf := False;
+  for i := 0 to Leiste.ControlCount - 1 do
+  begin
+    Kind := Leiste.Controls[i];
+    if Kind is TButton then
+      HatKnopf := True
+    else if not ((Kind is TLabel) or (Kind is TBevel)) then
+      Exit;
+  end;
+  Result := HatKnopf;
+end;
+
+procedure LeistenbildWeg(Panel: TPanel);
+var
+  i: Integer;
+  Maler: TLeistenMaler;
+begin
+  Maler := nil;
+  for i := 0 to Panel.ComponentCount - 1 do
+    if Panel.Components[i] is TLeistenMaler then
+      Maler := TLeistenMaler(Panel.Components[i]);
+  if Maler = nil then
+    Exit;
+  Panel.OnPaint := nil;
+  Panel.ParentColor := True;
+  Panel.ParentBackground := True;
+  Maler.Free;
+  Panel.Invalidate;
+end;
+
 procedure BeschriftungLesen(Leiste: TWinControl; MitBild: Boolean);
 var
   i: Integer;
@@ -869,6 +908,11 @@ begin
   if not (Leiste is TPanel) then
     Exit;
   Panel := TPanel(Leiste);
+  if not IstKnopfleiste(Panel) then
+  begin
+    LeistenbildWeg(Panel);
+    Exit;
+  end;
   Name := ueinstellung.ElementZustand(Quelle, BelegartOderHaupt(Belegart),
     AktuellerBenutzer, 'hintergrund');
   Art := ueinstellung.ElementZustand(Quelle, BelegartOderHaupt(Belegart),
@@ -892,6 +936,8 @@ begin
   if (Name = '') or (Name = 'kein') then
   begin
     Panel.OnPaint := nil;
+    Panel.ParentColor := True;
+    Panel.ParentBackground := True;
     Panel.Invalidate;
     BeschriftungLesen(Panel, False);
     if Maler <> nil then
@@ -902,6 +948,8 @@ begin
   if Datei = '' then
   begin
     Panel.OnPaint := nil;
+    Panel.ParentColor := True;
+    Panel.ParentBackground := True;
     BeschriftungLesen(Panel, False);
     Exit;
   end;
@@ -913,10 +961,14 @@ begin
     Maler.Bild.LoadFromFile(Datei);
   except
     Panel.OnPaint := nil;
+    Panel.ParentColor := True;
+    Panel.ParentBackground := True;
     BeschriftungLesen(Panel, False);
     Exit;
   end;
   Maler.Art := Art;
+  Panel.ParentColor := False;
+  Panel.Color := clBtnFace;
   Panel.ParentBackground := False;
   Panel.OnPaint := @Maler.Malen;
   BeschriftungLesen(Panel, True);
@@ -963,23 +1015,21 @@ procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm);
 
   procedure Suchen(Eltern: TWinControl);
   var
-    i, n: Integer;
-    Knopf: Boolean;
+    i: Integer;
   begin
     if Eltern = nil then
       Exit;
     for i := 0 to Eltern.ControlCount - 1 do
       if Eltern.Controls[i] is TWinControl then
         Suchen(TWinControl(Eltern.Controls[i]));
-    if not (Eltern is TPanel) or (Eltern.Tag = 2403) then
+    if not (Eltern is TPanel) then
       Exit;
-    Knopf := False;
-    for n := 0 to Eltern.ControlCount - 1 do
-      if Eltern.Controls[n] is TButton then
-        Knopf := True;
-    if not Knopf then
+    if not IstKnopfleiste(Eltern) then
+    begin
+      LeistenbildWeg(TPanel(Eltern));
       Exit;
-    if (Eltern.Align <> alBottom) and (Eltern.Height > 56) then
+    end;
+    if Eltern.Tag = 2403 then
       Exit;
     KnopfleisteHintergrund(Eltern, QAllgemein, BelegartHaupt);
   end;
@@ -994,8 +1044,7 @@ procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
 
   procedure Suchen(Eltern: TWinControl);
   var
-    i, n: Integer;
-    Knopf: Boolean;
+    i: Integer;
   begin
     if Eltern = nil then
       Exit;
@@ -1004,14 +1053,11 @@ procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
         Suchen(TWinControl(Eltern.Controls[i]));
     if not (Eltern is TPanel) then
       Exit;
-    Knopf := False;
-    for n := 0 to Eltern.ControlCount - 1 do
-      if Eltern.Controls[n] is TButton then
-        Knopf := True;
-    if not Knopf then
+    if not IstKnopfleiste(Eltern) then
+    begin
+      LeistenbildWeg(TPanel(Eltern));
       Exit;
-    if (Eltern.Align <> alBottom) and (Eltern.Height > 56) then
-      Exit;
+    end;
     Eltern.Tag := 0;
     KnopfleisteHintergrund(Eltern, Quelle, Belegart);
   end;
