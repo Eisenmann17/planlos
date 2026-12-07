@@ -953,11 +953,11 @@ begin
   Wahl := ueinstellung.ElementZustand(QStueckAussuchen, BelegartOderHaupt(FKontext),
     AktuellerBenutzer, 'startfokus');
   if (Wahl = 'suchfeld') and EditFilter.CanFocus then
-    EditFilter.SetFocus
+    SicherFokus(EditFilter)
   else if (Wahl = 'liste') and GridListe.CanFocus then
-    GridListe.SetFocus
+    SicherFokus(GridListe)
   else if GridGruppe.CanFocus then
-    GridGruppe.SetFocus;
+    SicherFokus(GridGruppe);
 end;
 
 procedure TStueckWahl.Groesse(Sender: TObject);
@@ -1158,7 +1158,7 @@ begin
   if (ActiveControl = GridGruppe) and (Key = VK_TAB) and (ssShift in Shift) then
   begin
     if EditFilter.CanFocus then
-      EditFilter.SetFocus;
+      SicherFokus(EditFilter);
     Key := 0;
     Exit;
   end;
@@ -1167,10 +1167,10 @@ begin
     if ssShift in Shift then
     begin
       if GridGruppe.CanFocus then
-        GridGruppe.SetFocus;
+        SicherFokus(GridGruppe);
     end
     else if GridListe.CanFocus then
-      GridListe.SetFocus;
+      SicherFokus(GridListe);
     Key := 0;
     Exit;
   end;
@@ -1179,10 +1179,10 @@ begin
     if ssShift in Shift then
     begin
       if EditFilter.CanFocus then
-        EditFilter.SetFocus;
+        SicherFokus(EditFilter);
     end
     else if GridGruppe.CanFocus then
-      GridGruppe.SetFocus;
+      SicherFokus(GridGruppe);
     Key := 0;
     Exit;
   end;
@@ -1190,7 +1190,7 @@ begin
      ((Key = VK_RETURN) or (Key = VK_TAB)) then
   begin
     if GridListe.CanFocus then
-      GridListe.SetFocus;
+      SicherFokus(GridListe);
     Key := 0;
     Exit;
   end;

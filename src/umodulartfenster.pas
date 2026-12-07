@@ -438,7 +438,7 @@ begin
       Art.DruckvorlageId := FVorlagen[1];
     FelderAusArt(Art);
     BildFelder('');
-    EditKuerzel.SetFocus;
+    SicherFokus(EditKuerzel);
     Exit;
   end;
   if not BelegartEinstellungLaden(FId, Art) then

@@ -241,6 +241,7 @@ begin
   FFuss.Parent := Self;
   FFuss.Align := alBottom;
   FFuss.Height := 60;
+  FFuss.BorderSpacing.Top := 8;
   FFuss.BevelOuter := bvNone;
   FFuss.Caption := '';
 
@@ -355,8 +356,8 @@ begin
   Caption := 'Planlos - ' + Info.Bezeichnung;
   if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
     Exit(False);
-  if Neu and not EinstellungenZeigen(Satz, DarfSqlAendern) then
-    Exit(False);
+  if Neu then
+    EinstellungenZeigen(Satz, DarfSqlAendern);
   Position := poDesigned;
   if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
     SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe)
@@ -745,9 +746,9 @@ var
 begin
   Wahl := ueinstellung.ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'startfokus');
   if (Wahl = 'liste') and (FListe <> nil) and FListe.CanFocus then
-    FListe.SetFocus
+    SicherFokus(FListe)
   else if (FFilter <> nil) and FFilter.CanFocus then
-    FFilter.SetFocus;
+    SicherFokus(FFilter);
 end;
 
 procedure TSuchfenster.ZeilenSortieren;

@@ -54,7 +54,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, ubenutzer, ueinstellung;
+  usuche, ubenutzer, ueinstellung, ufenster;
 
 function TextbausteinBearbeiten(Id: Int64): Int64;
 var
@@ -126,7 +126,7 @@ begin
   else if Sender = LabelBenutzer then
     Ziel := EditBenutzer;
   if (Ziel <> nil) and (Sender is TLabel) then
-    Ziel.SetFocus;
+    SicherFokus(Ziel);
   if Ziel = EditModulart then
   begin
     if ListenWahl('modulart', False, Id, QBelegartText, BelegartHaupt) then

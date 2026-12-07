@@ -15,7 +15,7 @@ uses
 
 function GrafikArtErkennen(const Daten: RawByteString): string;
 function GrafikSpeichern(var Id: Int64; const Bezeichnung, Art: string;
-  const Daten: RawByteString; out Fehler: string): Boolean;
+  const Daten: RawByteString; out Fehler: string; const Zweck: string = 'logo'): Boolean;
 function GrafikLoeschen(Id: Int64; out Fehler: string): Boolean;
 function GrafikInhalt(Id: Int64; out Art: string; out Daten: RawByteString): Boolean;
 function GrafikVonBriefkopf(BriefkopfId: Int64; out Art: string;
@@ -42,7 +42,7 @@ begin
 end;
 
 function GrafikSpeichern(var Id: Int64; const Bezeichnung, Art: string;
-  const Daten: RawByteString; out Fehler: string): Boolean;
+  const Daten: RawByteString; out Fehler: string; const Zweck: string = 'logo'): Boolean;
 var
   Parameter: TStringList;
   Name, ArtName, Kodiert: string;
@@ -76,6 +76,13 @@ begin
     Fehler := 'Die Datenbank ist nicht geöffnet.';
     Exit;
   end;
+  if (LowerCase(Zweck) <> 'leiste') and
+     ((Name = 'Feininger1') or (Name = 'MAV') or (Name = 'MUCHA4') or
+      (Name = 'Madagaskar') or (Name = 'Tastaturblau1') or (Name = 'Tastaturblau2')) then
+  begin
+    Fehler := 'Das ist ein Hintergrund der Knopfleiste, kein Briefkopf-Logo.';
+    Exit;
+  end;
   Kodiert := EncodeStringBase64(Daten);
   Parameter := TStringList.Create;
   try
@@ -83,10 +90,15 @@ begin
       Parameter.Values['name'] := Name;
       Parameter.Values['art'] := ArtName;
       Parameter.Values['daten'] := Kodiert;
+      if LowerCase(Zweck) = 'leiste' then
+        Parameter.Values['zweck'] := 'leiste'
+      else
+        Parameter.Values['zweck'] := 'logo';
       if Id = 0 then
       begin
         PlanlosDB.Ausfuehren(
-          'INSERT INTO grafik (bezeichnung, art, daten) VALUES (:name, :art, :daten)',
+          'INSERT INTO grafik (bezeichnung, art, daten, zweck) ' +
+          'VALUES (:name, :art, :daten, :zweck)',
           Parameter);
         Id := StrToInt64Def(PlanlosDB.Skalar('SELECT last_insert_rowid()'), 0);
       end
@@ -94,7 +106,7 @@ begin
       begin
         Parameter.Values['id'] := IntToStr(Id);
         if PlanlosDB.Ausfuehren(
-          'UPDATE grafik SET bezeichnung = :name, art = :art, daten = :daten ' +
+          'UPDATE grafik SET bezeichnung = :name, art = :art, daten = :daten, zweck = :zweck ' +
           'WHERE id = :id', Parameter) < 1 then
         begin
           Fehler := 'Die Grafik wurde nicht gefunden.';
@@ -207,7 +219,8 @@ begin
   Zeilen := TStringList.Create;
   try
     PlanlosDB.AlleZeilen(
-      'SELECT id, bezeichnung FROM grafik ORDER BY bezeichnung', nil, Spalten, Zeilen);
+      'SELECT id, bezeichnung FROM grafik WHERE COALESCE(zweck, ''logo'') <> ''leiste'' ' +
+      'ORDER BY bezeichnung', nil, Spalten, Zeilen);
     for i := 0 to Zeilen.Count - 1 do
     begin
       Tab := Pos(#9, Zeilen[i]);

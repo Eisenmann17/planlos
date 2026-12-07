@@ -24,6 +24,8 @@ procedure KnopfleisteHintergrund(Leiste: TWinControl; Quelle: Integer;
   const Belegart: string);
 procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
   const Belegart: string);
+{ Setzt den Fokus nur, wenn das Fenster sichtbar und bedienbar ist. }
+procedure SicherFokus(Control: TWinControl);
 
 type
   TKiKontext = record
@@ -616,6 +618,7 @@ begin
 end;
 
 procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm); forward;
+procedure LeistenAbstand(Formular: TCustomForm); forward;
 
 procedure TFensterHaken.Sichtbar(Sender: TObject; Formular: TCustomForm);
 begin
@@ -623,7 +626,29 @@ begin
     Exit;
   KiKnopf(Formular);
   FensterAnwenden(Formular);
+  LeistenAbstand(Formular);
   KnopfleistenOhneEigenesBild(Formular);
+end;
+
+procedure SicherFokus(Control: TWinControl);
+var
+  Formular: TCustomForm;
+begin
+  if Control = nil then
+    Exit;
+  Formular := GetParentForm(Control);
+  if Formular = nil then
+    Exit;
+  if Formular.Visible and Formular.Enabled and Control.CanFocus then
+  begin
+    try
+      Control.SetFocus;
+    except
+      Formular.ActiveControl := Control;
+    end;
+  end
+  else if Control.Enabled then
+    Formular.ActiveControl := Control;
 end;
 
 procedure TFensterHaken.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -896,6 +921,42 @@ begin
   Panel.OnPaint := @Maler.Malen;
   BeschriftungLesen(Panel, True);
   Panel.Invalidate;
+end;
+
+procedure LeistenAbstand(Formular: TCustomForm);
+
+  procedure Suchen(Eltern: TWinControl);
+  var
+    i, n: Integer;
+    Knopf: Boolean;
+    Ziel: TWinControl;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[i] is TWinControl then
+        Suchen(TWinControl(Eltern.Controls[i]));
+    if not (Eltern is TPanel) then
+      Exit;
+    Knopf := False;
+    for n := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[n] is TButton then
+        Knopf := True;
+    if not Knopf then
+      Exit;
+    if (Eltern.Align <> alBottom) and (Eltern.Height > 56) then
+      Exit;
+    Ziel := Eltern;
+    if (Eltern.Align = alClient) and (Eltern.Parent is TWinControl) and
+       (TWinControl(Eltern.Parent).Align = alBottom) then
+      Ziel := TWinControl(Eltern.Parent);
+    if Ziel.Align = alBottom then
+      Ziel.BorderSpacing.Top := 8;
+  end;
+
+begin
+  if Formular <> nil then
+    Suchen(Formular);
 end;
 
 procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm);
