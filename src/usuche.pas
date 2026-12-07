@@ -52,7 +52,12 @@ type
     FEinschraenkung: string;
     FQuelle: Integer;
     FBelegart: string;
+    FNeueEinstellung: Boolean;
+    FNeueId: Int64;
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FormZeigen(Sender: TObject);
+    procedure FormZerstoeren(Sender: TObject);
+    procedure NeueEinstellungPruefen(Data: PtrInt);
     procedure KnopfKlick(Sender: TObject);
     procedure ListeKlick(Sender: TObject);
     procedure ListeDoppel(Sender: TObject);
@@ -236,6 +241,8 @@ begin
   Caption := 'Planlos';
   OnKeyDown := @FormKeyDown;
   OnClose := @FormClose;
+  OnShow := @FormZeigen;
+  OnDestroy := @FormZerstoeren;
 
   FFuss := TPanel.Create(Self);
   FFuss.Parent := Self;
@@ -357,7 +364,10 @@ begin
   if not EinstellungBereit(FQuelle, FBelegart, AktuellerBenutzer, Satz, Neu) then
     Exit(False);
   if Neu then
-    EinstellungenZeigen(Satz, DarfSqlAendern);
+  begin
+    FNeueEinstellung := True;
+    FNeueId := Satz.Id;
+  end;
   Position := poDesigned;
   if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
     SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe)
@@ -385,7 +395,56 @@ begin
   KnoepfeStellen;
   LeisteRichten(nil);
   KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
-  FokusSetzen;
+  if not FNeueEinstellung then
+    FokusSetzen;
+end;
+
+procedure TSuchfenster.FormZeigen(Sender: TObject);
+begin
+  if not FNeueEinstellung then
+    Exit;
+  FNeueEinstellung := False;
+  Application.QueueAsyncCall(@NeueEinstellungPruefen, 0);
+end;
+
+procedure TSuchfenster.FormZerstoeren(Sender: TObject);
+var
+  Fehler: string;
+begin
+  Application.RemoveAsyncCalls(Self);
+  if FNeueId > 0 then
+    EinstellungLoeschen(FNeueId, Fehler);
+end;
+
+procedure TSuchfenster.NeueEinstellungPruefen(Data: PtrInt);
+var
+  Satz: TEinstellung;
+  Fehler: string;
+  Id: Int64;
+begin
+  if csDestroying in ComponentState then
+    Exit;
+  Id := FNeueId;
+  if (Id <= 0) or not Visible then
+    Exit;
+  if not EinstellungLesen(FQuelle, FBelegart, AktuellerBenutzer, Satz) then
+    Exit;
+  if EinstellungenZeigen(Satz, DarfSqlAendern, Self) then
+  begin
+    FNeueId := 0;
+    if Satz.Filter <> '' then
+      FFilter.Text := Satz.Filter;
+    ListeLaden;
+    KnoepfeStellen;
+    KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
+    FokusSetzen;
+  end
+  else
+  begin
+    FNeueId := 0;
+    EinstellungLoeschen(Id, Fehler);
+    Close;
+  end;
 end;
 
 procedure TSuchfenster.Einstellungen;
