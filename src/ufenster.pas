@@ -26,6 +26,8 @@ procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
   const Belegart: string);
 { Setzt den Fokus nur, wenn das Fenster sichtbar und bedienbar ist. }
 procedure SicherFokus(Control: TWinControl);
+{ Beschriftung bündig zum Knopf, Bildrand rund um die Gruppe. }
+procedure KnopfgruppenRichten(Leiste: TWinControl);
 
 type
   TKiKontext = record
@@ -619,6 +621,7 @@ end;
 
 procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm); forward;
 procedure LeistenAbstand(Formular: TCustomForm); forward;
+procedure LeistenInhalt(Formular: TCustomForm); forward;
 
 procedure TFensterHaken.Sichtbar(Sender: TObject; Formular: TCustomForm);
 begin
@@ -628,6 +631,7 @@ begin
   FensterAnwenden(Formular);
   LeistenAbstand(Formular);
   KnopfleistenOhneEigenesBild(Formular);
+  LeistenInhalt(Formular);
 end;
 
 procedure SicherFokus(Control: TWinControl);
@@ -861,6 +865,241 @@ begin
       Exit;
   end;
   Result := HatKnopf;
+end;
+
+type
+  TLeistenNachzug = class(TComponent)
+  public
+    Alt: TNotifyEvent;
+    procedure Groesse(Sender: TObject);
+  end;
+
+var
+  LeisteRueckt: Boolean = False;
+
+procedure TLeistenNachzug.Groesse(Sender: TObject);
+begin
+  if LeisteRueckt then
+    Exit;
+  if Assigned(Alt) then
+    Alt(Sender);
+  if Sender is TWinControl then
+    KnopfgruppenRichten(TWinControl(Sender));
+end;
+
+procedure NachzugAn(Leiste: TWinControl);
+var
+  i: Integer;
+  Haken: TLeistenNachzug;
+begin
+  if Leiste = nil then
+    Exit;
+  for i := 0 to Leiste.ComponentCount - 1 do
+    if Leiste.Components[i] is TLeistenNachzug then
+      Exit;
+  Haken := TLeistenNachzug.Create(Leiste);
+  Haken.Alt := Leiste.OnResize;
+  Leiste.OnResize := @Haken.Groesse;
+end;
+
+procedure LeisteHoeher(Leiste: TWinControl; Need: Integer);
+var
+  Delta, AltOben, i: Integer;
+  Eltern: TWinControl;
+  Nachbar: TControl;
+  AltGroesse: TNotifyEvent;
+begin
+  if (Leiste = nil) or (Need <= Leiste.ClientHeight) then
+    Exit;
+  Delta := Need - Leiste.ClientHeight;
+  AltGroesse := Leiste.OnResize;
+  Leiste.OnResize := nil;
+  try
+    if (Leiste.Align = alClient) and (Leiste.Parent is TWinControl) and
+       (TWinControl(Leiste.Parent).Align = alBottom) then
+      TWinControl(Leiste.Parent).Height := TWinControl(Leiste.Parent).Height + Delta
+    else if Leiste.Align = alBottom then
+    begin
+      Leiste.Height := Leiste.Height + Delta;
+      if (Leiste.Parent is TWinControl) and
+         (TWinControl(Leiste.Parent).Align = alBottom) then
+        TWinControl(Leiste.Parent).Height :=
+          TWinControl(Leiste.Parent).Height + Delta;
+    end
+    else
+    begin
+      AltOben := Leiste.Top;
+      Leiste.Height := Leiste.Height + Delta;
+      Eltern := Leiste.Parent;
+      if (Eltern = nil) or not ((akBottom in Leiste.Anchors) and
+         not (akTop in Leiste.Anchors)) then
+        Exit;
+      for i := 0 to Eltern.ControlCount - 1 do
+      begin
+        Nachbar := Eltern.Controls[i];
+        if (Nachbar = Leiste) or
+           (Nachbar.Top + Nachbar.Height <> AltOben) then
+          Continue;
+        if (Nachbar.Left >= Leiste.Left + Leiste.Width) or
+           (Leiste.Left >= Nachbar.Left + Nachbar.Width) then
+          Continue;
+        if Nachbar.Height > Delta + 20 then
+          Nachbar.Height := Nachbar.Height - Delta;
+      end;
+    end;
+  finally
+    Leiste.OnResize := AltGroesse;
+  end;
+end;
+
+procedure KnopfgruppenRichten(Leiste: TWinControl);
+const
+  Rand = 5;
+  SchildHoehe = 14;
+var
+  i, j, KnopfZahl, SchildZahl, Beste, Schnitt, Links, Rechts: Integer;
+  Knoepfe: array of TButton;
+  Schilder: array of TLabel;
+  Zuordnung: array of Integer;
+  Benutzt: array of Boolean;
+  HatSchild: Boolean;
+  MinLinks, MaxRechts, FreiLinks, FreiRechts, Schub, Unten, Need: Integer;
+begin
+  if LeisteRueckt or not IstKnopfleiste(Leiste) then
+    Exit;
+  LeisteRueckt := True;
+  try
+    KnopfZahl := 0;
+    SchildZahl := 0;
+    SetLength(Knoepfe, Leiste.ControlCount);
+    SetLength(Schilder, Leiste.ControlCount);
+    for i := 0 to Leiste.ControlCount - 1 do
+      if Leiste.Controls[i] is TButton then
+      begin
+        Knoepfe[KnopfZahl] := TButton(Leiste.Controls[i]);
+        Inc(KnopfZahl);
+      end
+      else if Leiste.Controls[i] is TLabel then
+      begin
+        Schilder[SchildZahl] := TLabel(Leiste.Controls[i]);
+        Inc(SchildZahl);
+      end;
+    SetLength(Knoepfe, KnopfZahl);
+    SetLength(Schilder, SchildZahl);
+    SetLength(Zuordnung, KnopfZahl);
+    SetLength(Benutzt, SchildZahl);
+    for i := 0 to KnopfZahl - 1 do
+      Zuordnung[i] := -1;
+    for i := 0 to SchildZahl - 1 do
+      Benutzt[i] := False;
+    for i := 0 to KnopfZahl - 1 do
+    begin
+      Beste := -1;
+      Schnitt := 0;
+      for j := 0 to SchildZahl - 1 do
+      begin
+        if Benutzt[j] then
+          Continue;
+        Links := Knoepfe[i].Left;
+        if Schilder[j].Left > Links then
+          Links := Schilder[j].Left;
+        Rechts := Knoepfe[i].Left + Knoepfe[i].Width;
+        if Schilder[j].Left + Schilder[j].Width < Rechts then
+          Rechts := Schilder[j].Left + Schilder[j].Width;
+        if Rechts - Links > Schnitt then
+        begin
+          Schnitt := Rechts - Links;
+          Beste := j;
+        end;
+      end;
+      if Beste >= 0 then
+      begin
+        Zuordnung[i] := Beste;
+        Benutzt[Beste] := True;
+      end;
+    end;
+    MinLinks := Leiste.ClientWidth;
+    MaxRechts := 0;
+    for i := 0 to KnopfZahl - 1 do
+    begin
+      if Knoepfe[i].Left < MinLinks then
+        MinLinks := Knoepfe[i].Left;
+      if Knoepfe[i].Left + Knoepfe[i].Width > MaxRechts then
+        MaxRechts := Knoepfe[i].Left + Knoepfe[i].Width;
+    end;
+    if Leiste.ClientWidth >= 80 then
+    begin
+      FreiLinks := MinLinks;
+      FreiRechts := Leiste.ClientWidth - MaxRechts;
+      Schub := 0;
+      if (FreiLinks < 4) and (FreiRechts > FreiLinks) then
+        Schub := 4 - FreiLinks
+      else if (FreiRechts < 4) and (FreiLinks > FreiRechts) then
+        Schub := FreiRechts - 4;
+      if Schub > 8 then
+        Schub := 8;
+      if Schub < -8 then
+        Schub := -8;
+      for i := 0 to KnopfZahl - 1 do
+      begin
+        if Schub <> 0 then
+          Knoepfe[i].Left := Knoepfe[i].Left + Schub;
+        if Knoepfe[i].Left < 4 then
+        begin
+          Knoepfe[i].Width := Knoepfe[i].Width - (4 - Knoepfe[i].Left);
+          Knoepfe[i].Left := 4;
+        end;
+        if Knoepfe[i].Left + Knoepfe[i].Width > Leiste.ClientWidth - 4 then
+          Knoepfe[i].Width := Leiste.ClientWidth - 4 - Knoepfe[i].Left;
+        if Knoepfe[i].Width < 36 then
+          Knoepfe[i].Width := 36;
+      end;
+    end;
+    HatSchild := SchildZahl > 0;
+    Unten := 0;
+    for i := 0 to KnopfZahl - 1 do
+    begin
+      if HatSchild then
+        Knoepfe[i].Top := Rand + SchildHoehe
+      else
+        Knoepfe[i].Top := Rand;
+      if Knoepfe[i].Top + Knoepfe[i].Height > Unten then
+        Unten := Knoepfe[i].Top + Knoepfe[i].Height;
+      if Zuordnung[i] < 0 then
+        Continue;
+      j := Zuordnung[i];
+      Schilder[j].AutoSize := False;
+      Schilder[j].Anchors := (Knoepfe[i].Anchors * [akLeft, akRight]) + [akTop];
+      Schilder[j].SetBounds(Knoepfe[i].Left, Rand, Knoepfe[i].Width, SchildHoehe);
+    end;
+    Need := Unten + Rand;
+    LeisteHoeher(Leiste, Need);
+  finally
+    LeisteRueckt := False;
+  end;
+end;
+
+procedure LeistenInhalt(Formular: TCustomForm);
+
+  procedure Suchen(Eltern: TWinControl);
+  var
+    i: Integer;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[i] is TWinControl then
+        Suchen(TWinControl(Eltern.Controls[i]));
+    if IstKnopfleiste(Eltern) then
+    begin
+      NachzugAn(Eltern);
+      KnopfgruppenRichten(Eltern);
+    end;
+  end;
+
+begin
+  if Formular <> nil then
+    Suchen(Formular);
 end;
 
 procedure LeistenbildWeg(Panel: TPanel);

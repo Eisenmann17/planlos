@@ -292,6 +292,8 @@ begin
     [LabelF2, LabelF6, LabelF8]);
   Reihe(PanelKnopf, [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
     [LabelEsc, nil, nil, LabelF10]);
+  KnopfgruppenRichten(PanelZeile);
+  KnopfgruppenRichten(PanelKnopf);
 end;
 
 procedure TStuecklisteFenster.Gitter;
@@ -1012,6 +1014,10 @@ begin
   if ButtonZurueck <> nil then
     Reihe(ButtonZurueck.Parent, [ButtonZurueck, ButtonUebernehmen],
       [LabelEsc, FLabelF10]);
+  if ButtonNeu <> nil then
+    KnopfgruppenRichten(ButtonNeu.Parent);
+  if ButtonZurueck <> nil then
+    KnopfgruppenRichten(ButtonZurueck.Parent);
 end;
 
 procedure TStueckWahl.FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);

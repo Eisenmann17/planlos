@@ -1236,6 +1236,7 @@ begin
       Schilder[i].Width := Breite;
     end;
   end;
+  KnopfgruppenRichten(PanelLeiste);
 end;
 
 procedure TBelegfenster.LageSetzen;
