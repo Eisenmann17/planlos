@@ -339,10 +339,9 @@ begin
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
   Merk := MerkSuchen(Formular);
-  if (Merk.Fenster = 'artikel') or (Formular.ClassName = 'THauptfenster') then
+  if Formular.ClassName = 'THauptfenster' then
   begin
-    if Formular.ClassName = 'THauptfenster' then
-      AllgemeinZeigen;
+    AllgemeinZeigen;
     Exit;
   end;
   if Merk.Fenster = 'beleg' then
@@ -387,6 +386,8 @@ function EinstellungsTitel(const Fenster, Kontext: string): string;
 begin
   if Fenster = 'beleg' then
     Result := 'Einstellungen für Beleg'
+  else if Fenster = 'artikel' then
+    Result := 'Einstellungen für Artikel'
   else if (Fenster = 'artikelwahl') and (Kontext = '') then
     Result := 'Einstellungen für Artikel aussuchen, Stammdaten'
   else if Fenster = 'artikelwahl' then
@@ -624,6 +625,7 @@ begin
       Exit(TButton(Formular.Components[i]));
 end;
 
+procedure AuswahlFarben(Formular: TCustomForm); forward;
 procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm); forward;
 procedure LeistenAbstand(Formular: TCustomForm); forward;
 procedure LeistenInhalt(Formular: TCustomForm); forward;
@@ -637,6 +639,7 @@ begin
   LeistenAbstand(Formular);
   KnopfleistenOhneEigenesBild(Formular);
   LeistenInhalt(Formular);
+  AuswahlFarben(Formular);
 end;
 
 procedure SicherFokus(Control: TWinControl);
@@ -1380,6 +1383,98 @@ procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
       Exit;
     end;
     KnopfleisteHintergrund(Eltern, Quelle, Belegart);
+  end;
+
+begin
+  if Formular <> nil then
+    Suchen(Formular);
+end;
+
+type
+  TAuswahlMaler = class(TComponent)
+  public
+    AltZeichnen: TOnPrepareCanvasEvent;
+    AltBetreten: TNotifyEvent;
+    AltVerlassen: TNotifyEvent;
+    procedure Zeichnen(Sender: TObject; aCol, aRow: Integer; aState: TGridDrawState);
+    procedure Betreten(Sender: TObject);
+    procedure Verlassen(Sender: TObject);
+  end;
+
+procedure TAuswahlMaler.Zeichnen(Sender: TObject; aCol, aRow: Integer;
+  aState: TGridDrawState);
+var
+  Grid: TCustomGrid;
+begin
+  if Assigned(AltZeichnen) then
+    AltZeichnen(Sender, aCol, aRow, aState);
+  if (not (Sender is TCustomGrid)) or (gdFixed in aState) or
+     not (gdSelected in aState) then
+    Exit;
+  Grid := TCustomGrid(Sender);
+  if Grid.Focused then
+  begin
+    Grid.Canvas.Brush.Color := clHighlight;
+    Grid.Canvas.Font.Color := clHighlightText;
+  end
+  else
+  begin
+    Grid.Canvas.Brush.Color := $00E6E6E6;
+    Grid.Canvas.Font.Color := clWindowText;
+  end;
+end;
+
+procedure TAuswahlMaler.Betreten(Sender: TObject);
+var
+  Formular: TCustomForm;
+  i: Integer;
+begin
+  if Assigned(AltBetreten) then
+    AltBetreten(Sender);
+  if not (Sender is TControl) then
+    Exit;
+  Formular := GetParentForm(TControl(Sender));
+  if Formular = nil then
+    Exit;
+  for i := 0 to Formular.ComponentCount - 1 do
+    if Formular.Components[i] is TCustomGrid then
+      TCustomGrid(Formular.Components[i]).Invalidate;
+end;
+
+procedure TAuswahlMaler.Verlassen(Sender: TObject);
+begin
+  if Assigned(AltVerlassen) then
+    AltVerlassen(Sender);
+  if Sender is TCustomGrid then
+    TCustomGrid(Sender).Invalidate;
+end;
+
+procedure AuswahlFarben(Formular: TCustomForm);
+
+  procedure Suchen(Eltern: TWinControl);
+  var
+    i: Integer;
+    Grid: TCustomDrawGrid;
+    Maler: TAuswahlMaler;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[i] is TWinControl then
+        Suchen(TWinControl(Eltern.Controls[i]));
+    if not (Eltern is TCustomDrawGrid) then
+      Exit;
+    Grid := TCustomDrawGrid(Eltern);
+    for i := 0 to Grid.ComponentCount - 1 do
+      if Grid.Components[i] is TAuswahlMaler then
+        Exit;
+    Maler := TAuswahlMaler.Create(Grid);
+    Maler.AltZeichnen := Grid.OnPrepareCanvas;
+    Maler.AltBetreten := Grid.OnEnter;
+    Maler.AltVerlassen := Grid.OnExit;
+    Grid.OnPrepareCanvas := @Maler.Zeichnen;
+    Grid.OnEnter := @Maler.Betreten;
+    Grid.OnExit := @Maler.Verlassen;
   end;
 
 begin

@@ -54,6 +54,7 @@ type
     procedure ZelleWaehlen(Sender: TObject; aCol, aRow: Integer;
       var CanSelect: Boolean);
     procedure EinheitWaehlen;
+    procedure EinheitFeld(Sender: TObject);
   private
     FId: Int64;
     FGruppe: string;
@@ -242,6 +243,9 @@ begin
   GridZeilen.ColWidths[5] := 64;
   GridZeilen.ColWidths[6] := 70;
   GridZeilen.OnSelectCell := @ZelleWaehlen;
+  EditEinheit.OnDblClick := @EinheitFeld;
+  if LabelEinheit <> nil then
+    LabelEinheit.OnClick := @EinheitFeld;
   ButtonHoch.ParentFont := False;
   ButtonHoch.Font.Height := -16;
   ButtonHoch.Font.Style := [fsBold];
@@ -586,12 +590,34 @@ begin
     GridZeilen.Options := GridZeilen.Options - [goEditing];
 end;
 
+procedure TStuecklisteFenster.EinheitFeld(Sender: TObject);
+begin
+  if EditEinheit <> nil then
+    SicherFokus(EditEinheit);
+  if ActiveControl <> EditEinheit then
+    Exit;
+  EinheitWaehlen;
+end;
+
 procedure TStuecklisteFenster.EinheitWaehlen;
 var
   Id: Int64;
   Einheitsname: string;
   Zeile: Integer;
 begin
+  if ActiveControl = EditEinheit then
+  begin
+    Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
+    if Id <= 0 then
+      Exit;
+    if PlanlosDB = nil then
+      Exit;
+    Einheitsname := PlanlosDB.Skalar(
+      'SELECT bezeichnung FROM einheit WHERE id = ' + IntToStr(Id));
+    if Einheitsname <> '' then
+      EditEinheit.Text := Einheitsname;
+    Exit;
+  end;
   if (ActiveControl <> GridZeilen) or (GridZeilen.Col <> 2) then
     Exit;
   Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);

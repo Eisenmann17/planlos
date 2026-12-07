@@ -938,6 +938,11 @@ begin
     Artikeltext := FZeilen[Index].ArtikelName
   else
     Artikeltext := FZeilen[Index].Text;
+  if (FZeilen[Index].StuecklisteId > 0) or
+     (Length(FZeilen[Index].Unterzeilen) > 0) then
+    Artikeltext := 'Stückliste: ' + Artikeltext
+  else if FZeilen[Index].ArtikelId > 0 then
+    Artikeltext := 'Artikel: ' + Artikeltext;
   GridPos.Cells[CArtikel, Daten] := Artikeltext;
   GridPos.Cells[CMenge, Daten] := MilliAlsText(FZeilen[Index].MengeMilli);
   GridPos.Cells[CEinheit, Daten] := FZeilen[Index].Einheit;
@@ -1034,7 +1039,14 @@ begin
   Zahl := Trim(GridPos.Cells[Spalte, Index + 1]);
   case Spalte of
     CGruppe: FZeilen[Index].Gruppe := Zahl;
-    CArtikel: FZeilen[Index].ArtikelName := Zahl;
+    CArtikel:
+      begin
+        if Copy(Zahl, 1, 12) = 'Stückliste: ' then
+          Delete(Zahl, 1, 12)
+        else if Copy(Zahl, 1, 9) = 'Artikel: ' then
+          Delete(Zahl, 1, 9);
+        FZeilen[Index].ArtikelName := Zahl;
+      end;
     CSumme: ;
     CMenge:
       if MilliAusText(Zahl, Milli) then
@@ -1723,7 +1735,12 @@ begin
     Exit;
   end;
   if gdSelected in aState then
-    GridPos.Canvas.Brush.Color := clHighlight
+  begin
+    if GridPos.Focused then
+      GridPos.Canvas.Brush.Color := clHighlight
+    else
+      GridPos.Canvas.Brush.Color := $00E6E6E6;
+  end
   else
     GridPos.Canvas.Brush.Color := clWindow;
   GridPos.Canvas.FillRect(aRect);
@@ -1748,7 +1765,7 @@ begin
     Exit;
   if FZeilen[Index].Optional then
     GridPos.Canvas.Font.Style := [fsItalic];
-  if gdSelected in aState then
+  if (gdSelected in aState) and GridPos.Focused then
     GridPos.Canvas.Font.Color := clHighlightText
   else if FZeilen[Index].Optional then
     GridPos.Canvas.Font.Color := clGrayText
@@ -1798,6 +1815,37 @@ begin
   SummenZeigen;
 end;
 
+procedure HinweisZeigen(const Text: string);
+var
+  Form: TForm;
+  Anzeige: TLabel;
+  Knopf: TButton;
+begin
+  Form := TForm.CreateNew(nil);
+  try
+    Form.Caption := 'Planlos';
+    Form.BorderStyle := bsDialog;
+    Form.Position := poScreenCenter;
+    Form.ClientWidth := 480;
+    Form.ClientHeight := 150;
+    Anzeige := TLabel.Create(Form);
+    Anzeige.Parent := Form;
+    Anzeige.SetBounds(16, 16, 448, 80);
+    Anzeige.AutoSize := False;
+    Anzeige.WordWrap := True;
+    Anzeige.Caption := Text;
+    Knopf := TButton.Create(Form);
+    Knopf.Parent := Form;
+    Knopf.SetBounds(190, 108, 100, 28);
+    Knopf.Caption := 'OK';
+    Knopf.ModalResult := mrOk;
+    Knopf.Default := True;
+    Form.ShowModal;
+  finally
+    Form.Free;
+  end;
+end;
+
 procedure TBelegfenster.AendernKlick(Sender: TObject);
 var
   Index: Integer;
@@ -1806,17 +1854,23 @@ begin
   Index := Gewaehlt;
   if Index < 0 then
   begin
-    ShowMessage('Bitte zuerst eine Position auswählen.');
+    HinweisZeigen('Bitte zuerst eine Position auswählen.');
+    Exit;
+  end;
+  if (FZeilen[Index].StuecklisteId > 0) or
+     (Length(FZeilen[Index].Unterzeilen) > 0) then
+  begin
+    StueckAendern(nil);
     Exit;
   end;
   if FZeilen[Index].ArtikelId <= 0 then
   begin
-    ShowMessage('Zu dieser Position gibt es keinen Artikel in den Stammdaten.');
+    HinweisZeigen('Zu dieser Position gibt es keinen Artikel in den Stammdaten.');
     Exit;
   end;
   if not AktionZulaessig('maske', 'artikel', 'aendern', Meldung) then
   begin
-    ShowMessage(Meldung);
+    HinweisZeigen(Meldung);
     Exit;
   end;
   ArtikelBearbeiten(FZeilen[Index].ArtikelId);
