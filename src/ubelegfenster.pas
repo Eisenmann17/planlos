@@ -1178,7 +1178,7 @@ procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
 var
   Knopfe: array[0..16] of TButton;
   Schilder: array[0..16] of TLabel;
-  Anzahl, i, Rest, Slot, Breite, Links: Integer;
+  Anzahl, i, Rest, Slot, Breite, Links, SpeichernLinks: Integer;
 
   procedure Dazu(Knopf: TButton; Schild: TLabel);
   begin
@@ -1192,13 +1192,10 @@ var
 begin
   if (PanelLeiste = nil) or (ButtonSpeichern = nil) then
     Exit;
-  ButtonSpeichern.Anchors := [akTop];
-  LabelF10.Anchors := [akTop];
-  ButtonSpeichern.Width := 92;
-  ButtonSpeichern.Left := PanelLeiste.ClientWidth - ButtonSpeichern.Width - 4;
-  ButtonSpeichern.Top := 16;
-  LabelF10.Left := ButtonSpeichern.Left;
-  LabelF10.Width := ButtonSpeichern.Width;
+  SpeichernLinks := PanelLeiste.ClientWidth - PanelLeiste.Scale96ToForm(92) -
+    PanelLeiste.Scale96ToForm(5);
+  TastenknopfPlatz(ButtonSpeichern, LabelF10, SpeichernLinks,
+    PanelLeiste.Scale96ToForm(92));
   Anzahl := 0;
   Dazu(ButtonAbbrechen, LabelEsc);
   Dazu(ButtonNeu, LabelF2);
@@ -1211,7 +1208,7 @@ begin
     Dazu(FFolge[i], nil);
   if Anzahl = 0 then
     Exit;
-  Rest := ButtonSpeichern.Left - 4;
+  Rest := SpeichernLinks - PanelLeiste.Scale96ToForm(4);
   if Rest < Anzahl * 36 then
     Rest := Anzahl * 36;
   Slot := Rest div Anzahl;
@@ -1225,16 +1222,7 @@ begin
     Links := i * Slot + (Slot - Breite) div 2;
     if Links < 0 then
       Links := 0;
-    Knopfe[i].Anchors := [akTop];
-    Knopfe[i].Width := Breite;
-    Knopfe[i].Left := Links;
-    Knopfe[i].Top := 16;
-    if Schilder[i] <> nil then
-    begin
-      Schilder[i].Anchors := [akTop];
-      Schilder[i].Left := Links;
-      Schilder[i].Width := Breite;
-    end;
+    TastenknopfPlatz(Knopfe[i], Schilder[i], Links, Breite);
   end;
   KnopfgruppenRichten(PanelLeiste);
 end;

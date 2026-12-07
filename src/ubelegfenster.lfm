@@ -395,6 +395,7 @@ object Belegfenster: TBelegfenster
     end
   end
   object PanelLeiste: TPanel
+    Tag = 2410
     Left = 0
     Height = 40
     Top = 620

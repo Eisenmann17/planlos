@@ -64,6 +64,7 @@ object GrafikFenster: TGrafikFenster
     OnClick = LoeschenKlick
   end
   object PanelKnopf: TPanel
+    Tag = 2410
     Left = 0
     Height = 40
     Top = 320

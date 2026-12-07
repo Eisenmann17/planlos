@@ -645,13 +645,13 @@ begin
   for i := 0 to 3 do
     if Sichtbar[i] then
     begin
-      Schilder[i].SetBounds(Links, 0, Breite, 14);
-      Knoepfe[i].SetBounds(Links, 16, Breite, 22);
+      TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite);
       Links := Links + Breite + Luecke;
     end;
   ButtonGruppen.SetBounds(8, 16, PanelGruppeKnopf.ClientWidth - 16, 22);
   KnopfgruppenRichten(PanelArtikelKnopf);
-  KnopfgruppenRichten(PanelGruppeKnopf);
+  if PanelKnopf <> nil then
+    KnopfgruppenRichten(PanelKnopf);
 end;
 
 procedure TArtikelWahl.FormKeyDown(Sender: TObject; var Key: Word;

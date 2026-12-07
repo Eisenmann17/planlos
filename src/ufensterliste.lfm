@@ -34,6 +34,7 @@ object Fensterliste: TFensterliste
     OnDblClick = AendernKlick
   end
   object PanelKnopf: TPanel
+    Tag = 2410
     Left = 0
     Height = 40
     Top = 380

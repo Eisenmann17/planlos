@@ -16,6 +16,7 @@ object StuecklisteFenster: TStuecklisteFenster
   OnKeyDown = FormKeyDown
   OnShow = FormZeigen
   object PanelKnopf: TPanel
+    Tag = 2410
     Left = 0
     Height = 40
     Top = 480
@@ -71,6 +72,7 @@ object StuecklisteFenster: TStuecklisteFenster
     end
   end
   object PanelZeile: TPanel
+    Tag = 2410
     Left = 0
     Height = 40
     Top = 440

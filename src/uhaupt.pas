@@ -782,12 +782,11 @@ begin
     Links := i * Slot + (Slot - Knoepfe[i].Width) div 2;
     if Links < i * Slot then
       Links := i * Slot;
-    Knoepfe[i].Left := Links;
-    Schilder[i].Left := Links;
-    Schilder[i].Width := Knoepfe[i].Width;
+    TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Knoepfe[i].Width);
   end;
   KnopfgruppenRichten(PanelFunktion);
-  KnopfgruppenRichten(PanelEnde);
+  if PanelEnde <> nil then
+    KnopfgruppenRichten(PanelEnde);
 end;
 
 procedure THauptfenster.KnoepfeStellen;

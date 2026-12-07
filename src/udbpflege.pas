@@ -317,6 +317,7 @@ begin
   Unten.Align := alBottom;
   Unten.Height := 40;
   Unten.BevelOuter := bvNone;
+  TastenleisteKennzeichnen(Unten);
   Esc := TLabel.Create(Self);
   Esc.Parent := Unten;
   Esc.Caption := 'ESC';
