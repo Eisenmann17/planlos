@@ -147,8 +147,8 @@ object StuecklisteFenster: TStuecklisteFenster
       Left = 256
       Height = 22
       Top = 16
-      Width = 128
-      Caption = '↑ nach oben'
+      Width = 92
+      Caption = 'nach oben'
       OnClick = HochKlick
       TabOrder = 3
     end
@@ -156,8 +156,8 @@ object StuecklisteFenster: TStuecklisteFenster
       Left = 392
       Height = 22
       Top = 16
-      Width = 136
-      Caption = '↓ nach unten'
+      Width = 92
+      Caption = 'nach unten'
       OnClick = RunterKlick
       TabOrder = 4
     end

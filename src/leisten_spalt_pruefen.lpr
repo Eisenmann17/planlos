@@ -9,7 +9,8 @@ program leisten_spalt_pruefen;
 {$codepage UTF8}
 
 uses
-  Interfaces, Forms, Controls, StdCtrls, ExtCtrls, Graphics, SysUtils, ufenster;
+  Interfaces, Forms, Controls, StdCtrls, ExtCtrls, Graphics, SysUtils, ufenster,
+  ustuecklistefenster;
 
 type
   TMaler = class
@@ -48,12 +49,44 @@ end;
 
 var
   Form: TForm;
-  Leiste: TPanel;
+  Leiste, Oben: TPanel;
   Maler: TMaler;
   Bild: TBitmap;
   Png: TPortableNetworkGraphic;
   Datei: string;
-  i: Integer;
+  i, Luecke: Integer;
+  Stueck: TStuecklisteFenster;
+  Farbe: TColor;
+
+procedure BildSpeichern(Ziel: TForm; const Name: string);
+begin
+  Datei := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + Name;
+  Bild := Ziel.GetFormImage;
+  Png := TPortableNetworkGraphic.Create;
+  try
+    Png.Assign(Bild);
+    Png.SaveToFile(Datei);
+    WriteLn('Bild: ', Datei);
+  finally
+    Png.Free;
+    Bild.Free;
+  end;
+end;
+
+function Leistenfarbe(Ziel: TForm; X, Y: Integer): TColor;
+var
+  Aufnahme: TBitmap;
+begin
+  Aufnahme := Ziel.GetFormImage;
+  try
+    if (X < 0) or (Y < 0) or (X >= Aufnahme.Width) or (Y >= Aufnahme.Height) then
+      Result := clNone
+    else
+      Result := Aufnahme.Canvas.Pixels[X, Y];
+  finally
+    Aufnahme.Free;
+  end;
+end;
 begin
   Application.Initialize;
   Application.Scaled := True;
@@ -70,6 +103,15 @@ begin
     Leiste.Height := 40;
     Leiste.OnPaint := @Maler.Malen;
     TastenleisteKennzeichnen(Leiste);
+    Oben := TPanel.Create(Form);
+    Oben.Parent := Form;
+    Oben.Align := alBottom;
+    Oben.BevelOuter := bvNone;
+    Oben.Height := 40;
+    Oben.OnPaint := @Maler.Malen;
+    TastenleisteKennzeichnen(Oben);
+    Paar(Oben, 'F2', 8, 72, False);
+    Paar(Oben, 'F6', 88, 72, False);
     Paar(Leiste, 'ESC', 8, 84, False);
     Paar(Leiste, 'F4', 112, 84, False);
     Paar(Leiste, 'Return', 220, 92, True);
@@ -79,7 +121,13 @@ begin
     Form.Width := 560;
     Application.ProcessMessages;
     KnopfgruppenRichten(Leiste);
+    KnopfgruppenRichten(Oben);
     Application.ProcessMessages;
+    if Leiste.Top >= Oben.Top + Oben.Height then
+      Luecke := Leiste.Top - (Oben.Top + Oben.Height)
+    else
+      Luecke := Oben.Top - (Leiste.Top + Leiste.Height);
+    WriteLn('Leistenluecke=', Luecke, ' leiste=', Leiste.Top, ' oben=', Oben.Top);
     for i := 0 to Leiste.ControlCount - 1 do
       if Leiste.Controls[i] is TButton then
         WriteLn(Format('Knopf %s Top=%d Height=%d Left=%d Width=%d',
@@ -96,24 +144,78 @@ begin
       gespeichert ist. Für das Prüfbild kommt es danach wieder hin,
       damit der Spalt die Leiste zeigt. }
     Leiste.OnPaint := @Maler.Malen;
+    Oben.OnPaint := @Maler.Malen;
     Leiste.Invalidate;
+    Oben.Invalidate;
     Application.ProcessMessages;
-    Datei := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
-      'leisten-spalt.png';
-    Bild := Form.GetFormImage;
-    Png := TPortableNetworkGraphic.Create;
-    try
-      Png.Assign(Bild);
-      Png.SaveToFile(Datei);
-      WriteLn('Bild: ', Datei);
-    finally
-      Png.Free;
-      Bild.Free;
+    BildSpeichern(Form, 'leisten-spalt.png');
+    Farbe := Leistenfarbe(Form, 2, Oben.Top + Oben.Height - 1);
+    WriteLn('Farbe oben=', Red(Farbe), ',', Green(Farbe), ',', Blue(Farbe));
+    if (Abs(Red(Farbe) - 0) > 20) or (Abs(Green(Farbe) - 130) > 30) or
+       (Abs(Blue(Farbe) - 132) > 30) then
+    begin
+      WriteLn('Die obere Leiste zeigt nicht die Leistenfarbe.');
+      Halt(1);
     end;
-    if not LeistenSpaltOk(Leiste) then
+    Farbe := Leistenfarbe(Form, 2, Leiste.Top);
+    WriteLn('Farbe unten=', Red(Farbe), ',', Green(Farbe), ',', Blue(Farbe));
+    if (Abs(Red(Farbe) - 0) > 20) or (Abs(Green(Farbe) - 130) > 30) or
+       (Abs(Blue(Farbe) - 132) > 30) then
+    begin
+      WriteLn('Zwischen den Leisten liegt keine Leiste.');
+      Halt(1);
+    end;
+    if not LeistenSpaltOk(Leiste) or not LeistenSpaltOk(Oben) or (Luecke <> 0) then
     begin
       WriteLn('Der Spalt zwischen Beschriftung und Knopf fehlt.');
       Halt(1);
+    end;
+    Stueck := TStuecklisteFenster.Create(Application);
+    try
+      Stueck.Show;
+      Application.ProcessMessages;
+      Stueck.Width := 760;
+      Application.ProcessMessages;
+      WriteLn(Format('Abbrechen Top=%d Width=%d',
+        [Stueck.ButtonAbbrechen.Top, Stueck.ButtonAbbrechen.Width]));
+      WriteLn(Format('Hoch Top=%d Width=%d Caption=%s',
+        [Stueck.ButtonHoch.Top, Stueck.ButtonHoch.Width, Stueck.ButtonHoch.Caption]));
+      WriteLn(Format('Runter Top=%d Width=%d Caption=%s',
+        [Stueck.ButtonRunter.Top, Stueck.ButtonRunter.Width,
+         Stueck.ButtonRunter.Caption]));
+      Luecke := Stueck.PanelKnopf.Top -
+        (Stueck.PanelZeile.Top + Stueck.PanelZeile.Height);
+      WriteLn('Stueckluecke=', Luecke,
+        ' AbstandOben=', Stueck.PanelZeile.BorderSpacing.Top,
+        ' AbstandUnten=', Stueck.PanelKnopf.BorderSpacing.Top);
+      if (Stueck.PanelZeile.BorderSpacing.Top < 1) or
+         (Stueck.PanelKnopf.BorderSpacing.Top <> 0) then
+      begin
+        WriteLn('Der Abstand über der oberen Leiste oder zwischen den Leisten stimmt nicht.');
+        Halt(1);
+      end;
+      Stueck.PanelZeile.OnPaint := @Maler.Malen;
+      Stueck.PanelKnopf.OnPaint := @Maler.Malen;
+      Stueck.PanelZeile.Invalidate;
+      Stueck.PanelKnopf.Invalidate;
+      Application.ProcessMessages;
+      BildSpeichern(Stueck, 'stueckliste-leisten.png');
+      if (Stueck.ButtonHoch.Top <> Stueck.ButtonAbbrechen.Top) or
+         (Stueck.ButtonRunter.Top <> Stueck.ButtonAbbrechen.Top) or
+         (Abs(Stueck.ButtonHoch.Width - Stueck.ButtonAbbrechen.Width) > 1) or
+         (Abs(Stueck.ButtonRunter.Width - Stueck.ButtonAbbrechen.Width) > 1) or
+         (Luecke <> 0) or
+         (Stueck.ButtonHoch.Caption <> 'nach oben') or
+         (Stueck.ButtonRunter.Caption <> 'nach unten') or
+         (fsBold in Stueck.ButtonHoch.Font.Style) or
+         not LeistenSpaltOk(Stueck.PanelKnopf) or
+         not LeistenSpaltOk(Stueck.PanelZeile) then
+      begin
+        WriteLn('Die Stückliste-Leisten stimmen nicht.');
+        Halt(1);
+      end;
+    finally
+      Stueck.Free;
     end;
     WriteLn('OK');
   finally

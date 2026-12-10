@@ -53,7 +53,7 @@ function KiLetzterKontext: TKiKontext;
 implementation
 
 uses
-  LCLType, Dialogs, Graphics, ExtCtrls, ubenutzer, udatenbank, ueinstellung,
+  LCLType, Dialogs, Graphics, ExtCtrls, Types, ubenutzer, udatenbank, ueinstellung,
   ufensterdaten,
   {$IFDEF MSWINDOWS}
   dynlibs,
@@ -786,6 +786,9 @@ begin
   MerkWeg(Formular);
 end;
 
+function NachbarLeiste(Leiste: TPanel; NachUnten: Boolean): TPanel; forward;
+procedure LeistenStapel(Formular: TCustomForm); forward;
+
 type
   TLeistenMaler = class(TComponent)
   public
@@ -841,7 +844,15 @@ begin
   end
   else
   begin
+    { Liegt direkt darunter eine weitere Leiste, läuft das Bild
+      ohne Sprung in sie hinein. }
     Y := 0;
+    if NachbarLeiste(Leiste, True) <> nil then
+    begin
+      Y := Leiste.ClientHeight mod Hoehe;
+      if Y <> 0 then
+        Y := Y - Hoehe;
+    end;
     while Y < Leiste.ClientHeight do
     begin
       X := 0;
@@ -1309,6 +1320,7 @@ begin
         end;
       PaarFest(Leiste, Knopf, Schild, Knopf.Left, Knopf.Width);
     end;
+    LeistenStapel(GetParentForm(Leiste));
   finally
     LeisteRueckt := False;
   end;
@@ -1511,6 +1523,103 @@ begin
   Panel.Invalidate;
 end;
 
+function Flaeche(Control: TControl): TRect;
+var
+  Ecke: TPoint;
+begin
+  Ecke := Control.ClientToScreen(Point(0, 0));
+  Result := Rect(Ecke.X, Ecke.Y, Ecke.X + Control.Width, Ecke.Y + Control.Height);
+end;
+
+function NachbarLeiste(Leiste: TPanel; NachUnten: Boolean): TPanel;
+var
+  Formular: TCustomForm;
+  Beste: TPanel;
+  BesteLuecke: Integer;
+
+  procedure Betrachten(Eltern: TWinControl);
+  var
+    i, Luecke, Schnitt, Schmal, Links, Rechts: Integer;
+    Hier, Dort: TRect;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+    begin
+      if Eltern.Controls[i] is TWinControl then
+        Betrachten(TWinControl(Eltern.Controls[i]));
+      if (Eltern.Controls[i] = Leiste) or not (Eltern.Controls[i] is TPanel) or
+         not IstTastenleiste(TWinControl(Eltern.Controls[i])) or
+         not TWinControl(Eltern.Controls[i]).HandleAllocated then
+        Continue;
+      Hier := Flaeche(Leiste);
+      Dort := Flaeche(Eltern.Controls[i]);
+      if NachUnten then
+        Luecke := Dort.Top - Hier.Bottom
+      else
+        Luecke := Hier.Top - Dort.Bottom;
+      Links := Hier.Left;
+      if Dort.Left > Links then
+        Links := Dort.Left;
+      Rechts := Hier.Right;
+      if Dort.Right < Rechts then
+        Rechts := Dort.Right;
+      Schnitt := Rechts - Links;
+      Schmal := Hier.Right - Hier.Left;
+      if Dort.Right - Dort.Left < Schmal then
+        Schmal := Dort.Right - Dort.Left;
+      if (Luecke < 0) or (Luecke > 24) or (Schmal < 8) or (Schnitt * 2 < Schmal) then
+        Continue;
+      if (Beste = nil) or (Luecke < BesteLuecke) then
+      begin
+        Beste := TPanel(Eltern.Controls[i]);
+        BesteLuecke := Luecke;
+      end;
+    end;
+  end;
+
+begin
+  Result := nil;
+  if (Leiste = nil) or not Leiste.HandleAllocated then
+    Exit;
+  Formular := GetParentForm(Leiste);
+  if Formular = nil then
+    Exit;
+  Beste := nil;
+  BesteLuecke := 25;
+  Betrachten(Formular);
+  Result := Beste;
+end;
+
+procedure LeistenStapel(Formular: TCustomForm);
+
+  procedure Suchen(Eltern: TWinControl);
+  var
+    i: Integer;
+    Ziel: TWinControl;
+  begin
+    if Eltern = nil then
+      Exit;
+    for i := 0 to Eltern.ControlCount - 1 do
+      if Eltern.Controls[i] is TWinControl then
+        Suchen(TWinControl(Eltern.Controls[i]));
+    if not (Eltern is TPanel) or not IstTastenleiste(Eltern) then
+      Exit;
+    if NachbarLeiste(TPanel(Eltern), False) = nil then
+      Exit;
+    Ziel := Eltern;
+    if (Eltern.Align = alClient) and (Eltern.Parent is TWinControl) and
+       (TWinControl(Eltern.Parent).Align = alBottom) then
+      Ziel := TWinControl(Eltern.Parent);
+    if (Ziel.Align = alBottom) and (Ziel.BorderSpacing.Top <> 0) then
+      Ziel.BorderSpacing.Top := 0;
+  end;
+
+begin
+  if Formular <> nil then
+    Suchen(Formular);
+end;
+
 procedure LeistenAbstand(Formular: TCustomForm);
 
   procedure Suchen(Eltern: TWinControl);
@@ -1534,8 +1643,15 @@ procedure LeistenAbstand(Formular: TCustomForm);
   end;
 
 begin
-  if Formular <> nil then
+  if Formular = nil then
+    Exit;
+  Formular.DisableAlign;
+  try
     Suchen(Formular);
+  finally
+    Formular.EnableAlign;
+  end;
+  LeistenStapel(Formular);
 end;
 
 procedure KnopfleistenOhneEigenesBild(Formular: TCustomForm);
