@@ -52,6 +52,23 @@ jobs:
           & $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw "Die Schema-Prüfung ist fehlgeschlagen." }
 
+      - name: Spalt prüfen
+        shell: pwsh
+        run: |
+          lazbuild --cpu=x86_64 --os=win64 src\leisten_spalt_pruefen.lpi
+          $exe = "bin\leisten_spalt_pruefen.exe"
+          if (-not (Test-Path $exe)) { throw "leisten_spalt_pruefen.exe fehlt." }
+          & $exe
+          if ($LASTEXITCODE -ne 0) { throw "Der Spalt zwischen Beschriftung und Knopf fehlt." }
+
+      - name: Spaltbild ablegen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leisten-spalt
+          path: bin/leisten-spalt.png
+          if-no-files-found: ignore
+
       - name: ZIP packen
         shell: pwsh
         run: |

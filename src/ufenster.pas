@@ -33,6 +33,8 @@ procedure TastenleisteKennzeichnen(Leiste: TWinControl);
 { Legt Beschriftung und Knopf in eine gemeinsame Gruppe und setzt sie. }
 procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
 procedure KnopfgruppenRichten(Leiste: TWinControl);
+{ Wahr, wenn jede Beschriftung und ihr Knopf den Spalt wirklich haben. }
+function LeistenSpaltOk(Leiste: TWinControl): Boolean;
 { Titelleistenfarbe aus Allgemein auf alle offenen Fenster legen. }
 procedure TitelleistenAktualisieren;
 { Nach OK im Einstellfenster. Programmweite Werte gelten in allen Fenstern. }
@@ -1037,72 +1039,91 @@ begin
       Exit(TLabel(Gruppe.Controls[i]));
 end;
 
-procedure GruppeFaerben(Gruppe: TTastengruppe);
-begin
-  { Die Gruppe deckt nichts ab. Im Spalt scheint das Leistenbild durch. }
-  Gruppe.BevelOuter := bvNone;
-  Gruppe.BevelInner := bvNone;
-  Gruppe.Caption := '';
-  Gruppe.ParentBackground := True;
-  Gruppe.ParentColor := True;
-end;
-
-function SchildFarbe(Gruppe: TTastengruppe): TColor;
-begin
-  if (Gruppe.Parent is TPanel) and Assigned(TPanel(Gruppe.Parent).OnPaint) then
-    Result := clWhite
-  else
-    Result := clBtnFace;
-end;
-
-procedure GruppeFuellen(Gruppe: TTastengruppe; Knopf: TButton; Schild: TLabel);
+procedure VerankerungLoesen(Steuerung: TControl);
 var
-  SchildH, KnopfH, Spalt, Breite: Integer;
+  Seite: TAnchorKind;
 begin
-  { Align lässt den Knopf auf Windows in den Spalt wachsen. Deshalb stehen
-    Beschriftung und Knopf fest in Pixeln. }
-  SchildH := LeistenPx(Gruppe, 14);
-  KnopfH := Knopf.Height;
-  if KnopfH < LeistenPx(Gruppe, 18) then
-    KnopfH := LeistenPx(Gruppe, 22);
-  Spalt := LeistenPx(Gruppe, 2);
-  GruppeFaerben(Gruppe);
-  Breite := Gruppe.ClientWidth;
-  if Breite < 1 then
-    Breite := Gruppe.Width;
-  if Schild <> nil then
+  if Steuerung = nil then
+    Exit;
+  Steuerung.Align := alNone;
+  Steuerung.AutoSize := False;
+  Steuerung.Anchors := [akLeft, akTop];
+  for Seite := Low(TAnchorKind) to High(TAnchorKind) do
+    Steuerung.AnchorSide[Seite].Control := nil;
+end;
+
+procedure GruppeWeg(Knopf: TButton; Schild: TLabel; Leiste: TWinControl);
+var
+  Gruppe: TWinControl;
+begin
+  if (Knopf <> nil) and (Knopf.Parent is TTastengruppe) then
   begin
-    Schild.Parent := Gruppe;
-    Schild.Align := alNone;
-    Schild.AutoSize := False;
-    Schild.Anchors := [akLeft, akTop];
-    Schild.Alignment := taCenter;
-    Schild.Layout := tlCenter;
-    Schild.Transparent := False;
-    Schild.ParentColor := False;
-    Schild.Color := SchildFarbe(Gruppe);
-    Schild.BorderSpacing.Left := 0;
-    Schild.BorderSpacing.Right := 0;
-    Schild.BorderSpacing.Top := 0;
-    Schild.BorderSpacing.Bottom := 0;
-    Schild.SetBounds(0, 0, Breite, SchildH);
+    Gruppe := Knopf.Parent;
+    Knopf.Parent := Leiste;
+    if (Schild <> nil) and (Schild.Parent = Gruppe) then
+      Schild.Parent := Leiste;
+    Gruppe.Visible := False;
+    Gruppe.Free;
   end;
-  Knopf.Parent := Gruppe;
-  Knopf.Align := alNone;
-  Knopf.AutoSize := False;
-  Knopf.Anchors := [akLeft, akTop];
-  Knopf.BorderSpacing.Left := 0;
-  Knopf.BorderSpacing.Right := 0;
-  Knopf.BorderSpacing.Top := 0;
-  Knopf.BorderSpacing.Bottom := 0;
+  if (Knopf <> nil) and (Leiste <> nil) and (Knopf.Parent <> Leiste) then
+    Knopf.Parent := Leiste;
+  if (Schild <> nil) and (Leiste <> nil) and (Schild.Parent <> Leiste) then
+    Schild.Parent := Leiste;
+end;
+
+procedure PaarFest(Leiste: TWinControl; Knopf: TButton; Schild: TLabel;
+  Links, Breite: Integer);
+var
+  Rand, SchildH, KnopfH, Spalt, Oben: Integer;
+begin
+  if (Leiste = nil) or (Knopf = nil) then
+    Exit;
+  Rand := LeistenPx(Leiste, 5);
+  SchildH := LeistenPx(Leiste, 14);
+  Spalt := LeistenPx(Leiste, 3);
+  KnopfH := Knopf.Height;
+  if KnopfH < LeistenPx(Leiste, 18) then
+    KnopfH := LeistenPx(Leiste, 22);
+  GruppeWeg(Knopf, Schild, Leiste);
+  Leiste.DisableAlign;
+  try
+    VerankerungLoesen(Knopf);
+    Knopf.BorderSpacing.Left := 0;
+    Knopf.BorderSpacing.Right := 0;
+    Knopf.BorderSpacing.Top := 0;
+    Knopf.BorderSpacing.Bottom := 0;
+    if Schild <> nil then
+    begin
+      VerankerungLoesen(Schild);
+      Schild.Alignment := taCenter;
+      Schild.Layout := tlCenter;
+      Schild.Transparent := False;
+      Schild.ParentColor := False;
+      Schild.BorderSpacing.Left := 0;
+      Schild.BorderSpacing.Right := 0;
+      Schild.BorderSpacing.Top := 0;
+      Schild.BorderSpacing.Bottom := 0;
+      if (Leiste is TPanel) and Assigned(TPanel(Leiste).OnPaint) then
+        Schild.Color := clWhite
+      else
+        Schild.Color := clBtnFace;
+      Schild.SetBounds(Links, Rand, Breite, SchildH);
+      Oben := Rand + SchildH + Spalt;
+    end
+    else
+      Oben := Rand;
+    Knopf.SetBounds(Links, Oben, Breite, KnopfH);
+  finally
+    Leiste.EnableAlign;
+  end;
+  { EnableAlign und Windows schreiben die Position manchmal zurück.
+    Danach noch einmal setzen, damit der Spalt stehen bleibt. }
   if Schild <> nil then
-    Knopf.SetBounds(0, SchildH + Spalt, Breite, KnopfH)
-  else
-    Knopf.SetBounds(0, 0, Breite, KnopfH);
-  if Schild <> nil then
-    Gruppe.Height := SchildH + Spalt + KnopfH
-  else
-    Gruppe.Height := KnopfH;
+    Schild.SetBounds(Links, Rand, Breite, SchildH);
+  Knopf.SetBounds(Links, Oben, Breite, KnopfH);
+  if (Schild <> nil) and (Knopf.Top < Schild.Top + Schild.Height + Spalt) then
+    Knopf.SetBounds(Links, Schild.Top + Schild.Height + Spalt +
+      (Schild.Top + Schild.Height + Spalt - Knopf.Top), Breite, KnopfH);
 end;
 
 procedure SeiteHalten(Leiste: TWinControl; var Links, Breite: Integer; Rechts: Boolean);
@@ -1125,31 +1146,50 @@ begin
     Links := Seite;
 end;
 
-function GruppeSicher(Leiste: TWinControl; Knopf: TButton; Schild: TLabel): TTastengruppe;
-begin
-  if Knopf.Parent is TTastengruppe then
-    Result := TTastengruppe(Knopf.Parent)
-  else
-  begin
-    Result := TTastengruppe.Create(Leiste);
-    Result.Parent := Leiste;
-    Result.SetBounds(Knopf.Left, Knopf.Top, Knopf.Width, Knopf.Height);
+type
+  TRechtsMerker = class(TComponent)
   end;
-  if Schild = nil then
-    Schild := SchildInGruppe(Result);
-  GruppeFuellen(Result, Knopf, Schild);
+
+function IstRechts(Knopf: TButton): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  if Knopf = nil then
+    Exit;
+  Result := akRight in Knopf.Anchors;
+  if (Knopf.Parent is TTastengruppe) and (akRight in Knopf.Parent.Anchors) then
+    Result := True;
+  if Result then
+    Exit;
+  for i := 0 to Knopf.ComponentCount - 1 do
+    if Knopf.Components[i] is TRechtsMerker then
+      Exit(True);
+end;
+
+procedure RechtsMerken(Knopf: TButton);
+var
+  i: Integer;
+begin
+  if Knopf = nil then
+    Exit;
+  for i := 0 to Knopf.ComponentCount - 1 do
+    if Knopf.Components[i] is TRechtsMerker then
+      Exit;
+  TRechtsMerker.Create(Knopf);
 end;
 
 procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
 var
   Leiste: TWinControl;
-  Gruppe: TTastengruppe;
-  Rand: Integer;
+  Rand, SchildH, Spalt, KnopfH, Seite: Integer;
   Rechts: Boolean;
 begin
   if Knopf = nil then
     Exit;
-  Rechts := akRight in Knopf.Anchors;
+  Rechts := IstRechts(Knopf);
+  if Rechts then
+    RechtsMerken(Knopf);
   Leiste := LeisteVonKnopf(Knopf);
   if not IstTastenleiste(Leiste) then
   begin
@@ -1165,22 +1205,27 @@ begin
   end;
   if Breite < LeistenPx(Leiste, 36) then
     Breite := LeistenPx(Leiste, 36);
-  Gruppe := GruppeSicher(Leiste, Knopf, Schild);
-  Rand := LeistenPx(Leiste, 5);
+  Seite := LeistenPx(Leiste, 4);
+  if Rechts and (Leiste.ClientWidth > Breite + Seite) then
+    Links := Leiste.ClientWidth - Breite - Seite;
   SeiteHalten(Leiste, Links, Breite, Rechts);
-  if Rechts then
-    Gruppe.Anchors := [akTop, akRight]
+  PaarFest(Leiste, Knopf, Schild, Links, Breite);
+  Rand := LeistenPx(Leiste, 5);
+  SchildH := LeistenPx(Leiste, 14);
+  Spalt := LeistenPx(Leiste, 3);
+  KnopfH := Knopf.Height;
+  if KnopfH < LeistenPx(Leiste, 18) then
+    KnopfH := LeistenPx(Leiste, 22);
+  if Schild <> nil then
+    LeisteHoeher(Leiste, Rand + SchildH + Spalt + KnopfH + Rand)
   else
-    Gruppe.Anchors := [akLeft, akTop];
-  Gruppe.SetBounds(Links, Rand, Breite, Gruppe.Height);
-  GruppeFuellen(Gruppe, Knopf, Schild);
-  LeisteHoeher(Leiste, Rand + Gruppe.Height + Rand);
+    LeisteHoeher(Leiste, Rand + KnopfH + Rand);
+  PaarFest(Leiste, Knopf, Schild, Links, Breite);
 end;
 
 procedure KnopfgruppenRichten(Leiste: TWinControl);
 var
-  i, j, Rand, Unten, Links, Breite: Integer;
-  Gruppe: TTastengruppe;
+  i, j, Rand, Unten, Links, Breite, SchildH, Spalt, KnopfH, Seite: Integer;
   RechtsBuendig: Boolean;
   Knopf: TButton;
   Schild: TLabel;
@@ -1205,30 +1250,30 @@ begin
             Knoepfe[High(Knoepfe)] := TButton(TWinControl(Leiste.Controls[i]).Controls[j]);
           end;
     Rand := LeistenPx(Leiste, 5);
+    SchildH := LeistenPx(Leiste, 14);
+    Spalt := LeistenPx(Leiste, 3);
+    Seite := LeistenPx(Leiste, 4);
     Unten := 0;
     for i := 0 to High(Knoepfe) do
     begin
       Knopf := Knoepfe[i];
-      RechtsBuendig := akRight in Knopf.Anchors;
-      if (Knopf.Parent is TTastengruppe) and (akRight in Knopf.Parent.Anchors) then
-        RechtsBuendig := True;
+      RechtsBuendig := IstRechts(Knopf);
+      if RechtsBuendig then
+        RechtsMerken(Knopf);
       if Knopf.Parent is TTastengruppe then
       begin
-        Gruppe := TTastengruppe(Knopf.Parent);
-        Links := Gruppe.Left;
-        Breite := Gruppe.Width;
-        Schild := SchildInGruppe(Gruppe);
+        Links := Knopf.Parent.Left;
+        Breite := Knopf.Parent.Width;
+        Schild := SchildInGruppe(Knopf.Parent);
       end
       else
       begin
-        Gruppe := nil;
         Links := Knopf.Left;
         Breite := Knopf.Width;
         Schild := nil;
         for j := 0 to Leiste.ControlCount - 1 do
           if (Leiste.Controls[j] is TLabel) and
-             (TLabel(Leiste.Controls[j]).Left < Knopf.Left + Knopf.Width) and
-             (TLabel(Leiste.Controls[j]).Left + TLabel(Leiste.Controls[j]).Width > Knopf.Left) then
+             (Abs(TLabel(Leiste.Controls[j]).Left - Knopf.Left) <= 2) then
           begin
             Schild := TLabel(Leiste.Controls[j]);
             Break;
@@ -1236,22 +1281,79 @@ begin
       end;
       if Breite < LeistenPx(Leiste, 36) then
         Breite := LeistenPx(Leiste, 36);
-      Gruppe := GruppeSicher(Leiste, Knopf, Schild);
+      if RechtsBuendig and (Leiste.ClientWidth > Breite + Seite) then
+        Links := Leiste.ClientWidth - Breite - Seite;
       SeiteHalten(Leiste, Links, Breite, RechtsBuendig);
-      if RechtsBuendig or (akRight in Gruppe.Anchors) then
-        Gruppe.Anchors := [akTop, akRight]
-      else
-        Gruppe.Anchors := [akLeft, akTop];
-      Gruppe.SetBounds(Links, Rand, Breite, Gruppe.Height);
-      GruppeFuellen(Gruppe, Knopf, Schild);
-      if Gruppe.Top + Gruppe.Height > Unten then
-        Unten := Gruppe.Top + Gruppe.Height;
+      PaarFest(Leiste, Knopf, Schild, Links, Breite);
+      KnopfH := Knopf.Height;
+      if Schild <> nil then
+      begin
+        if Rand + SchildH + Spalt + KnopfH > Unten then
+          Unten := Rand + SchildH + Spalt + KnopfH;
+      end
+      else if Rand + KnopfH > Unten then
+        Unten := Rand + KnopfH;
     end;
     if Unten > 0 then
       LeisteHoeher(Leiste, Unten + Rand);
+    for i := 0 to High(Knoepfe) do
+    begin
+      Knopf := Knoepfe[i];
+      Schild := nil;
+      for j := 0 to Leiste.ControlCount - 1 do
+        if (Leiste.Controls[j] is TLabel) and
+           (Abs(TLabel(Leiste.Controls[j]).Left - Knopf.Left) <= 2) then
+        begin
+          Schild := TLabel(Leiste.Controls[j]);
+          Break;
+        end;
+      PaarFest(Leiste, Knopf, Schild, Knopf.Left, Knopf.Width);
+    end;
   finally
     LeisteRueckt := False;
   end;
+end;
+
+function LeistenSpaltOk(Leiste: TWinControl): Boolean;
+var
+  i, j, Spalt: Integer;
+  Knopf: TButton;
+  Schild: TLabel;
+  Paar: Boolean;
+begin
+  Result := False;
+  if not IstTastenleiste(Leiste) then
+    Exit;
+  Spalt := LeistenPx(Leiste, 3);
+  Paar := False;
+  for i := 0 to Leiste.ControlCount - 1 do
+  begin
+    if not (Leiste.Controls[i] is TButton) then
+      Continue;
+    Knopf := TButton(Leiste.Controls[i]);
+    if Knopf.Parent <> Leiste then
+      Exit;
+    Schild := nil;
+    for j := 0 to Leiste.ControlCount - 1 do
+      if (Leiste.Controls[j] is TLabel) and
+         (Abs(TLabel(Leiste.Controls[j]).Left - Knopf.Left) <= 2) then
+      begin
+        Schild := TLabel(Leiste.Controls[j]);
+        Break;
+      end;
+    if Schild = nil then
+      Continue;
+    Paar := True;
+    if Schild.Parent <> Leiste then
+      Exit;
+    if Knopf.Top < Schild.Top + Schild.Height + Spalt then
+      Exit;
+    if Abs(Knopf.Width - Schild.Width) > 1 then
+      Exit;
+    if Abs(Knopf.Left - Schild.Left) > 1 then
+      Exit;
+  end;
+  Result := Paar;
 end;
 
 procedure LeistenInhalt(Formular: TCustomForm);
