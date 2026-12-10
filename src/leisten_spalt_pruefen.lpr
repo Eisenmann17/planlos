@@ -55,6 +55,7 @@ var
   Datei: string;
   i: Integer;
 begin
+  Application.Initialize;
   Application.Scaled := True;
   Form := TForm.CreateNew(nil);
   Maler := TMaler.Create;
@@ -91,6 +92,12 @@ begin
            TLabel(Leiste.Controls[i]).Height, TLabel(Leiste.Controls[i]).Left,
            TLabel(Leiste.Controls[i]).Width]));
     WriteLn('Spalt ok: ', LeistenSpaltOk(Leiste));
+    { Das Anzeigen setzt das gemalte Leistenbild zurück, wenn keins
+      gespeichert ist. Für das Prüfbild kommt es danach wieder hin,
+      damit der Spalt die Leiste zeigt. }
+    Leiste.OnPaint := @Maler.Malen;
+    Leiste.Invalidate;
+    Application.ProcessMessages;
     Datei := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
       'leisten-spalt.png';
     Bild := Form.GetFormImage;
