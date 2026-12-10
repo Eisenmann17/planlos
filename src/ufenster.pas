@@ -33,6 +33,8 @@ procedure TastenleisteKennzeichnen(Leiste: TWinControl);
 { Legt Beschriftung und Knopf in eine gemeinsame Gruppe und setzt sie. }
 procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
 procedure KnopfgruppenRichten(Leiste: TWinControl);
+{ Weißes Schild „Strg“ mit einem gezeichneten Pfeil, wie in der Stückliste. }
+function PfeilSchildErzeugen(Owner: TComponent; Hoch: Boolean): TLabel;
 { Wahr, wenn jede Beschriftung und ihr Knopf den Spalt wirklich haben. }
 function LeistenSpaltOk(Leiste: TWinControl): Boolean;
 { Titelleistenfarbe aus Allgemein auf alle offenen Fenster legen. }
@@ -790,6 +792,82 @@ function NachbarLeiste(Leiste: TPanel; NachUnten: Boolean): TPanel; forward;
 procedure LeistenStapel(Formular: TCustomForm); forward;
 
 type
+  TPfeilSchild = class(TLabel)
+  public
+    Hoch: Boolean;
+    procedure Paint; override;
+  end;
+
+procedure TPfeilSchild.Paint;
+var
+  TextBreite, TextHoehe, Icon, Abstand, Gesamt, X, Y, Mitte, Kopf: Integer;
+  Spitze: array[0..2] of TPoint;
+begin
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := Color;
+  Canvas.Pen.Color := Color;
+  Canvas.FillRect(ClientRect);
+  Canvas.Font := Font;
+  Canvas.Font.Style := [];
+  TextHoehe := Canvas.TextHeight('Strg');
+  TextBreite := Canvas.TextWidth('Strg');
+  Icon := Scale96ToForm(8);
+  if Icon < 5 then
+    Icon := 5;
+  Abstand := Scale96ToForm(3);
+  if Abstand < 1 then
+    Abstand := 1;
+  Gesamt := TextBreite + Abstand + Icon;
+  X := (ClientWidth - Gesamt) div 2;
+  if X < 0 then
+    X := 0;
+  Y := (ClientHeight - TextHoehe) div 2;
+  if Y < 0 then
+    Y := 0;
+  Canvas.TextOut(X, Y, 'Strg');
+  X := X + TextBreite + Abstand;
+  Y := (ClientHeight - Icon) div 2;
+  if Y < 0 then
+    Y := 0;
+  Mitte := X + Icon div 2;
+  Kopf := Icon div 2;
+  if Kopf < 3 then
+    Kopf := 3;
+  Canvas.Pen.Color := Font.Color;
+  Canvas.Brush.Color := Font.Color;
+  if Hoch then
+  begin
+    Spitze[0] := Point(Mitte, Y);
+    Spitze[1] := Point(X, Y + Kopf);
+    Spitze[2] := Point(X + Icon - 1, Y + Kopf);
+    Canvas.Polygon(Spitze);
+    Canvas.FillRect(Rect(Mitte - 1, Y + Kopf, Mitte + 1, Y + Icon));
+  end
+  else
+  begin
+    Spitze[0] := Point(Mitte, Y + Icon - 1);
+    Spitze[1] := Point(X, Y + Icon - 1 - Kopf);
+    Spitze[2] := Point(X + Icon - 1, Y + Icon - 1 - Kopf);
+    Canvas.Polygon(Spitze);
+    Canvas.FillRect(Rect(Mitte - 1, Y, Mitte + 1, Y + Icon - Kopf));
+  end;
+end;
+
+function PfeilSchildErzeugen(Owner: TComponent; Hoch: Boolean): TLabel;
+var
+  Schild: TPfeilSchild;
+begin
+  Schild := TPfeilSchild.Create(Owner);
+  Schild.Hoch := Hoch;
+  Schild.AutoSize := False;
+  Schild.ParentFont := False;
+  Schild.Font.Color := clTeal;
+  Schild.Font.Style := [];
+  Schild.Caption := 'Strg';
+  Result := Schild;
+end;
+
+type
   TLeistenMaler = class(TComponent)
   public
     Bild: TPicture;
@@ -1190,6 +1268,57 @@ begin
   TRechtsMerker.Create(Knopf);
 end;
 
+function TextBreite(Control: TControl; const Text: string): Integer;
+var
+  Bild: TBitmap;
+begin
+  Result := 0;
+  if (Control = nil) or (Text = '') then
+    Exit;
+  Bild := TBitmap.Create;
+  try
+    Bild.Canvas.Font := Control.Font;
+    Result := Bild.Canvas.TextWidth(Text);
+  finally
+    Bild.Free;
+  end;
+end;
+
+function Mehr(Bisher, Weiter: Integer): Integer;
+begin
+  if Weiter > Bisher then
+    Result := Weiter
+  else
+    Result := Bisher;
+end;
+
+{ So breit wie die Gruppen im Hauptfenster (77 bei 96 dpi),
+  oder gerade so breit, dass die Beschriftung nicht abgeschnitten wird. }
+function GruppenMass(Leiste: TWinControl; Knopf: TButton; Schild: TLabel;
+  Wunsch: Integer): Integer;
+var
+  Soll, Bedarf: Integer;
+begin
+  Soll := LeistenPx(Leiste, 77);
+  Bedarf := 1;
+  if Knopf <> nil then
+    Bedarf := TextBreite(Knopf, Knopf.Caption) + LeistenPx(Leiste, 12);
+  if Schild <> nil then
+  begin
+    if Schild.ClassName = 'TPfeilSchild' then
+      Bedarf := Mehr(Bedarf, TextBreite(Schild, 'Strg') + LeistenPx(Schild, 16))
+    else
+      Bedarf := Mehr(Bedarf, TextBreite(Schild, Schild.Caption) + LeistenPx(Schild, 8));
+  end;
+  Result := Wunsch;
+  if Result > Soll then
+    Result := Soll;
+  if Result < Bedarf then
+    Result := Bedarf;
+  if Result < 1 then
+    Result := 1;
+end;
+
 procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
 var
   Leiste: TWinControl;
@@ -1216,6 +1345,7 @@ begin
   end;
   if Breite < LeistenPx(Leiste, 36) then
     Breite := LeistenPx(Leiste, 36);
+  Breite := GruppenMass(Leiste, Knopf, Schild, Breite);
   Seite := LeistenPx(Leiste, 4);
   if Rechts and (Leiste.ClientWidth > Breite + Seite) then
     Links := Leiste.ClientWidth - Breite - Seite;
@@ -1292,6 +1422,7 @@ begin
       end;
       if Breite < LeistenPx(Leiste, 36) then
         Breite := LeistenPx(Leiste, 36);
+      Breite := GruppenMass(Leiste, Knopf, Schild, Breite);
       if RechtsBuendig and (Leiste.ClientWidth > Breite + Seite) then
         Links := Leiste.ClientWidth - Breite - Seite;
       SeiteHalten(Leiste, Links, Breite, RechtsBuendig);

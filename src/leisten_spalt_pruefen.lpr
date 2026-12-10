@@ -10,7 +10,7 @@ program leisten_spalt_pruefen;
 
 uses
   Interfaces, Forms, Controls, StdCtrls, ExtCtrls, Graphics, SysUtils, ufenster,
-  ustuecklistefenster;
+  ustuecklistefenster, ubelegfenster;
 
 type
   TMaler = class
@@ -56,7 +56,9 @@ var
   Datei: string;
   i, Luecke: Integer;
   Stueck: TStuecklisteFenster;
+  Beleg: TBelegfenster;
   Farbe: TColor;
+  Soll: Integer;
 
 procedure BildSpeichern(Ziel: TForm; const Name: string);
 begin
@@ -200,22 +202,69 @@ begin
       Stueck.PanelKnopf.Invalidate;
       Application.ProcessMessages;
       BildSpeichern(Stueck, 'stueckliste-leisten.png');
+      Soll := Stueck.Scale96ToForm(77);
+      WriteLn('Sollbreite=', Soll);
       if (Stueck.ButtonHoch.Top <> Stueck.ButtonAbbrechen.Top) or
          (Stueck.ButtonRunter.Top <> Stueck.ButtonAbbrechen.Top) or
-         (Abs(Stueck.ButtonHoch.Width - Stueck.ButtonAbbrechen.Width) > 1) or
-         (Abs(Stueck.ButtonRunter.Width - Stueck.ButtonAbbrechen.Width) > 1) or
+         (Stueck.ButtonHoch.Width > Soll) or
+         (Stueck.ButtonRunter.Width > Soll) or
+         (Stueck.ButtonAbbrechen.Width > Soll) or
+         (Stueck.ButtonNeu.Width > Soll) or
          (Luecke <> 0) or
          (Stueck.ButtonHoch.Caption <> 'nach oben') or
          (Stueck.ButtonRunter.Caption <> 'nach unten') or
          (fsBold in Stueck.ButtonHoch.Font.Style) or
          not LeistenSpaltOk(Stueck.PanelKnopf) or
-         not LeistenSpaltOk(Stueck.PanelZeile) then
+         not LeistenSpaltOk(Stueck.PanelZeile) or
+         (Stueck.ButtonHoch.Left < Stueck.ButtonAbbrechen.Left +
+           Stueck.ButtonAbbrechen.Width) then
       begin
         WriteLn('Die Stückliste-Leisten stimmen nicht.');
         Halt(1);
       end;
     finally
       Stueck.Free;
+    end;
+    Beleg := TBelegfenster.Create(Application);
+    try
+      Beleg.Show;
+      Application.ProcessMessages;
+      Beleg.Width := 785;
+      Application.ProcessMessages;
+      WriteLn(Format('Beleg abbrechen Top=%d Width=%d speichern=%d',
+        [Beleg.ButtonAbbrechen.Top, Beleg.ButtonAbbrechen.Width,
+         Beleg.ButtonSpeichern.Width]));
+      WriteLn(Format('Beleg hoch Top=%d Width=%d Left=%d',
+        [Beleg.ButtonHoch.Top, Beleg.ButtonHoch.Width, Beleg.ButtonHoch.Left]));
+      WriteLn(Format('Beleg runter Top=%d Width=%d Left=%d',
+        [Beleg.ButtonRunter.Top, Beleg.ButtonRunter.Width, Beleg.ButtonRunter.Left]));
+      Luecke := Beleg.PanelSchieben.Top -
+        (Beleg.PanelLeiste.Top + Beleg.PanelLeiste.Height);
+      if Luecke < 0 then
+        Luecke := Beleg.PanelLeiste.Top -
+          (Beleg.PanelSchieben.Top + Beleg.PanelSchieben.Height);
+      WriteLn('Belegluecke=', Luecke);
+      Beleg.PanelLeiste.OnPaint := @Maler.Malen;
+      Beleg.PanelSchieben.OnPaint := @Maler.Malen;
+      Beleg.PanelLeiste.Invalidate;
+      Beleg.PanelSchieben.Invalidate;
+      Application.ProcessMessages;
+      BildSpeichern(Beleg, 'beleg-leisten.png');
+      Soll := Beleg.Scale96ToForm(77);
+      if (Beleg.ButtonHoch.Top <> Beleg.ButtonRunter.Top) or
+         (Beleg.ButtonHoch.Width > Soll) or (Beleg.ButtonRunter.Width > Soll) or
+         (Beleg.ButtonAbbrechen.Width > Soll) or (Luecke <> 0) or
+         (Beleg.ButtonHoch.Caption <> 'nach oben') or
+         (Beleg.ButtonRunter.Caption <> 'nach unten') or
+         not LeistenSpaltOk(Beleg.PanelLeiste) or
+         not LeistenSpaltOk(Beleg.PanelSchieben) or
+         (Beleg.ButtonRunter.Left < Beleg.ButtonHoch.Left + Beleg.ButtonHoch.Width) then
+      begin
+        WriteLn('Die Beleg-Leisten stimmen nicht.');
+        Halt(1);
+      end;
+    finally
+      Beleg.Free;
     end;
     WriteLn('OK');
   finally

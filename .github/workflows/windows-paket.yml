@@ -69,6 +69,7 @@ jobs:
           path: |
             bin/leisten-spalt.png
             bin/stueckliste-leisten.png
+            bin/beleg-leisten.png
           if-no-files-found: ignore
 
       - name: ZIP packen

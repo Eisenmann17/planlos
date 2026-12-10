@@ -800,6 +800,7 @@ begin
 end;
 
 procedure LeistenbildNachAllgemein; forward;
+procedure OptikVorgabe; forward;
 
 procedure EinstellungMigrieren;
 const
@@ -830,6 +831,70 @@ begin
   if TabelleDa('fenstereinstellung') then
     PlanlosDB.Ausfuehren('DROP TABLE fenstereinstellung', nil);
   LeistenbildNachAllgemein;
+  OptikVorgabe;
+end;
+
+procedure OptikVorgabe;
+
+  function ElementDa(const Benutzer, Element: string): Boolean;
+  var
+    Satz: TEinstellung;
+    Parameter: TStringList;
+  begin
+    Result := False;
+    if not EinstellungLesen(QAllgemein, BelegartHaupt, Benutzer, Satz) then
+      Exit;
+    Parameter := TStringList.Create;
+    try
+      Parameter.Values['id'] := IntToStr(Satz.Id);
+      Parameter.Values['element'] := Element;
+      Result := PlanlosDB.SkalarMit(
+        'SELECT COUNT(*) FROM einstellung_element WHERE einstellung_id = :id ' +
+        'AND element = :element', Parameter) <> '0';
+    finally
+      Parameter.Free;
+    end;
+  end;
+
+  procedure Fuer(const Benutzer: string);
+  begin
+    if Trim(Benutzer) = '' then
+      Exit;
+    if not ElementDa(Benutzer, 'titel_farbe') then
+      ElementWertSetzen(QAllgemein, BelegartHaupt, Benutzer, 'titel_farbe', 'B7B73E');
+    if not ElementDa(Benutzer, 'hintergrund') then
+    begin
+      ElementWertSetzen(QAllgemein, BelegartHaupt, Benutzer, 'hintergrund',
+        'Tastaturblau1');
+      if not ElementDa(Benutzer, 'hintergrund_art') then
+        ElementWertSetzen(QAllgemein, BelegartHaupt, Benutzer, 'hintergrund_art',
+          'kachel');
+    end;
+  end;
+
+var
+  Spalten, Zeilen: TStringList;
+  i: Integer;
+begin
+  if not Bereit then
+    Exit;
+  if PlanlosDB.ParameterLesen('optik_vorgabe', '') <> '' then
+    Exit;
+  Fuer(BenutzerAdmin);
+  if TabelleDa('benutzer') then
+  begin
+    Spalten := TStringList.Create;
+    Zeilen := TStringList.Create;
+    try
+      PlanlosDB.AlleZeilen('SELECT name FROM benutzer', nil, Spalten, Zeilen);
+      for i := 0 to Zeilen.Count - 1 do
+        Fuer(Zeilen[i]);
+    finally
+      Zeilen.Free;
+      Spalten.Free;
+    end;
+  end;
+  PlanlosDB.ParameterSetzen('optik_vorgabe', '1');
 end;
 
 procedure LeistenbildNachAllgemein;
