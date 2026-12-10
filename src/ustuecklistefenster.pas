@@ -93,12 +93,6 @@ uses
   udatenbank, ueinstellung, ueinstellfenster, ubenutzer;
 
 type
-  TPfeilSchild = class(TLabel)
-  public
-    Hoch: Boolean;
-    procedure Paint; override;
-  end;
-
   TStueckWahl = class(TForm)
     procedure Erzeugen(Sender: TObject);
     procedure Zeigen(Sender: TObject);
@@ -234,61 +228,6 @@ begin
   end;
 end;
 
-procedure TPfeilSchild.Paint;
-var
-  TextBreite, TextHoehe, Icon, Abstand, Gesamt, X, Y, Mitte, Kopf: Integer;
-  Spitze: array[0..2] of TPoint;
-begin
-  Canvas.Brush.Style := bsSolid;
-  Canvas.Brush.Color := Color;
-  Canvas.Pen.Color := Color;
-  Canvas.FillRect(ClientRect);
-  Canvas.Font := Font;
-  Canvas.Font.Style := [];
-  TextHoehe := Canvas.TextHeight('Strg');
-  TextBreite := Canvas.TextWidth('Strg');
-  Icon := Scale96ToForm(8);
-  if Icon < 5 then
-    Icon := 5;
-  Abstand := Scale96ToForm(3);
-  if Abstand < 1 then
-    Abstand := 1;
-  Gesamt := TextBreite + Abstand + Icon;
-  X := (ClientWidth - Gesamt) div 2;
-  if X < 0 then
-    X := 0;
-  Y := (ClientHeight - TextHoehe) div 2;
-  if Y < 0 then
-    Y := 0;
-  Canvas.TextOut(X, Y, 'Strg');
-  X := X + TextBreite + Abstand;
-  Y := (ClientHeight - Icon) div 2;
-  if Y < 0 then
-    Y := 0;
-  Mitte := X + Icon div 2;
-  Kopf := Icon div 2;
-  if Kopf < 3 then
-    Kopf := 3;
-  Canvas.Pen.Color := Font.Color;
-  Canvas.Brush.Color := Font.Color;
-  if Hoch then
-  begin
-    Spitze[0] := Point(Mitte, Y);
-    Spitze[1] := Point(X, Y + Kopf);
-    Spitze[2] := Point(X + Icon - 1, Y + Kopf);
-    Canvas.Polygon(Spitze);
-    Canvas.FillRect(Rect(Mitte - 1, Y + Kopf, Mitte + 1, Y + Icon));
-  end
-  else
-  begin
-    Spitze[0] := Point(Mitte, Y + Icon - 1);
-    Spitze[1] := Point(X, Y + Icon - 1 - Kopf);
-    Spitze[2] := Point(X + Icon - 1, Y + Icon - 1 - Kopf);
-    Canvas.Polygon(Spitze);
-    Canvas.FillRect(Rect(Mitte - 1, Y, Mitte + 1, Y + Icon - Kopf));
-  end;
-end;
-
 procedure TStuecklisteFenster.FormErzeugen(Sender: TObject);
 begin
   GridZeilen.ColCount := 7;
@@ -316,20 +255,10 @@ begin
   ButtonRunter.Caption := 'nach unten';
   ButtonHoch.Parent := PanelKnopf;
   ButtonRunter.Parent := PanelKnopf;
-  FSchildHoch := TPfeilSchild.Create(Self);
-  TPfeilSchild(FSchildHoch).Hoch := True;
+  FSchildHoch := PfeilSchildErzeugen(Self, True);
   FSchildHoch.Parent := PanelKnopf;
-  FSchildHoch.AutoSize := False;
-  FSchildHoch.ParentFont := False;
-  FSchildHoch.Font.Color := clTeal;
-  FSchildHoch.Font.Style := [];
-  FSchildRunter := TPfeilSchild.Create(Self);
-  TPfeilSchild(FSchildRunter).Hoch := False;
+  FSchildRunter := PfeilSchildErzeugen(Self, False);
   FSchildRunter.Parent := PanelKnopf;
-  FSchildRunter.AutoSize := False;
-  FSchildRunter.ParentFont := False;
-  FSchildRunter.Font.Color := clTeal;
-  FSchildRunter.Font.Style := [];
   ButtonSpeichern.Anchors := [akTop];
   LabelF10.Anchors := [akTop];
   OnResize := @LeistenOrdnen;

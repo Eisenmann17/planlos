@@ -72,6 +72,9 @@ type
     ButtonLoeschen: TButton;
     LabelF10: TLabel;
     ButtonSpeichern: TButton;
+    PanelSchieben: TPanel;
+    ButtonHoch: TButton;
+    ButtonRunter: TButton;
     PanelMitte: TPanel;
     GridPos: TStringGrid;
     procedure FormErzeugen(Sender: TObject);
@@ -140,6 +143,8 @@ type
     PanelKi: TPanel;
     FFolge: array of TButton;
     FFolgeAngelegt: Boolean;
+    FSchildHoch: TLabel;
+    FSchildRunter: TLabel;
     function BenutzerName: string;
     function Darf(const Aktion: string): Boolean;
     function ZeileNeu: Boolean;
@@ -177,6 +182,9 @@ type
     procedure OptionalKlick(Sender: TObject);
     procedure OptionalZeigen;
     procedure OptionaleNachUnten;
+    procedure PositionVerschieben(Delta: Integer);
+    procedure HochKlick(Sender: TObject);
+    procedure RunterKlick(Sender: TObject);
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
     function SpeichernStill(out Fehler: string): Int64;
@@ -344,7 +352,31 @@ begin
   FRand.BevelOuter := bvNone;
   FRand.Caption := '';
   PanelLeiste.BorderSpacing.Top := 8;
-  FRand.Height := PanelUnten.Height + PanelLeiste.Height + 8;
+  PanelSchieben := TPanel.Create(Self);
+  PanelSchieben.Parent := FRand;
+  PanelSchieben.Align := alBottom;
+  PanelSchieben.BevelOuter := bvNone;
+  PanelSchieben.Caption := '';
+  PanelSchieben.Height := 40;
+  PanelSchieben.Top := 10000;
+  TastenleisteKennzeichnen(PanelSchieben);
+  ButtonHoch := TButton.Create(Self);
+  ButtonHoch.Parent := PanelSchieben;
+  ButtonHoch.Caption := 'nach oben';
+  ButtonHoch.Height := 22;
+  ButtonHoch.Width := 77;
+  ButtonHoch.OnClick := @HochKlick;
+  ButtonRunter := TButton.Create(Self);
+  ButtonRunter.Parent := PanelSchieben;
+  ButtonRunter.Caption := 'nach unten';
+  ButtonRunter.Height := 22;
+  ButtonRunter.Width := 77;
+  ButtonRunter.OnClick := @RunterKlick;
+  FSchildHoch := PfeilSchildErzeugen(Self, True);
+  FSchildHoch.Parent := PanelSchieben;
+  FSchildRunter := PfeilSchildErzeugen(Self, False);
+  FSchildRunter.Parent := PanelSchieben;
+  FRand.Height := PanelUnten.Height + PanelLeiste.Height + PanelSchieben.Height + 8;
   PanelLeiste.Parent := FRand;
   PanelLeiste.Align := alBottom;
   PanelLeiste.OnResize := @LeisteOrdnen;
@@ -803,7 +835,9 @@ begin
   PanelUnten.Visible := Unten > 0;
   if FRand <> nil then
     PanelLeiste.BorderSpacing.Top := 8;
-    FRand.Height := Unten + PanelLeiste.Height + 8;
+  FRand.Height := Unten + PanelLeiste.Height + 8;
+  if PanelSchieben <> nil then
+    FRand.Height := FRand.Height + PanelSchieben.Height;
   FeldSichten;
   PanelMitte.Visible := FArt.Positionen;
   if FUeberschrift <> nil then
@@ -1150,6 +1184,10 @@ begin
   else
     ButtonSpeichern.Enabled := Darf('aendern') and FArt.Speichern;
   ButtonAusgabe.Enabled := Darf('drucken') and FArt.Ausgabe;
+  if ButtonHoch <> nil then
+    ButtonHoch.Enabled := Aendern and FArt.Positionen and (Gewaehlt >= 0);
+  if ButtonRunter <> nil then
+    ButtonRunter.Enabled := Aendern and FArt.Positionen and (Gewaehlt >= 0);
   if FArt.Kuerzel <> '' then
     SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
 end;
@@ -1226,7 +1264,7 @@ begin
   if Rest < Anzahl * 36 then
     Rest := Anzahl * 36;
   Slot := Rest div Anzahl;
-  Breite := 70;
+  Breite := PanelLeiste.Scale96ToForm(77);
   if Slot - 4 < Breite then
     Breite := Slot - 4;
   if Breite < 36 then
@@ -1239,6 +1277,14 @@ begin
     TastenknopfPlatz(Knopfe[i], Schilder[i], Links, Breite);
   end;
   KnopfgruppenRichten(PanelLeiste);
+  if (PanelSchieben <> nil) and (ButtonHoch <> nil) and (ButtonRunter <> nil) then
+  begin
+    Links := PanelSchieben.Scale96ToForm(8);
+    TastenknopfPlatz(ButtonHoch, FSchildHoch, Links, PanelSchieben.Scale96ToForm(77));
+    Links := ButtonHoch.Left + ButtonHoch.Width + PanelSchieben.Scale96ToForm(8);
+    TastenknopfPlatz(ButtonRunter, FSchildRunter, Links, PanelSchieben.Scale96ToForm(77));
+    KnopfgruppenRichten(PanelSchieben);
+  end;
 end;
 
 procedure TBelegfenster.LageSetzen;
@@ -2166,6 +2212,40 @@ begin
     Caption := FArt.Bezeichnung + ' ' + FKopf.Nummer;
 end;
 
+procedure TBelegfenster.HochKlick(Sender: TObject);
+begin
+  PositionVerschieben(-1);
+end;
+
+procedure TBelegfenster.RunterKlick(Sender: TObject);
+begin
+  PositionVerschieben(1);
+end;
+
+procedure TBelegfenster.PositionVerschieben(Delta: Integer);
+var
+  Index, Ziel: Integer;
+  Tausch: TBelegPosition;
+begin
+  if not ZeileNeu or not FArt.Positionen then
+    Exit;
+  if GridPos.EditorMode then
+    GridPos.EditorMode := False;
+  TextfeldSpeichern;
+  ZelleLesen;
+  Index := Gewaehlt;
+  Ziel := Index + Delta;
+  if (Index < 0) or (Ziel < 0) or (Ziel > High(FZeilen)) then
+    Exit;
+  Tausch := FZeilen[Index];
+  FZeilen[Index] := FZeilen[Ziel];
+  FZeilen[Ziel] := Tausch;
+  FZeile := Ziel;
+  Gitter;
+  SummenZeigen;
+  Knoepfe;
+end;
+
 procedure TBelegfenster.OptionaleNachUnten;
 var
   i, Ziel: Integer;
@@ -2258,8 +2338,8 @@ begin
     CheckOptional.Visible := False;
     Exit;
   end;
-  Zeile := Index * 2 + 2;
-  Rechts := GridPos.CellRect(CSatz, Zeile);
+  Zeile := Index * 2 + 1;
+  Rechts := GridPos.CellRect(CSumme, Zeile);
   if Rechts.Bottom <= Rechts.Top then
   begin
     CheckOptional.Visible := False;
@@ -2324,7 +2404,17 @@ begin
   Memo := (ActiveControl = MemoKopf) or (ActiveControl = MemoFuss) or
     (ActiveControl = MemoNotiz) or (ActiveControl = MemoAdresse) or
     (ActiveControl = MemoExtern) or (ActiveControl = MemoIntern);
-  if (Key = VK_ESCAPE) or ((ssShift in Shift) and (Key = VK_ESCAPE)) then
+  if (ssCtrl in Shift) and (Key = VK_UP) then
+  begin
+    PositionVerschieben(-1);
+    Key := 0;
+  end
+  else if (ssCtrl in Shift) and (Key = VK_DOWN) then
+  begin
+    PositionVerschieben(1);
+    Key := 0;
+  end
+  else if (Key = VK_ESCAPE) or ((ssShift in Shift) and (Key = VK_ESCAPE)) then
   begin
     ModalResult := mrCancel;
     Key := 0;
