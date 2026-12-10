@@ -134,7 +134,6 @@ type
     FMenuF2: TPopupMenu;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
-    CheckOptional: TCheckBox;
     PanelLogo: TPanel;
     LabelLogo: TLabel;
     ImageKopf: TImage;
@@ -179,9 +178,12 @@ type
     procedure TextfeldNachziehen(Data: PtrInt);
     procedure TextfeldSpeichern;
     procedure TextfeldZeigen;
-    procedure OptionalKlick(Sender: TObject);
-    procedure OptionalZeigen;
+    procedure OptionalUmschalten(Index: Integer);
     procedure OptionaleNachUnten;
+    procedure EditorWaehlen(Sender: TObject; aCol, aRow: Integer;
+      var Editor: TWinControl);
+    procedure GitterMaus(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure PositionVerschieben(Delta: Integer);
     procedure HochKlick(Sender: TObject);
     procedure RunterKlick(Sender: TObject);
@@ -218,7 +220,8 @@ const
   CRab = 7;
   CVk = 8;
   CSatz = 9;
-  CSumme = 10;
+  COpt = 10;
+  CSumme = 11;
 
 function BelegBearbeiten(const Kuerzel: string; Id: Int64): Int64;
 var
@@ -402,11 +405,14 @@ begin
   GridPos.Cells[CVk, 0] := 'VK';
   GridPos.Cells[CSatz, 0] := 'MwSt';
   GridPos.ColCount := CSumme + 1;
+  GridPos.Cells[COpt, 0] := 'Opt.';
   GridPos.Cells[CSumme, 0] := 'Summe';
   GridPos.OnDblClick := @StueckAendern;
   GridPos.OnDrawCell := @ZelleZeichnen;
   GridPos.OnPrepareCanvas := @ZelleVorbereiten;
   GridPos.OnKeyDown := @GitterTaste;
+  GridPos.OnMouseDown := @GitterMaus;
+  GridPos.OnSelectEditor := @EditorWaehlen;
   GridPos.Options := GridPos.Options + [goTabs] - [goVertLine];
   EditPosText := TMemo.Create(Self);
   EditPosText.Parent := GridPos;
@@ -416,11 +422,6 @@ begin
   EditPosText.WordWrap := True;
   EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
-  CheckOptional := TCheckBox.Create(Self);
-  CheckOptional.Parent := GridPos;
-  CheckOptional.Caption := 'optional';
-  CheckOptional.Visible := False;
-  CheckOptional.OnClick := @OptionalKlick;
   PanelLogo := TPanel.Create(Self);
   PanelLogo.Parent := Self;
   PanelLogo.Name := 'PanelLogo';
@@ -482,7 +483,12 @@ begin
   GridPos.ColWidths[CRab] := 60;
   GridPos.ColWidths[CVk] := 70;
   GridPos.ColWidths[CSatz] := 45;
+  GridPos.ColWidths[COpt] := 36;
   GridPos.ColWidths[CSumme] := 70;
+  LabelEsc.Parent := PanelSchieben;
+  ButtonAbbrechen.Parent := PanelSchieben;
+  LabelF10.Parent := PanelSchieben;
+  ButtonSpeichern.Parent := PanelSchieben;
   OnDestroy := @FormZerstoeren;
   FMenuF2 := TPopupMenu.Create(Self);
   Eintrag := TMenuItem.Create(FMenuF2);
@@ -628,6 +634,8 @@ var
 begin
   Index := Gewaehlt;
   if Index < 0 then
+    Exit;
+  if GridPos.Col = COpt then
     Exit;
   if not ZeileNeu then
     Exit;
@@ -987,6 +995,7 @@ begin
   GridPos.Cells[CRab, Daten] := TextAusAufschlag(FZeilen[Index].RabattBp);
   GridPos.Cells[CVk, Daten] := CentAlsText(FZeilen[Index].EinzelpreisCent);
   GridPos.Cells[CSatz, Daten] := IntToStr(FZeilen[Index].MwstSatz);
+  GridPos.Cells[COpt, Daten] := '';
   GridPos.Cells[CSumme, Daten] := CentAlsText(PositionNetto(FZeilen[Index]));
   for Spalte := 0 to GridPos.ColCount - 1 do
     GridPos.Cells[Spalte, TextZeile] := '';
@@ -1044,7 +1053,6 @@ begin
         FZeile := 0;
       GridPos.Row := FZeile * 2 + 1;
     end;
-    OptionalZeigen;
   finally
     FFuellen := False;
   end;
@@ -1083,7 +1091,7 @@ begin
           Delete(Zahl, 1, 9);
         FZeilen[Index].ArtikelName := Zahl;
       end;
-    CSumme: ;
+    CSumme, COpt: ;
     CMenge:
       if MilliAusText(Zahl, Milli) then
         FZeilen[Index].MengeMilli := Milli;
@@ -1132,7 +1140,6 @@ begin
     Exit;
   PosTextSichern;
   FZeile := PositionsIndex(aRow);
-  OptionalZeigen;
   Application.QueueAsyncCall(@TextfeldNachziehen, 0);
 end;
 
@@ -1230,7 +1237,7 @@ procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
 var
   Knopfe: array[0..16] of TButton;
   Schilder: array[0..16] of TLabel;
-  Anzahl, i, Rest, Slot, Breite, Links, SpeichernLinks: Integer;
+  Anzahl, i, Slot, Breite, Links, Luecke, Paar, Frei: Integer;
 
   procedure Dazu(Knopf: TButton; Schild: TLabel);
   begin
@@ -1242,14 +1249,9 @@ var
   end;
 
 begin
-  if (PanelLeiste = nil) or (ButtonSpeichern = nil) then
+  if PanelLeiste = nil then
     Exit;
-  SpeichernLinks := PanelLeiste.ClientWidth - PanelLeiste.Scale96ToForm(92) -
-    PanelLeiste.Scale96ToForm(5);
-  TastenknopfPlatz(ButtonSpeichern, LabelF10, SpeichernLinks,
-    PanelLeiste.Scale96ToForm(92));
   Anzahl := 0;
-  Dazu(ButtonAbbrechen, LabelEsc);
   Dazu(ButtonNeu, LabelF2);
   Dazu(ButtonAusgabe, LabelF3);
   Dazu(ButtonSuchen, LabelF4);
@@ -1258,33 +1260,43 @@ begin
   Dazu(ButtonLoeschen, LabelF8);
   for i := 0 to High(FFolge) do
     Dazu(FFolge[i], nil);
-  if Anzahl = 0 then
-    Exit;
-  Rest := SpeichernLinks - PanelLeiste.Scale96ToForm(4);
-  if Rest < Anzahl * 36 then
-    Rest := Anzahl * 36;
-  Slot := Rest div Anzahl;
-  Breite := PanelLeiste.Scale96ToForm(77);
-  if Slot - 4 < Breite then
-    Breite := Slot - 4;
-  if Breite < 36 then
-    Breite := 36;
-  for i := 0 to Anzahl - 1 do
+  if (Anzahl > 0) and (PanelLeiste.ClientWidth > 8) then
   begin
-    Links := i * Slot + (Slot - Breite) div 2;
-    if Links < 0 then
-      Links := 0;
-    TastenknopfPlatz(Knopfe[i], Schilder[i], Links, Breite);
+    Slot := PanelLeiste.ClientWidth div Anzahl;
+    Breite := PanelLeiste.Scale96ToForm(77);
+    if Slot - 4 < Breite then
+      Breite := Slot - 4;
+    if Breite < 36 then
+      Breite := 36;
+    for i := 0 to Anzahl - 1 do
+    begin
+      Links := i * Slot + (Slot - Breite) div 2;
+      if Links < 0 then
+        Links := 0;
+      TastenknopfPlatz(Knopfe[i], Schilder[i], Links, Breite);
+    end;
   end;
   KnopfgruppenRichten(PanelLeiste);
-  if (PanelSchieben <> nil) and (ButtonHoch <> nil) and (ButtonRunter <> nil) then
-  begin
-    Links := PanelSchieben.Scale96ToForm(8);
-    TastenknopfPlatz(ButtonHoch, FSchildHoch, Links, PanelSchieben.Scale96ToForm(77));
-    Links := ButtonHoch.Left + ButtonHoch.Width + PanelSchieben.Scale96ToForm(8);
-    TastenknopfPlatz(ButtonRunter, FSchildRunter, Links, PanelSchieben.Scale96ToForm(77));
-    KnopfgruppenRichten(PanelSchieben);
-  end;
+  if (PanelSchieben = nil) or (ButtonAbbrechen = nil) or (ButtonSpeichern = nil) or
+     (ButtonHoch = nil) or (ButtonRunter = nil) then
+    Exit;
+  Breite := PanelSchieben.Scale96ToForm(77);
+  Luecke := PanelSchieben.Scale96ToForm(8);
+  TastenknopfPlatz(ButtonAbbrechen, LabelEsc, Luecke, Breite);
+  TastenknopfPlatz(ButtonSpeichern, LabelF10, 0, Breite);
+  TastenknopfPlatz(ButtonHoch, FSchildHoch, 0, Breite);
+  TastenknopfPlatz(ButtonRunter, FSchildRunter, 0, Breite);
+  Paar := ButtonHoch.Width + Luecke + ButtonRunter.Width;
+  Frei := ButtonSpeichern.Left - (ButtonAbbrechen.Left + ButtonAbbrechen.Width);
+  Links := ButtonAbbrechen.Left + ButtonAbbrechen.Width + (Frei - Paar) div 2;
+  if Links < ButtonAbbrechen.Left + ButtonAbbrechen.Width + Luecke then
+    Links := ButtonAbbrechen.Left + ButtonAbbrechen.Width + Luecke;
+  TastenknopfPlatz(ButtonHoch, FSchildHoch, Links, ButtonHoch.Width);
+  Links := ButtonHoch.Left + ButtonHoch.Width + Luecke;
+  if Links + ButtonRunter.Width > ButtonSpeichern.Left - Luecke then
+    Links := ButtonSpeichern.Left - Luecke - ButtonRunter.Width;
+  TastenknopfPlatz(ButtonRunter, FSchildRunter, Links, ButtonRunter.Width);
+  KnopfgruppenRichten(PanelSchieben);
 end;
 
 procedure TBelegfenster.LageSetzen;
@@ -1697,7 +1709,7 @@ begin
     Exit;
   end;
   EditPosText.SetBounds(Links.Left + 1, Links.Top + 1,
-    Rechts.Right - Links.Left - 90, Links.Bottom - Links.Top - 2);
+    Rechts.Right - Links.Left - 2, Links.Bottom - Links.Top - 2);
   EditPosText.Text := Zusatztext(FZeilen[Index]);
   EditPosText.Visible := True;
   if EditPosText.CanFocus then
@@ -1746,6 +1758,12 @@ procedure TBelegfenster.GitterTaste(Sender: TObject; var Key: Word;
 var
   Index: Integer;
 begin
+  if (Key = VK_SPACE) and (GridPos.Col = COpt) and not IstTextzeile(GridPos.Row) then
+  begin
+    OptionalUmschalten(PositionsIndex(GridPos.Row));
+    Key := 0;
+    Exit;
+  end;
   if IstTextzeile(GridPos.Row) then
     Exit;
   if (Key <> VK_RETURN) and not ((Key = VK_TAB) and (GridPos.Col >= CSumme)) then
@@ -1792,6 +1810,37 @@ var
   end;
 
 begin
+  if (aCol = COpt) and (aRow > 0) and not IstTextzeile(aRow) then
+  begin
+    GridPos.DefaultDrawCell(aCol, aRow, aRect, aState);
+    Index := PositionsIndex(aRow);
+    if (Index >= 0) and (Index <= High(FZeilen)) then
+    begin
+      Bereich.Left := aRect.Left + (aRect.Right - aRect.Left - 13) div 2;
+      Bereich.Top := aRect.Top + (aRect.Bottom - aRect.Top - 13) div 2;
+      if Bereich.Left < aRect.Left + 2 then
+        Bereich.Left := aRect.Left + 2;
+      if Bereich.Top < aRect.Top + 2 then
+        Bereich.Top := aRect.Top + 2;
+      Bereich.Right := Bereich.Left + 13;
+      Bereich.Bottom := Bereich.Top + 13;
+      GridPos.Canvas.Brush.Color := clWindow;
+      GridPos.Canvas.Pen.Color := clGrayText;
+      GridPos.Canvas.Rectangle(Bereich);
+      if FZeilen[Index].Optional then
+      begin
+        GridPos.Canvas.Pen.Color := clWindowText;
+        GridPos.Canvas.Pen.Width := 2;
+        GridPos.Canvas.Line(Bereich.Left + 3, Bereich.Top + 7,
+          Bereich.Left + 6, Bereich.Top + 10);
+        GridPos.Canvas.Line(Bereich.Left + 6, Bereich.Top + 10,
+          Bereich.Left + 10, Bereich.Top + 3);
+        GridPos.Canvas.Pen.Width := 1;
+      end;
+    end;
+    Senkrecht;
+    Exit;
+  end;
   if not IstTextzeile(aRow) or (aCol < CGruppe) or (aCol > CSatz) then
   begin
     GridPos.DefaultDrawCell(aCol, aRow, aRect, aState);
@@ -2311,50 +2360,39 @@ begin
   ModalResult := mrCancel;
 end;
 
-procedure TBelegfenster.OptionalKlick(Sender: TObject);
-var
-  Index: Integer;
+procedure TBelegfenster.OptionalUmschalten(Index: Integer);
 begin
-  if FFuellen or (CheckOptional = nil) then
+  if FFuellen or not ZeileNeu or not FArt.Positionen then
     Exit;
-  Index := Gewaehlt;
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
-  FZeilen[Index].Optional := CheckOptional.Checked;
+  FZeilen[Index].Optional := not FZeilen[Index].Optional;
   ZeileSchreiben(Index);
   SummenZeigen;
+  GridPos.Invalidate;
 end;
 
-procedure TBelegfenster.OptionalZeigen;
-var
-  Index, Zeile: Integer;
-  Rechts: TRect;
+procedure TBelegfenster.EditorWaehlen(Sender: TObject; aCol, aRow: Integer;
+  var Editor: TWinControl);
 begin
-  if CheckOptional = nil then
+  if aCol = COpt then
+    Editor := nil;
+end;
+
+procedure TBelegfenster.GitterMaus(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Spalte, Zeile, Index: Integer;
+begin
+  if (Button <> mbLeft) or (ssDouble in Shift) then
     Exit;
-  Index := Gewaehlt;
-  if (Index < 0) or not ZeileNeu then
-  begin
-    CheckOptional.Visible := False;
+  GridPos.MouseToCell(X, Y, Spalte, Zeile);
+  if (Spalte <> COpt) or IstTextzeile(Zeile) then
     Exit;
-  end;
-  Zeile := Index * 2 + 1;
-  Rechts := GridPos.CellRect(CSumme, Zeile);
-  if Rechts.Bottom <= Rechts.Top then
-  begin
-    CheckOptional.Visible := False;
+  Index := PositionsIndex(Zeile);
+  if Index < 0 then
     Exit;
-  end;
-  CheckOptional.Visible := True;
-  CheckOptional.BringToFront;
-  CheckOptional.SetBounds(Rechts.Right - 86, Rechts.Top + 2, 82, 18);
-  FFuellen := True;
-  try
-    CheckOptional.Enabled := True;
-    CheckOptional.Checked := FZeilen[Index].Optional;
-  finally
-    FFuellen := False;
-  end;
+  OptionalUmschalten(Index);
 end;
 
 procedure TBelegfenster.Folge(const ZielKuerzel: string);

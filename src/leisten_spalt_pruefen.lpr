@@ -54,7 +54,7 @@ var
   Bild: TBitmap;
   Png: TPortableNetworkGraphic;
   Datei: string;
-  i, Luecke: Integer;
+  i, Luecke, Opt, Mwst, Summe: Integer;
   Stueck: TStuecklisteFenster;
   Beleg: TBelegfenster;
   Farbe: TColor;
@@ -238,12 +238,17 @@ begin
         [Beleg.ButtonHoch.Top, Beleg.ButtonHoch.Width, Beleg.ButtonHoch.Left]));
       WriteLn(Format('Beleg runter Top=%d Width=%d Left=%d',
         [Beleg.ButtonRunter.Top, Beleg.ButtonRunter.Width, Beleg.ButtonRunter.Left]));
+      WriteLn(Format('Beleg neu Left=%d loeschen Left=%d breite=%d',
+        [Beleg.ButtonNeu.Left, Beleg.ButtonLoeschen.Left, Beleg.PanelLeiste.ClientWidth]));
       Luecke := Beleg.PanelSchieben.Top -
         (Beleg.PanelLeiste.Top + Beleg.PanelLeiste.Height);
       if Luecke < 0 then
         Luecke := Beleg.PanelLeiste.Top -
           (Beleg.PanelSchieben.Top + Beleg.PanelSchieben.Height);
       WriteLn('Belegluecke=', Luecke);
+      Beleg.PanelMitte.Visible := True;
+      Beleg.PanelMitte.Align := alClient;
+      Beleg.GridPos.Visible := True;
       Beleg.PanelLeiste.OnPaint := @Maler.Malen;
       Beleg.PanelSchieben.OnPaint := @Maler.Malen;
       Beleg.PanelLeiste.Invalidate;
@@ -251,14 +256,37 @@ begin
       Application.ProcessMessages;
       BildSpeichern(Beleg, 'beleg-leisten.png');
       Soll := Beleg.Scale96ToForm(77);
-      if (Beleg.ButtonHoch.Top <> Beleg.ButtonRunter.Top) or
+      Opt := -1;
+      Mwst := -1;
+      Summe := -1;
+      for i := 0 to Beleg.GridPos.ColCount - 1 do
+      begin
+        if Beleg.GridPos.Cells[i, 0] = 'Opt.' then
+          Opt := i;
+        if Beleg.GridPos.Cells[i, 0] = 'MwSt' then
+          Mwst := i;
+        if Beleg.GridPos.Cells[i, 0] = 'Summe' then
+          Summe := i;
+      end;
+      WriteLn('Opt=', Opt, ' MwSt=', Mwst, ' Summe=', Summe,
+        ' OptBreite=', Beleg.GridPos.ColWidths[Opt]);
+      if (Beleg.ButtonAbbrechen.Parent <> Beleg.PanelSchieben) or
+         (Beleg.ButtonSpeichern.Parent <> Beleg.PanelSchieben) or
+         (Beleg.ButtonNeu.Parent <> Beleg.PanelLeiste) or
+         (Beleg.ButtonHoch.Top <> Beleg.ButtonRunter.Top) or
+         (Beleg.ButtonHoch.Top <> Beleg.ButtonAbbrechen.Top) or
          (Beleg.ButtonHoch.Width > Soll) or (Beleg.ButtonRunter.Width > Soll) or
-         (Beleg.ButtonAbbrechen.Width > Soll) or (Luecke <> 0) or
-         (Beleg.ButtonHoch.Caption <> 'nach oben') or
-         (Beleg.ButtonRunter.Caption <> 'nach unten') or
+         (Beleg.ButtonAbbrechen.Width > Soll) or (Beleg.ButtonSpeichern.Width > Soll) or
+         (Beleg.ButtonNeu.Width > Soll) or (Luecke <> 0) or
+         (Beleg.ButtonAbbrechen.Left >= Beleg.ButtonHoch.Left) or
+         (Beleg.ButtonRunter.Left < Beleg.ButtonHoch.Left + Beleg.ButtonHoch.Width) or
+         (Beleg.ButtonSpeichern.Left < Beleg.ButtonRunter.Left + Beleg.ButtonRunter.Width) or
+         (Beleg.ButtonNeu.Left >= Beleg.ButtonLoeschen.Left) or
+         (Beleg.ButtonLoeschen.Left < Beleg.PanelLeiste.ClientWidth div 2) or
+         (Opt <> Mwst + 1) or (Summe <> Opt + 1) or
+         (Beleg.GridPos.ColWidths[Opt] < 24) or
          not LeistenSpaltOk(Beleg.PanelLeiste) or
-         not LeistenSpaltOk(Beleg.PanelSchieben) or
-         (Beleg.ButtonRunter.Left < Beleg.ButtonHoch.Left + Beleg.ButtonHoch.Width) then
+         not LeistenSpaltOk(Beleg.PanelSchieben) then
       begin
         WriteLn('Die Beleg-Leisten stimmen nicht.');
         Halt(1);
