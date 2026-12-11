@@ -642,10 +642,10 @@ object Hauptfenster: THauptfenster
       ClientWidth = 1298
       object LabelEinstellung: TLabel
         Left = 16
-        Height = 65
+        Height = 78
         Top = 24
-        Width = 308
-        Caption = 'Die Listen stehen als Knöpfe unter diesem Text.'#13'Belegart steuert Fenster, Felder und erlaubte Funktionen.'#13'Fenstereinstellungen steht direkt darunter.'
+        Width = 420
+        Caption = 'Die Listen stehen als Knöpfe unter diesem Text.'#13'Belegart steuert Fenster, Felder und erlaubte Funktionen.'#13'Fenstereinstellungen steht direkt darunter.'#13'Postfach (nur Admin) gilt für den E-Mail-Versand.'
       end
       object ButtonBelegart: TButton
         Left = 16
@@ -664,6 +664,15 @@ object Hauptfenster: THauptfenster
         Caption = 'Fenstereinstellungen'
         OnClick = MenueFensterliste
         TabOrder = 1
+      end
+      object ButtonPostfach: TButton
+        Left = 16
+        Height = 25
+        Top = 178
+        Width = 160
+        Caption = 'Postfach'
+        OnClick = MenuePostfach
+        TabOrder = 2
       end
     end
     object TabHilfe: TTabSheet

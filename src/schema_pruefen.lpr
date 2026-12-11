@@ -14,7 +14,7 @@ uses
   Classes, SysUtils,
   udatenbank, umaske, ubeleg, ubenutzer, uartikel, unachschlage, uprojekt,
   utextbaustein, udruck, umodulart, urechner, udatum,   udrucklayout, utestdaten,
-  ubelegarttausch,
+  ubelegarttausch, upostfach,
   ufensterdaten, ugrafik, ustueckliste, ueinstellung, FPImage, FPWritePNG;
 
 var
@@ -91,6 +91,7 @@ var
   SeitenZahl, iPos: Integer;
   DatumJahr, DatumMonat, DatumTag: Word;
   Inhalt: RawByteString;
+  FachProbe: TPostfach;
   DruckKopf: TBelegKopf;
   Viele: array of TBelegPosition;
 
@@ -198,8 +199,27 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 30 then
-        Fehlschlag('Das Schema soll auf Version 30 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 31 then
+        Fehlschlag('Das Schema soll auf Version 31 stehen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''postfach''') <> 1 then
+        Fehlschlag('Das Postfach fehlt in der Datenbank.');
+      if DB.Skalar('SELECT mail_betreff FROM modulart WHERE kuerzel = ''rechnung''') <>
+        'Ihre Rechnung {Nummer}' then
+        Fehlschlag('Die Rechnung soll den Betreff Ihre Rechnung {Nummer} vorgeben.');
+      if PlatzhalterErsetzen('Ihre Rechnung {Nummer} vom {Datum}', 'Rechnung', 'RE-9',
+        '11.12.2026', 'Meier', '10,00 €', 'Stadtler') <>
+        'Ihre Rechnung RE-9 vom 11.12.2026' then
+        Fehlschlag('Die Platzhalter im Betreff werden nicht eingesetzt.');
+      DB.Ausfuehren(
+        'UPDATE modulart SET mail_betreff = ''Geaendert'' WHERE kuerzel = ''rechnung''', nil);
+      DB.SchemaSicherstellen;
+      if DB.Skalar('SELECT mail_betreff FROM modulart WHERE kuerzel = ''rechnung''') <>
+        'Geaendert' then
+        Fehlschlag('Ein geänderter E-Mail-Betreff wurde überschrieben.');
+      DB.Ausfuehren(
+        'UPDATE modulart SET mail_betreff = ''Ihre Rechnung {Nummer}'' WHERE kuerzel = ''rechnung''',
+        nil);
       if DB.Ganzzahl(
         'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''eigene_firma''') <> 1 then
         Fehlschlag('Die eigene Firma fehlt im Schema.');
@@ -1133,7 +1153,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 30 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 31 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -1228,6 +1248,21 @@ begin
     DB.Ausfuehren(
       'UPDATE eigene_firma SET firmenname = ''FIRMA-GEHEIM-88'', iban = ''DE89370400440532013000'' ' +
       'WHERE id = 1', nil);
+    DB.Ausfuehren(
+      'UPDATE modulart SET mail_betreff = ''Betreff-Vorlage-Probe'', ' +
+      'mail_text = ''Text-Vorlage-Probe'' WHERE kuerzel = ''angebot''', nil);
+    FachProbe.Adresse := 'planlos@stadtler.eu';
+    FachProbe.Anzeigename := 'Planlos';
+    FachProbe.SmtpServer := 'smtp.example.test';
+    FachProbe.SmtpPort := 587;
+    FachProbe.SmtpSicherheit := 'starttls';
+    FachProbe.ImapServer := 'imap.example.test';
+    FachProbe.ImapPort := 993;
+    FachProbe.ImapSicherheit := 'ssl';
+    FachProbe.Benutzer := 'PLANLOS-USER-99';
+    FachProbe.Passwort := 'POSTFACH-GEHEIM-99';
+    if not PostfachSpeichern(FachProbe, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
     Name := GetTempDir + 'planlos-belegart-export.json';
     if not BelegartExportieren(DB.Ganzzahl('SELECT id FROM modulart WHERE kuerzel = ''angebot'''),
       Name, FolgeFehler) then
@@ -1261,6 +1296,12 @@ begin
        (Pos('auftragsbestaetigung', Inhalt) = 0) or
        (Pos('rechnung', Inhalt) = 0) then
       Fehlschlag('Der Export soll die möglichen Übernahmen nennen.');
+    if (Pos('Betreff-Vorlage-Probe', string(Inhalt)) = 0) or
+       (Pos('Text-Vorlage-Probe', string(Inhalt)) = 0) then
+      Fehlschlag('Der Export soll die E-Mail-Vorlagen der Belegart enthalten.');
+    if (Pos('POSTFACH-GEHEIM-99', string(Inhalt)) > 0) or
+       (Pos('PLANLOS-USER-99', string(Inhalt)) > 0) then
+      Fehlschlag('Der Export enthält Postfach-Zugangsdaten.');
     Name := GetTempDir + 'planlos-uebernahme.planlos-belegart';
     with TStringList.Create do
     try

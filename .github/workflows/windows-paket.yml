@@ -54,6 +54,28 @@ jobs:
           fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/menge_pruefen.exe" "src/menge_pruefen.lpr"
           & "bin\menge_pruefen.exe"
           if ($LASTEXITCODE -ne 0) { throw "Die Mengen-Prüfung ist fehlgeschlagen." }
+          fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/mail_pruefen.exe" "src/mail_pruefen.lpr"
+          if (-not (Test-Path "bin\mail_pruefen.exe")) { throw "mail_pruefen.exe fehlt." }
+          $empfangen = Join-Path (Get-Location) "bin\mail-empfangen.eml"
+          $server = Start-Process -FilePath python -ArgumentList @("tests\mail_server.py", $empfangen) -PassThru -WindowStyle Hidden -RedirectStandardOutput "bin\mail-server.txt" -RedirectStandardError "bin\mail-server.err"
+          $bereit = $false
+          for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 250
+            if (Test-Path "bin\mail-server.txt") {
+              $log = Get-Content "bin\mail-server.txt" -Raw -ErrorAction SilentlyContinue
+              if ($log -match "bereit imap-start") { $bereit = $true; break }
+            }
+            if ($server.HasExited) { break }
+          }
+          if (-not $bereit) {
+            if (Test-Path "bin\mail-server.err") { Get-Content "bin\mail-server.err" }
+            if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+            throw "Der E-Mail-Testserver ist nicht bereit."
+          }
+          & "bin\mail_pruefen.exe" "127.0.0.1" "1587" "1465" "1993" "1143" $empfangen
+          $mailCode = $LASTEXITCODE
+          if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+          if ($mailCode -ne 0) { throw "Die E-Mail-Prüfung ist fehlgeschlagen." }
 
       - name: Spalt prüfen
         shell: pwsh

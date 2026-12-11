@@ -12,7 +12,8 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, Grids,
-  Graphics, LCLType, LCLIntf, Menus, ubeleg, ustueckliste, ubrief, uerechnung;
+  Graphics, LCLType, LCLIntf, Menus, ubeleg, ustueckliste, ubrief, uerechnung,
+  upostfach, upostfachfenster;
 
 type
   TBelegfenster = class(TForm)
@@ -100,6 +101,7 @@ type
     procedure NeuKlick(Sender: TObject);
     procedure AusgabeKlick(Sender: TObject);
     procedure AusgabePdf(Sender: TObject);
+    procedure AusgabeMail(Sender: TObject);
     procedure AusgabeZugferd(Sender: TObject);
     procedure AusgabeXRechnung(Sender: TObject);
     procedure ERechnungSpeichern(Art: TRechnungsArt; const Endung: string);
@@ -145,6 +147,9 @@ type
     PanelLeisten: TPanel;
     FMenuF2: TPopupMenu;
     FMenuAusgabe: TPopupMenu;
+    FZugferd: TMenuItem;
+    FXrechnung: TMenuItem;
+    LabelVersand: TLabel;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
     PanelKi: TPanel;
@@ -223,6 +228,8 @@ uses
   udatenbank, udialog,
   uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ustuecklistefenster,
   ueinstellung, ugrafik, umodulart;
+
+function LetzteVersandZeile(const Notiz: string): string; forward;
 
 const
   CPos = 0;
@@ -531,14 +538,27 @@ begin
   Eintrag.Caption := 'PDF';
   Eintrag.OnClick := @AusgabePdf;
   FMenuAusgabe.Items.Add(Eintrag);
+  FZugferd := TMenuItem.Create(FMenuAusgabe);
+  FZugferd.Caption := 'ZUGFeRD-PDF';
+  FZugferd.OnClick := @AusgabeZugferd;
+  FMenuAusgabe.Items.Add(FZugferd);
+  FXrechnung := TMenuItem.Create(FMenuAusgabe);
+  FXrechnung.Caption := 'XRechnung';
+  FXrechnung.OnClick := @AusgabeXRechnung;
+  FMenuAusgabe.Items.Add(FXrechnung);
   Eintrag := TMenuItem.Create(FMenuAusgabe);
-  Eintrag.Caption := 'ZUGFeRD-PDF';
-  Eintrag.OnClick := @AusgabeZugferd;
+  Eintrag.Caption := 'Per E-Mail senden';
+  Eintrag.OnClick := @AusgabeMail;
   FMenuAusgabe.Items.Add(Eintrag);
-  Eintrag := TMenuItem.Create(FMenuAusgabe);
-  Eintrag.Caption := 'XRechnung';
-  Eintrag.OnClick := @AusgabeXRechnung;
-  FMenuAusgabe.Items.Add(Eintrag);
+  LabelVersand := TLabel.Create(Self);
+  LabelVersand.Parent := PanelIntern;
+  LabelVersand.AutoSize := False;
+  LabelVersand.ParentFont := False;
+  LabelVersand.Font.Name := 'MS Sans Serif';
+  LabelVersand.Font.Height := -11;
+  LabelVersand.Font.Color := clNavy;
+  LabelVersand.Caption := '';
+  LabelVersand.Visible := False;
 end;
 
 procedure TBelegfenster.MenuArtikel(Sender: TObject);
@@ -985,7 +1005,18 @@ begin
   LabelKopf.Caption := Pfeil(FKopfOffen) + 'Kopf';
   PanelIntern.Visible := FArt.Intern;
   if FArt.Intern then
-    PanelIntern.Height := BereichHoehe('intern', FInternOffen);
+  begin
+    Hoch := BereichHoehe('intern', FInternOffen);
+    if FInternOffen and (LabelVersand <> nil) and (LabelVersand.Caption <> '') then
+      Hoch := Hoch + 22;
+    PanelIntern.Height := Hoch;
+  end;
+  if LabelVersand <> nil then
+  begin
+    LabelVersand.Visible := FArt.Intern and FInternOffen and (LabelVersand.Caption <> '');
+    if LabelVersand.Visible then
+      LabelVersand.SetBounds(8, 100, PanelIntern.ClientWidth - 16, 16);
+  end;
   LabelIntern.Caption := Pfeil(FInternOffen) + 'Intern';
   SummeH := 0;
   FussH := 0;
@@ -1113,6 +1144,8 @@ begin
     EditBezeichnung.Text := FKopf.Bezeichnung;
     EditGruppe.Text := FKopf.Gruppierung;
     MemoNotiz.Text := FKopf.Notiz;
+    if LabelVersand <> nil then
+      LabelVersand.Caption := LetzteVersandZeile(MemoNotiz.Text);
     MemoFuss.Text := FKopf.Fusstext;
     if FKopf.Nummer = '' then
       Caption := FArt.Bezeichnung + ' neu'
@@ -2163,17 +2196,179 @@ begin
   ERechnungSpeichern(raXRechnung, '-xrechnung.xml');
 end;
 
+function LetzteVersandZeile(const Notiz: string): string;
+var
+  Zeilen: TStringList;
+  i: Integer;
+begin
+  Result := '';
+  Zeilen := TStringList.Create;
+  try
+    Zeilen.Text := Notiz;
+    for i := Zeilen.Count - 1 downto 0 do
+      if Copy(Zeilen[i], 1, 19) = 'E-Mail gesendet am ' then
+      begin
+        Result := Zeilen[i];
+        Exit;
+      end;
+  finally
+    Zeilen.Free;
+  end;
+end;
+
 procedure TBelegfenster.AusgabeKlick(Sender: TObject);
 var
   Stelle: TPoint;
 begin
+  if FZugferd <> nil then
+    FZugferd.Visible := FArt.ERechnung;
+  if FXrechnung <> nil then
+    FXrechnung.Visible := FArt.ERechnung;
+  Stelle := ButtonAusgabe.ClientToScreen(Point(0, ButtonAusgabe.Height));
+  FMenuAusgabe.PopUp(Stelle.X, Stelle.Y);
+end;
+
+procedure TBelegfenster.AusgabeMail(Sender: TObject);
+const
+  VersandPrefix = 'E-Mail gesendet am ';
+var
+  Meldung, Fehler, Betreff, Nachricht, An, AnhangName, AnhangArt, Datei, Zeile: string;
+  Fach: TPostfach;
+  Vorlage: TDruckvorlage;
+  Seiten: Integer;
+  Anhang: RawByteString;
+  DateiStrom: TFileStream;
+  Parameter: TStringList;
+  DarfSichern: Boolean;
+begin
+  if not AktionZulaessig('beleg', FArt.Kuerzel, 'drucken', Meldung) then
+  begin
+    ShowMessage(Meldung);
+    Exit;
+  end;
+  PosTextSichern;
+  KopfAusMaske;
+  if not PostfachLaden(Fach) then
+    Fehler := 'Das Postfach ist nicht eingerichtet. Bitte unter Einstellungen das Postfach eintragen.'
+  else
+    PostfachSmtpBereit(Fach, Fehler);
+  if Fehler <> '' then
+  begin
+    MessageDlg(Fehler, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if FKopf.Id = 0 then
+    DarfSichern := Darf('neu')
+  else
+    DarfSichern := Darf('aendern');
+  if DarfSichern then
+  begin
+    if SpeichernStill(Meldung) = 0 then
+    begin
+      ShowMessage(Meldung);
+      Exit;
+    end;
+  end;
   if FArt.ERechnung then
   begin
-    Stelle := ButtonAusgabe.ClientToScreen(Point(0, ButtonAusgabe.Height));
-    FMenuAusgabe.PopUp(Stelle.X, Stelle.Y);
+    if not ERechnungPruefen(FKopf, FZeilen, Fehler) then
+    begin
+      MessageDlg(Fehler, mtInformation, [mbOK], 0);
+      Exit;
+    end;
+    AnhangArt := 'ZUGFeRD-PDF';
+    AnhangName := DateinameRein(FKopf.Nummer);
+    if Copy(UpperCase(AnhangName), 1, 3) <> 'RE-' then
+      AnhangName := 'RE-' + AnhangName;
+    AnhangName := AnhangName + '.pdf';
   end
   else
-    AusgabePdf(Sender);
+  begin
+    AnhangArt := 'PDF';
+    if FKopf.Nummer = '' then
+      AnhangName := 'beleg.pdf'
+    else
+      AnhangName := DateinameRein(FKopf.Nummer) + '.pdf';
+  end;
+  MailVorlage(FArt.Kuerzel, Betreff, Nachricht);
+  Betreff := BelegPlatzhalter(Betreff, FKopf, FZeilen, FArt.Bezeichnung);
+  Nachricht := BelegPlatzhalter(Nachricht, FKopf, FZeilen, FArt.Bezeichnung);
+  An := EmpfaengerMail(FKopf.AdresseId);
+  if not MailVorschau(An, Betreff, Nachricht, AnhangName) then
+    Exit;
+  Datei := GetTempDir + 'planlos-mail-' + IntToStr(GetProcessID) + '.pdf';
+  try
+    if FArt.ERechnung then
+    begin
+      if not ERechnungSchreiben(FKopf, FZeilen, raZugferd, Datei, Fehler) then
+      begin
+        MessageDlg(Fehler, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end
+    else
+    begin
+      if not DruckvorlageFuer(FArt.Kuerzel, Vorlage) then
+      begin
+        MessageDlg('Für diese Belegart gibt es keine Druckvorlage.', mtError, [mbOK], 0);
+        Exit;
+      end;
+      if not BelegPdfSchreiben(FKopf, FZeilen, Vorlage, FArt.Bezeichnung,
+        EditBearbeiter.Text, Datei, Seiten, Fehler) then
+      begin
+        MessageDlg(Fehler, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    Anhang := '';
+    DateiStrom := TFileStream.Create(Datei, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Anhang, DateiStrom.Size);
+      if DateiStrom.Size > 0 then
+        DateiStrom.ReadBuffer(Anhang[1], DateiStrom.Size);
+    finally
+      DateiStrom.Free;
+    end;
+    if not PostfachSenden(Fach, An, Betreff, Nachricht, AnhangName, Anhang, Fehler) then
+    begin
+      MessageDlg(Fehler, mtError, [mbOK], 0);
+      Exit;
+    end;
+    Zeile := VersandPrefix + FormatDateTime('dd.mm.yyyy hh:nn', Now) + ' an ' + An +
+      ' (' + AnhangArt + ')';
+    if Trim(MemoNotiz.Text) = '' then
+      MemoNotiz.Text := Zeile
+    else
+      MemoNotiz.Text := MemoNotiz.Text + LineEnding + Zeile;
+    FKopf.Notiz := MemoNotiz.Text;
+    if LabelVersand <> nil then
+      LabelVersand.Caption := Zeile;
+    FInternOffen := True;
+    if FKopf.Id > 0 then
+    begin
+      Parameter := TStringList.Create;
+      try
+        Parameter.Values['id'] := IntToStr(FKopf.Id);
+        Parameter.Values['notiz'] := FKopf.Notiz;
+        if PlanlosDB.Ausfuehren(
+          'UPDATE beleg SET notiz = :notiz WHERE id = :id', Parameter) < 1 then
+          MessageDlg('Die E-Mail wurde gesendet. Der Vermerk im Beleg konnte nicht gespeichert werden.',
+            mtError, [mbOK], 0)
+        else
+          MessageDlg('Die E-Mail wurde gesendet.', mtInformation, [mbOK], 0);
+      finally
+        Parameter.Free;
+      end;
+    end
+    else
+      MessageDlg('Die E-Mail wurde gesendet. Der Vermerk steht in der Notiz und wird beim Speichern übernommen.',
+        mtInformation, [mbOK], 0);
+    Anordnen;
+    FeldSichten;
+  finally
+    if FileExists(Datei) then
+      DeleteFile(Datei);
+  end;
 end;
 
 procedure TBelegfenster.ArtikelHolen;

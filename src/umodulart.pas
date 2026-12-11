@@ -61,6 +61,8 @@ type
     Speichern: Boolean;
     Ausgabe: Boolean;
     ERechnung: Boolean;
+    MailBetreff: string;
+    MailText: string;
     Mwst: Boolean;
     MwstSatz: Integer;
     DruckvorlageId: Int64;
@@ -161,6 +163,8 @@ begin
   Parameter.Values['speichern'] := Bit(Art.Speichern);
   Parameter.Values['ausgabe'] := Bit(Art.Ausgabe);
   Parameter.Values['erechnung'] := Bit(Art.ERechnung);
+  Parameter.Values['mail_betreff'] := Art.MailBetreff;
+  Parameter.Values['mail_text'] := Art.MailText;
   Parameter.Values['mwst'] := Bit(Art.Mwst);
   Parameter.Values['satz'] := IntToStr(Art.MwstSatz);
   Parameter.Values['vorlage'] := IntToStr(Art.DruckvorlageId);
@@ -234,7 +238,8 @@ begin
       'mwst, mwst_satz, druckvorlage_id, textzeilen, fenster_logo_an, ' +
       'brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, brief_z1_y, ' +
       'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift, uuid, ' +
-      'fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text, erechnung ' +
+      'fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text, erechnung, ' +
+      'mail_betreff, mail_text ' +
       'FROM modulart WHERE id = :id',
       Parameter, Zeile);
     if Zeile.Values['id'] = '' then
@@ -300,6 +305,8 @@ begin
     if Art.FremdDatumText = '' then
       Art.FremdDatumText := 'Fremdbeleg-Datum';
     Art.ERechnung := Wahr(Zeile.Values['erechnung']);
+    Art.MailBetreff := Zeile.Values['mail_betreff'];
+    Art.MailText := Zeile.Values['mail_text'];
     Result := True;
   finally
     Zeile.Free;
@@ -368,7 +375,8 @@ begin
         'druckvorlage_id, textzeilen, fenster_logo_an, nummer_naechste, ' +
         'brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, brief_z1_y, ' +
         'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift, uuid, ' +
-        'fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text, erechnung) ' +
+        'fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text, erechnung, ' +
+        'mail_betreff, mail_text) ' +
         'VALUES (:kuerzel, :name, :beschreibung, ' +
         ':kreis, :maske, :beschriftung, :aktiv, :sortierung, :links, :oben, :breite, ' +
         ':hoehe, :kopf, :intern, :positionen, :summe, :fuss, :kopf_an, :intern_an, ' +
@@ -377,7 +385,8 @@ begin
         ':z_fusstext, :zeichen, :ueberschrift, :neu, :kopieren, :aendern, :loeschen, ' +
         ':suchen, :speichern, :ausgabe, :mwst, :satz, NULLIF(:vorlage, ''0''), ' +
         ':textzeilen, :logo_an, 1, NULLIF(:logo, ''0''), :logox, :logoy, :z1, :z1x, :z1y, ' +
-        ':z1s, :z2, :z2x, :z2y, :z2s, :uuid, :fremd_an, :fremd_druck, :fremd_nr, :fremd_dat, :erechnung)',
+        ':z1s, :z2, :z2x, :z2y, :z2s, :uuid, :fremd_an, :fremd_druck, :fremd_nr, :fremd_dat, :erechnung, ' +
+        ':mail_betreff, :mail_text)',
         Parameter);
       Art.Id := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
     end
@@ -408,7 +417,8 @@ begin
       'brief_z1 = :z1, brief_z1_x = :z1x, brief_z1_y = :z1y, brief_z1_schrift = :z1s, ' +
       'brief_z2 = :z2, brief_z2_x = :z2x, brief_z2_y = :z2y, brief_z2_schrift = :z2s, ' +
       'fremdbeleg_an = :fremd_an, fremd_druck = :fremd_druck, fremd_nr_text = :fremd_nr, ' +
-      'fremd_datum_text = :fremd_dat, erechnung = :erechnung ' +
+      'fremd_datum_text = :fremd_dat, erechnung = :erechnung, ' +
+      'mail_betreff = :mail_betreff, mail_text = :mail_text ' +
       'WHERE id = :id',
       Parameter) < 1 then
     begin

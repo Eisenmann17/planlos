@@ -38,6 +38,7 @@ type
     procedure NachschlageSchema;
     procedure ProjektTextSchema;
     procedure EigeneFirmaSchema;
+    procedure PostfachSchema;
     procedure SicherungVorMigration;
     procedure RollenPaket;
   public
@@ -437,7 +438,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 30) then
+  if (Version <= 0) or (Version >= 31) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -831,6 +832,42 @@ begin
   begin
     Direkt('UPDATE modulart SET erechnung = 1 WHERE kuerzel = ''rechnung''');
     ParameterSetzen('erechnung_v30', '1');
+  end;
+end;
+
+procedure TPlanlosDatenbank.PostfachSchema;
+begin
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS postfach (' +
+    'id INTEGER PRIMARY KEY CHECK (id = 1), ' +
+    'adresse TEXT NOT NULL DEFAULT '''', ' +
+    'anzeigename TEXT NOT NULL DEFAULT '''', ' +
+    'smtp_server TEXT NOT NULL DEFAULT '''', ' +
+    'smtp_port INTEGER NOT NULL DEFAULT 587, ' +
+    'smtp_sicherheit TEXT NOT NULL DEFAULT ''starttls'', ' +
+    'imap_server TEXT NOT NULL DEFAULT '''', ' +
+    'imap_port INTEGER NOT NULL DEFAULT 993, ' +
+    'imap_sicherheit TEXT NOT NULL DEFAULT ''ssl'', ' +
+    'benutzer TEXT NOT NULL DEFAULT '''', ' +
+    'passwort TEXT NOT NULL DEFAULT '''')');
+  Direkt(
+    'INSERT INTO postfach (id) SELECT 1 WHERE NOT EXISTS ' +
+    '(SELECT 1 FROM postfach WHERE id = 1)');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''modulart'') WHERE name = ''mail_betreff''') = 0 then
+    Direkt('ALTER TABLE modulart ADD COLUMN mail_betreff TEXT');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''modulart'') WHERE name = ''mail_text''') = 0 then
+    Direkt('ALTER TABLE modulart ADD COLUMN mail_text TEXT');
+  if ParameterLesen('mail_vorlage_v31', '') = '' then
+  begin
+    Direkt(
+      'UPDATE modulart SET mail_betreff = ''Ihre Rechnung {Nummer}'', ' +
+      'mail_text = ''Guten Tag {Kunde},'' || char(10) || char(10) || ' +
+      '''anbei erhalten Sie {Belegart} {Nummer} vom {Datum} über {Betrag}.'' || char(10) || char(10) || ' +
+      '''{Firma}'' WHERE kuerzel = ''rechnung'' AND ' +
+      '(mail_betreff IS NULL OR trim(mail_betreff) = '''')');
+    ParameterSetzen('mail_vorlage_v31', '1');
   end;
 end;
 
@@ -1269,6 +1306,7 @@ begin
   MaskenAnlegen;
   BelegSchema;
   EigeneFirmaSchema;
+  PostfachSchema;
   ArtikelSchema;
   NachschlageSchema;
   ProjektTextSchema;
@@ -1281,10 +1319,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 30, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 31, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 30 then
-    Direkt('UPDATE schema_info SET version = 30 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 31 then
+    Direkt('UPDATE schema_info SET version = 31 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
