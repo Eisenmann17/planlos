@@ -216,8 +216,12 @@ begin
          (fsBold in Stueck.ButtonHoch.Font.Style) or
          not LeistenSpaltOk(Stueck.PanelKnopf) or
          not LeistenSpaltOk(Stueck.PanelZeile) or
-         (Stueck.ButtonHoch.Left < Stueck.ButtonAbbrechen.Left +
-           Stueck.ButtonAbbrechen.Width) then
+         (Stueck.ButtonNeu.Left <> Stueck.ButtonAbbrechen.Left) or
+         (Stueck.ButtonLoeschen.Left + Stueck.ButtonLoeschen.Width <>
+          Stueck.ButtonSpeichern.Left + Stueck.ButtonSpeichern.Width) or
+         (Abs((Stueck.ButtonHoch.Left + Stueck.ButtonRunter.Left +
+           Stueck.ButtonRunter.Width) div 2 -
+           (Stueck.ButtonAendern.Left + Stueck.ButtonAendern.Width div 2)) > 2) then
       begin
         WriteLn('Die Stückliste-Leisten stimmen nicht.');
         Halt(1);
@@ -278,11 +282,13 @@ begin
          (Beleg.ButtonHoch.Width > Soll) or (Beleg.ButtonRunter.Width > Soll) or
          (Beleg.ButtonAbbrechen.Width > Soll) or (Beleg.ButtonSpeichern.Width > Soll) or
          (Beleg.ButtonNeu.Width > Soll) or (Luecke <> 0) or
-         (Beleg.ButtonAbbrechen.Left >= Beleg.ButtonHoch.Left) or
+         (Beleg.ButtonNeu.Left <> Beleg.ButtonAbbrechen.Left) or
+         (Beleg.ButtonLoeschen.Left + Beleg.ButtonLoeschen.Width <>
+          Beleg.ButtonSpeichern.Left + Beleg.ButtonSpeichern.Width) or
+         (Beleg.ButtonHoch.Left <> Beleg.ButtonSuchen.Left) or
+         (Beleg.ButtonRunter.Left <> Beleg.ButtonKopieren.Left) or
          (Beleg.ButtonRunter.Left < Beleg.ButtonHoch.Left + Beleg.ButtonHoch.Width) or
          (Beleg.ButtonSpeichern.Left < Beleg.ButtonRunter.Left + Beleg.ButtonRunter.Width) or
-         (Beleg.ButtonNeu.Left >= Beleg.ButtonLoeschen.Left) or
-         (Beleg.ButtonLoeschen.Left < Beleg.PanelLeiste.ClientWidth div 2) or
          (Opt <> Mwst + 1) or (Summe <> Opt + 1) or
          (Beleg.GridPos.ColWidths[Opt] < 24) or
          not LeistenSpaltOk(Beleg.PanelLeiste) or

@@ -130,6 +130,7 @@ type
     FSummeOffen: Boolean;
     FFussOffen: Boolean;
     FFuellen: Boolean;
+    FInZelle: Boolean;
     FRand: TPanel;
     FMenuF2: TPopupMenu;
     FMindestZeilen: Integer;
@@ -988,15 +989,15 @@ begin
   else if FZeilen[Index].ArtikelId > 0 then
     Artikeltext := 'Artikel: ' + Artikeltext;
   GridPos.Cells[CArtikel, Daten] := Artikeltext;
-  GridPos.Cells[CMenge, Daten] := MilliAlsText(FZeilen[Index].MengeMilli);
+  GridPos.Cells[CMenge, Daten] := Tausenderpunkte(MilliAlsText(FZeilen[Index].MengeMilli));
   GridPos.Cells[CEinheit, Daten] := FZeilen[Index].Einheit;
-  GridPos.Cells[CEk, Daten] := CentAlsText(FZeilen[Index].EkCent);
-  GridPos.Cells[CAuf, Daten] := TextAusAufschlag(FZeilen[Index].AufschlagBp);
-  GridPos.Cells[CRab, Daten] := TextAusAufschlag(FZeilen[Index].RabattBp);
-  GridPos.Cells[CVk, Daten] := CentAlsText(FZeilen[Index].EinzelpreisCent);
+  GridPos.Cells[CEk, Daten] := Tausenderpunkte(CentAlsText(FZeilen[Index].EkCent));
+  GridPos.Cells[CAuf, Daten] := Tausenderpunkte(TextAusAufschlag(FZeilen[Index].AufschlagBp));
+  GridPos.Cells[CRab, Daten] := Tausenderpunkte(TextAusAufschlag(FZeilen[Index].RabattBp));
+  GridPos.Cells[CVk, Daten] := Tausenderpunkte(CentAlsText(FZeilen[Index].EinzelpreisCent));
   GridPos.Cells[CSatz, Daten] := IntToStr(FZeilen[Index].MwstSatz);
   GridPos.Cells[COpt, Daten] := '';
-  GridPos.Cells[CSumme, Daten] := CentAlsText(PositionNetto(FZeilen[Index]));
+  GridPos.Cells[CSumme, Daten] := Tausenderpunkte(CentAlsText(PositionNetto(FZeilen[Index])));
   for Spalte := 0 to GridPos.ColCount - 1 do
     GridPos.Cells[Spalte, TextZeile] := '';
   GridPos.Cells[CGruppe, TextZeile] := TextMitZeilen(Zusatztext(FZeilen[Index]),
@@ -1060,27 +1061,44 @@ end;
 
 procedure TBelegfenster.PosTextSichern;
 begin
+  if not FInZelle and GridPos.EditorMode and (GridPos.Editor <> nil) and
+     GridPos.Editor.Visible and not IstTextzeile(GridPos.Row) then
+    ZelleLesen;
   if GridPos.EditorMode then
     GridPos.EditorMode := False;
 end;
 
+function Editortext(Gitter: TStringGrid; Spalte, Zeile: Integer): string;
+begin
+  if (Gitter.Editor <> nil) and Gitter.Editor.Visible and (Gitter.Col = Spalte) and
+     (Gitter.Row = Zeile) and (Gitter.Editor is TCustomEdit) then
+    Result := Trim(TCustomEdit(Gitter.Editor).Text)
+  else
+    Result := Trim(Gitter.Cells[Spalte, Zeile]);
+end;
+
 procedure TBelegfenster.ZelleLesen;
 var
-  Index, Spalte: Integer;
+  Index, Spalte, Zeile: Integer;
   Cent: Int64;
   Milli: Int64;
   Bp, Satz: Integer;
   Zahl: string;
 begin
-  if FFuellen then
+  if FFuellen or FInZelle then
     Exit;
   if IstTextzeile(GridPos.Row) then
     Exit;
   Index := PositionsIndex(GridPos.Row);
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
+  Zeile := PositionsDatenzeile(Index);
+  if (Zeile < 1) or (Zeile >= GridPos.RowCount) then
+    Exit;
   Spalte := GridPos.Col;
-  Zahl := Trim(GridPos.Cells[Spalte, Index + 1]);
+  Zahl := Editortext(GridPos, Spalte, Zeile);
+  FInZelle := True;
+  try
   case Spalte of
     CGruppe: FZeilen[Index].Gruppe := Zahl;
     CArtikel:
@@ -1093,20 +1111,20 @@ begin
       end;
     CSumme, COpt: ;
     CMenge:
-      if MilliAusText(Zahl, Milli) then
+      if ubeleg.MilliAusText(Zahl, Milli) then
         FZeilen[Index].MengeMilli := Milli;
     CEinheit: FZeilen[Index].Einheit := Zahl;
     CEk:
-      if CentAusText(Zahl, Cent) then
+      if ubeleg.CentAusText(Zahl, Cent) then
         FZeilen[Index].EkCent := Cent;
     CAuf:
-      if AufschlagAusText(Zahl, Bp) then
+      if uartikel.AufschlagAusText(Zahl, Bp) then
         FZeilen[Index].AufschlagBp := Bp;
     CRab:
-      if AufschlagAusText(Zahl, Bp) then
+      if uartikel.AufschlagAusText(Zahl, Bp) then
         FZeilen[Index].RabattBp := Bp;
     CVk:
-      if CentAusText(Zahl, Cent) then
+      if ubeleg.CentAusText(Zahl, Cent) then
         FZeilen[Index].EinzelpreisCent := Cent;
     CSatz:
       begin
@@ -1125,6 +1143,9 @@ begin
     FFuellen := False;
   end;
   SummenZeigen;
+  finally
+    FInZelle := False;
+  end;
 end;
 
 procedure TBelegfenster.ZelleFertig(Sender: TObject);
@@ -1235,68 +1256,46 @@ end;
 
 procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
 var
-  Knopfe: array[0..16] of TButton;
-  Schilder: array[0..16] of TLabel;
-  Anzahl, i, Slot, Breite, Links, Luecke, Paar, Frei: Integer;
-
-  procedure Dazu(Knopf: TButton; Schild: TLabel);
-  begin
-    if (Knopf = nil) or (Anzahl > High(Knopfe)) then
-      Exit;
-    Knopfe[Anzahl] := Knopf;
-    Schilder[Anzahl] := Schild;
-    Inc(Anzahl);
-  end;
-
+  ObenK: array[0..16] of TButton;
+  ObenS: array[0..16] of TLabel;
+  Anzahl, i: Integer;
 begin
-  if PanelLeiste = nil then
+  if (PanelLeiste = nil) or (PanelSchieben = nil) then
     Exit;
   Anzahl := 0;
-  Dazu(ButtonNeu, LabelF2);
-  Dazu(ButtonAusgabe, LabelF3);
-  Dazu(ButtonSuchen, LabelF4);
-  Dazu(ButtonKopieren, LabelF5);
-  Dazu(ButtonAendern, LabelF6);
-  Dazu(ButtonLoeschen, LabelF8);
+  ObenK[Anzahl] := ButtonNeu;
+  ObenS[Anzahl] := LabelF2;
+  Inc(Anzahl);
+  ObenK[Anzahl] := ButtonAusgabe;
+  ObenS[Anzahl] := LabelF3;
+  Inc(Anzahl);
+  ObenK[Anzahl] := ButtonSuchen;
+  ObenS[Anzahl] := LabelF4;
+  Inc(Anzahl);
+  ObenK[Anzahl] := ButtonKopieren;
+  ObenS[Anzahl] := LabelF5;
+  Inc(Anzahl);
+  ObenK[Anzahl] := ButtonAendern;
+  ObenS[Anzahl] := LabelF6;
+  Inc(Anzahl);
+  ObenK[Anzahl] := ButtonLoeschen;
+  ObenS[Anzahl] := LabelF8;
+  Inc(Anzahl);
   for i := 0 to High(FFolge) do
-    Dazu(FFolge[i], nil);
-  if (Anzahl > 0) and (PanelLeiste.ClientWidth > 8) then
   begin
-    Slot := PanelLeiste.ClientWidth div Anzahl;
-    Breite := PanelLeiste.Scale96ToForm(77);
-    if Slot - 4 < Breite then
-      Breite := Slot - 4;
-    if Breite < 36 then
-      Breite := 36;
-    for i := 0 to Anzahl - 1 do
-    begin
-      Links := i * Slot + (Slot - Breite) div 2;
-      if Links < 0 then
-        Links := 0;
-      TastenknopfPlatz(Knopfe[i], Schilder[i], Links, Breite);
-    end;
+    if Anzahl > High(ObenK) then
+      Break;
+    ObenK[Anzahl] := FFolge[i];
+    ObenS[Anzahl] := nil;
+    Inc(Anzahl);
   end;
   KnopfgruppenRichten(PanelLeiste);
-  if (PanelSchieben = nil) or (ButtonAbbrechen = nil) or (ButtonSpeichern = nil) or
-     (ButtonHoch = nil) or (ButtonRunter = nil) then
-    Exit;
-  Breite := PanelSchieben.Scale96ToForm(77);
-  Luecke := PanelSchieben.Scale96ToForm(8);
-  TastenknopfPlatz(ButtonAbbrechen, LabelEsc, Luecke, Breite);
-  TastenknopfPlatz(ButtonSpeichern, LabelF10, 0, Breite);
-  TastenknopfPlatz(ButtonHoch, FSchildHoch, 0, Breite);
-  TastenknopfPlatz(ButtonRunter, FSchildRunter, 0, Breite);
-  Paar := ButtonHoch.Width + Luecke + ButtonRunter.Width;
-  Frei := ButtonSpeichern.Left - (ButtonAbbrechen.Left + ButtonAbbrechen.Width);
-  Links := ButtonAbbrechen.Left + ButtonAbbrechen.Width + (Frei - Paar) div 2;
-  if Links < ButtonAbbrechen.Left + ButtonAbbrechen.Width + Luecke then
-    Links := ButtonAbbrechen.Left + ButtonAbbrechen.Width + Luecke;
-  TastenknopfPlatz(ButtonHoch, FSchildHoch, Links, ButtonHoch.Width);
-  Links := ButtonHoch.Left + ButtonHoch.Width + Luecke;
-  if Links + ButtonRunter.Width > ButtonSpeichern.Left - Luecke then
-    Links := ButtonSpeichern.Left - Luecke - ButtonRunter.Width;
-  TastenknopfPlatz(ButtonRunter, FSchildRunter, Links, ButtonRunter.Width);
   KnopfgruppenRichten(PanelSchieben);
+  ZweiZeilenLegen(PanelLeiste, PanelSchieben, Slice(ObenK, Anzahl),
+    Slice(ObenS, Anzahl),
+    [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
+    [LabelEsc, FSchildHoch, FSchildRunter, LabelF10],
+    ButtonHoch, ButtonRunter, ButtonSuchen, ButtonKopieren);
 end;
 
 procedure TBelegfenster.LageSetzen;
@@ -1771,8 +1770,7 @@ begin
   Index := PositionsIndex(GridPos.Row);
   if Index < 0 then
     Exit;
-  if GridPos.EditorMode then
-    GridPos.EditorMode := False;
+  PosTextSichern;
   GridPos.Row := Index * 2 + 2;
   Key := 0;
 end;
@@ -2247,8 +2245,6 @@ end;
 function TBelegfenster.SpeichernStill(out Fehler: string): Int64;
 begin
   Result := 0;
-  if GridPos.EditorMode then
-    GridPos.EditorMode := False;
   PosTextSichern;
   OptionaleNachUnten;
   PositionenAufraeumen(FZeilen);
@@ -2278,8 +2274,7 @@ var
 begin
   if not ZeileNeu or not FArt.Positionen then
     Exit;
-  if GridPos.EditorMode then
-    GridPos.EditorMode := False;
+  PosTextSichern;
   TextfeldSpeichern;
   ZelleLesen;
   Index := Gewaehlt;
