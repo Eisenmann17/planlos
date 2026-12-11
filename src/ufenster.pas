@@ -41,7 +41,7 @@ procedure KnopfgruppenRichten(Leiste: TWinControl);
 procedure ZweiZeilenLegen(Oben, Unten: TWinControl;
   const ObenKnopf: array of TButton; const ObenSchild: array of TLabel;
   const UntenKnopf: array of TButton; const UntenSchild: array of TLabel;
-  PfeilA, PfeilB, AnkerA, AnkerB: TButton);
+  PfeilA, PfeilB, AnkerA, AnkerB: TButton; RechtsFrei: Integer = 0);
 { Weißes Schild „Strg“ mit einem gezeichneten Pfeil, wie in der Stückliste. }
 function PfeilSchildErzeugen(Owner: TComponent; Hoch: Boolean): TLabel;
 { Wahr, wenn jede Beschriftung und ihr Knopf den Spalt wirklich haben. }
@@ -1471,7 +1471,7 @@ end;
 procedure ZweiZeilenLegen(Oben, Unten: TWinControl;
   const ObenKnopf: array of TButton; const ObenSchild: array of TLabel;
   const UntenKnopf: array of TButton; const UntenSchild: array of TLabel;
-  PfeilA, PfeilB, AnkerA, AnkerB: TButton);
+  PfeilA, PfeilB, AnkerA, AnkerB: TButton; RechtsFrei: Integer);
 var
   i, n, Rand, Wunsch, Links, Letzt, Luecke, Paar, Mitte: Integer;
 
@@ -1520,7 +1520,9 @@ begin
     Setzen(Oben, ObenKnopf[i], Schild(ObenSchild, i), Rand, Wunsch);
   Setzen(Unten, UntenKnopf[0], Schild(UntenSchild, 0), Rand, UntenKnopf[0].Width);
   Letzt := High(UntenKnopf);
-  Links := Unten.ClientWidth - Rand - UntenKnopf[Letzt].Width;
+  if RechtsFrei < 0 then
+    RechtsFrei := 0;
+  Links := Unten.ClientWidth - Rand - RechtsFrei - UntenKnopf[Letzt].Width;
   if Links < Rand then
     Links := Rand;
   Setzen(Unten, UntenKnopf[Letzt], Schild(UntenSchild, Letzt), Links,

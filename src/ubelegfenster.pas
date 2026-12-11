@@ -138,12 +138,15 @@ type
     FFuellen: Boolean;
     FInZelle: Boolean;
     FRand: TPanel;
+    PanelLeisten: TPanel;
     FMenuF2: TPopupMenu;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
     PanelKi: TPanel;
-    FFolge: array of TButton;
-    FFolgeAngelegt: Boolean;
+    LabelUebernahme: TLabel;
+    ComboUebernahme: TComboBox;
+    FUeberKuerzel: TStringList;
+    FUeberSperre: Boolean;
     FSchildHoch: TLabel;
     FSchildRunter: TLabel;
     function BenutzerName: string;
@@ -157,8 +160,8 @@ type
     function BriefHoehe: Integer;
     procedure Anordnen;
     procedure LeisteOrdnen(Sender: TObject);
-    procedure FolgeKnopfe;
-    procedure FolgeKlick(Sender: TObject);
+    procedure UebernahmeLaden;
+    procedure UebernahmeWahl(Sender: TObject);
     procedure FelderFuellen;
     procedure FeldSichten;
     procedure Gitter;
@@ -210,6 +213,7 @@ implementation
 
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
+  udatenbank,
   uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ustuecklistefenster,
   ueinstellung, ugrafik, umodulart;
 
@@ -382,9 +386,14 @@ begin
   FRand.BevelOuter := bvNone;
   FRand.Caption := '';
   PanelLeiste.BorderSpacing.Top := 8;
+  PanelLeisten := TPanel.Create(Self);
+  PanelLeisten.Parent := FRand;
+  PanelLeisten.Align := alBottom;
+  PanelLeisten.BevelOuter := bvNone;
+  PanelLeisten.Caption := '';
   PanelSchieben := TPanel.Create(Self);
-  PanelSchieben.Parent := FRand;
-  PanelSchieben.Align := alBottom;
+  PanelSchieben.Parent := PanelLeisten;
+  PanelSchieben.Align := alClient;
   PanelSchieben.BevelOuter := bvNone;
   PanelSchieben.Caption := '';
   PanelSchieben.Height := 40;
@@ -406,9 +415,11 @@ begin
   FSchildHoch.Parent := PanelSchieben;
   FSchildRunter := PfeilSchildErzeugen(Self, False);
   FSchildRunter.Parent := PanelSchieben;
-  FRand.Height := PanelUnten.Height + PanelLeiste.Height + PanelSchieben.Height + 8;
-  PanelLeiste.Parent := FRand;
-  PanelLeiste.Align := alBottom;
+  PanelLeiste.Parent := PanelLeisten;
+  PanelLeiste.Align := alTop;
+  PanelLeisten.Height := PanelLeiste.Height + PanelLeiste.BorderSpacing.Top +
+    PanelSchieben.Height;
+  FRand.Height := PanelUnten.Height + PanelLeisten.Height;
   PanelLeiste.OnResize := @LeisteOrdnen;
   FUeberschrift := TLabel.Create(Self);
   FUeberschrift.Parent := PanelMitte;
@@ -473,6 +484,23 @@ begin
   ButtonAbbrechen.Parent := PanelSchieben;
   LabelF10.Parent := PanelSchieben;
   ButtonSpeichern.Parent := PanelSchieben;
+  LabelF10.Anchors := [akTop];
+  ButtonSpeichern.Anchors := [akTop];
+  FUeberKuerzel := TStringList.Create;
+  LabelUebernahme := TLabel.Create(Self);
+  LabelUebernahme.Parent := PanelLeiste;
+  LabelUebernahme.Caption := 'Übernahme';
+  LabelUebernahme.Alignment := taCenter;
+  LabelUebernahme.AutoSize := False;
+  LabelUebernahme.ParentFont := False;
+  LabelUebernahme.Font.Name := 'MS Sans Serif';
+  LabelUebernahme.Font.Color := clTeal;
+  LabelUebernahme.Font.Height := -11;
+  ComboUebernahme := TComboBox.Create(Self);
+  ComboUebernahme.Parent := PanelLeiste;
+  ComboUebernahme.Style := csDropDownList;
+  ComboUebernahme.ItemIndex := -1;
+  ComboUebernahme.OnChange := @UebernahmeWahl;
   OnDestroy := @FormZerstoeren;
   FMenuF2 := TPopupMenu.Create(Self);
   Eintrag := TMenuItem.Create(FMenuF2);
@@ -956,9 +984,15 @@ begin
   PanelUnten.Visible := Unten > 0;
   if FRand <> nil then
     PanelLeiste.BorderSpacing.Top := 8;
-  FRand.Height := Unten + PanelLeiste.Height + 8;
-  if PanelSchieben <> nil then
-    FRand.Height := FRand.Height + PanelSchieben.Height;
+  if PanelLeisten <> nil then
+  begin
+    Hoch := PanelLeiste.Height + PanelSchieben.Height + PanelLeiste.BorderSpacing.Top;
+    if PanelLeisten.Height <> Hoch then
+      PanelLeisten.Height := Hoch;
+    FRand.Height := Unten + PanelLeisten.Height;
+  end
+  else
+    FRand.Height := Unten + PanelLeiste.Height + 8;
   FeldSichten;
   PanelMitte.Visible := FArt.Positionen;
   if FUeberschrift <> nil then
@@ -1329,45 +1363,87 @@ begin
     SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
 end;
 
-procedure TBelegfenster.FolgeKnopfe;
+procedure TBelegfenster.UebernahmeLaden;
 var
-  Tasten: TBelegTasten;
-  i, n: Integer;
-  Knopf: TButton;
+  Parameter, Spalten, Zeilen: TStringList;
+  i, Tab: Integer;
+  Kuerzel, Titel, Rest, Meldung: string;
 begin
-  if FFolgeAngelegt then
+  if ComboUebernahme = nil then
     Exit;
-  FFolgeAngelegt := True;
-  Tasten := BelegTasten(FArt.Kuerzel, 'beleg');
-  n := 0;
-  for i := 0 to High(Tasten) do
-    if Copy(Tasten[i].Aktion, 1, 6) = 'folge:' then
+  FUeberSperre := True;
+  try
+    ComboUebernahme.Items.Clear;
+    FUeberKuerzel.Clear;
+    if (PlanlosDB <> nil) and PlanlosDB.Verbunden and (FArt.Kuerzel <> '') then
     begin
-      Knopf := TButton.Create(Self);
-      Knopf.Parent := PanelLeiste;
-      Knopf.Height := 22;
-      Knopf.Top := 16;
-      Knopf.Width := 78;
-      Knopf.Caption := Tasten[i].Beschriftung;
-      Knopf.Hint := Copy(Tasten[i].Aktion, 7, 80);
-      Knopf.OnClick := @FolgeKlick;
-      Knopf.Enabled := Tasten[i].Erlaubt;
-      SetLength(FFolge, n + 1);
-      FFolge[n] := Knopf;
-      Inc(n);
+      Parameter := TStringList.Create;
+      Spalten := TStringList.Create;
+      Zeilen := TStringList.Create;
+      try
+        Parameter.Values['kuerzel'] := FArt.Kuerzel;
+        PlanlosDB.AlleZeilen(
+          'SELECT m.kuerzel, m.bezeichnung FROM folgebeleg f ' +
+          'JOIN modulart v ON v.id = f.von_modulart_id ' +
+          'JOIN modulart m ON m.id = f.nach_modulart_id ' +
+          'WHERE v.kuerzel = :kuerzel ORDER BY m.sortierung, m.bezeichnung',
+          Parameter, Spalten, Zeilen);
+        for i := 0 to Zeilen.Count - 1 do
+        begin
+          Rest := Zeilen[i];
+          Tab := Pos(#9, Rest);
+          if Tab < 2 then
+            Continue;
+          Kuerzel := Copy(Rest, 1, Tab - 1);
+          Titel := Trim(Copy(Rest, Tab + 1, Length(Rest)));
+          if Titel = '' then
+            Titel := Kuerzel;
+          if not AktionZulaessig('beleg', Kuerzel, 'neu', Meldung) then
+            Continue;
+          ComboUebernahme.Items.Add(Titel);
+          FUeberKuerzel.Add(Kuerzel);
+        end;
+      finally
+        Zeilen.Free;
+        Spalten.Free;
+        Parameter.Free;
+      end;
     end;
+    ComboUebernahme.ItemIndex := -1;
+    ComboUebernahme.Enabled := ComboUebernahme.Items.Count > 0;
+  finally
+    FUeberSperre := False;
+  end;
 end;
 
-procedure TBelegfenster.FolgeKlick(Sender: TObject);
+procedure TBelegfenster.UebernahmeWahl(Sender: TObject);
+var
+  Index: Integer;
+  Kuerzel: string;
 begin
-  Folge(TButton(Sender).Hint);
+  if FUeberSperre or (ComboUebernahme = nil) then
+    Exit;
+  Index := ComboUebernahme.ItemIndex;
+  if (Index < 0) or (Index > FUeberKuerzel.Count - 1) then
+    Exit;
+  Kuerzel := FUeberKuerzel[Index];
+  FUeberSperre := True;
+  try
+    ComboUebernahme.ItemIndex := -1;
+  finally
+    FUeberSperre := False;
+  end;
+  if MessageDlg('Bezeichnung aus diesem Beleg erstellen?',
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+  Folge(Kuerzel);
 end;
 
 procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
 var
   ObenK: array[0..16] of TButton;
   ObenS: array[0..16] of TLabel;
-  Anzahl, i: Integer;
+  Anzahl: Integer;
 begin
   if (PanelLeiste = nil) or (PanelSchieben = nil) then
     Exit;
@@ -1390,21 +1466,22 @@ begin
   ObenK[Anzahl] := ButtonLoeschen;
   ObenS[Anzahl] := LabelF8;
   Inc(Anzahl);
-  for i := 0 to High(FFolge) do
-  begin
-    if Anzahl > High(ObenK) then
-      Break;
-    ObenK[Anzahl] := FFolge[i];
-    ObenS[Anzahl] := nil;
-    Inc(Anzahl);
-  end;
   KnopfgruppenRichten(PanelLeiste);
   KnopfgruppenRichten(PanelSchieben);
   ZweiZeilenLegen(PanelLeiste, PanelSchieben, Slice(ObenK, Anzahl),
     Slice(ObenS, Anzahl),
     [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
     [LabelEsc, FSchildHoch, FSchildRunter, LabelF10],
-    ButtonHoch, ButtonRunter, ButtonSuchen, ButtonKopieren);
+    ButtonHoch, ButtonRunter, ButtonSuchen, ButtonKopieren, Scale96ToForm(166));
+  if (LabelUebernahme <> nil) and (ComboUebernahme <> nil) then
+  begin
+    LabelUebernahme.SetBounds(PanelLeiste.ClientWidth - Scale96ToForm(162), 1,
+      Scale96ToForm(154), Scale96ToForm(14));
+    ComboUebernahme.SetBounds(PanelLeiste.ClientWidth - Scale96ToForm(162),
+      Scale96ToForm(16), Scale96ToForm(154), Scale96ToForm(22));
+    LabelUebernahme.BringToFront;
+    ComboUebernahme.BringToFront;
+  end;
 end;
 
 procedure TBelegfenster.LageSetzen;
@@ -1456,6 +1533,7 @@ procedure TBelegfenster.FormZerstoeren(Sender: TObject);
 begin
   Application.RemoveAsyncCalls(Self);
   FreeAndNil(FBriefBild);
+  FreeAndNil(FUeberKuerzel);
 end;
 
 procedure BelegNeu(Formular: TCustomForm);
@@ -1471,6 +1549,7 @@ begin
   Fenster.FBriefStand := '';
   Fenster.Anordnen;
   Fenster.Knoepfe;
+  Fenster.UebernahmeLaden;
   Fenster.LageSetzen;
   Fenster.LeisteOrdnen(nil);
 end;
@@ -1489,16 +1568,30 @@ begin
   Gitter;
   Anordnen;
   SummenZeigen;
-  FolgeKnopfe;
+  UebernahmeLaden;
   Knoepfe;
   LeisteOrdnen(nil);
   KnopfleistenQuelle(Self, QBeleg, FArt.Kuerzel);
 end;
 
 procedure TBelegfenster.FormGeaendert(Sender: TObject);
+var
+  LeistenHoch, Rest: Integer;
 begin
   if FRand <> nil then
     LeisteOrdnen(nil);
+  if (PanelLeisten <> nil) and (PanelLeiste <> nil) and (PanelSchieben <> nil) then
+  begin
+    LeistenHoch := PanelLeiste.Height + PanelSchieben.Height +
+      PanelLeiste.BorderSpacing.Top;
+    if PanelLeisten.Height <> LeistenHoch then
+      PanelLeisten.Height := LeistenHoch;
+    Rest := 0;
+    if PanelUnten <> nil then
+      Rest := PanelUnten.Height;
+    if FRand.Height <> Rest + PanelLeisten.Height then
+      FRand.Height := Rest + PanelLeisten.Height;
+  end;
   if (PanelBrief <> nil) and FBriefOffen then
     Anordnen;
 end;

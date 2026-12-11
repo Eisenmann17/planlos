@@ -2524,9 +2524,7 @@ begin
   TastenBeleg(3, 1, 1);
   TastenBeleg(4, 1, 1);
   TastenBeleg(5, 0, 0);
-  Taste(1, 1, 6, 1, 'beleg', 'Auftrag', 'folge:auftragsbestaetigung');
-  Taste(1, 1, 7, 1, 'beleg', 'Rechnung', 'folge:rechnung');
-  Taste(2, 1, 6, 1, 'beleg', 'Rechnung', 'folge:rechnung');
+  Direkt('DELETE FROM belegtaste WHERE aktion LIKE ''folge:%''');
 
   Spalte('modulart', 'datensatz_suchen', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'datensatz_speichern', 'INTEGER NOT NULL DEFAULT 1');

@@ -12,6 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs,
+  CheckLst,
   Graphics, LCLType, umodulart, ubrief;
 
 type
@@ -150,6 +151,12 @@ type
     FLogoPixelH: Integer;
     FLogoIds: array of Int64;
     FLogoPfade: array of string;
+    TabUebernahme: TTabSheet;
+    ListeUebernahme: TCheckListBox;
+    FZiele: TStringList;
+    procedure UebernahmeBauen;
+    procedure UebernahmeLaden;
+    procedure UebernahmeSchreiben(ArtId: Int64);
     procedure FelderAusArt(const Art: TBelegartEinstellung);
     procedure ArtAusFeldern(out Art: TBelegartEinstellung);
     procedure VorlagenLaden;
@@ -186,6 +193,7 @@ begin
     if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
   finally
+    Fenster.FZiele.Free;
     Fenster.Free;
   end;
 end;
@@ -413,11 +421,115 @@ begin
     Art.DruckvorlageId := FVorlagen[ComboVorlage.ItemIndex];
 end;
 
+procedure TModulartFenster.UebernahmeBauen;
+var
+  Hinweis: TLabel;
+begin
+  if TabUebernahme <> nil then
+    Exit;
+  FZiele := TStringList.Create;
+  TabUebernahme := TTabSheet.Create(Self);
+  TabUebernahme.Caption := 'Übernahme';
+  TabUebernahme.PageControl := Seiten;
+  Hinweis := TLabel.Create(Self);
+  Hinweis.Parent := TabUebernahme;
+  Hinweis.Align := alTop;
+  Hinweis.Height := 22;
+  Hinweis.Layout := tlCenter;
+  Hinweis.BorderSpacing.Left := 8;
+  Hinweis.Caption := 'Daraus darf entstehen:';
+  ListeUebernahme := TCheckListBox.Create(Self);
+  ListeUebernahme.Parent := TabUebernahme;
+  ListeUebernahme.Align := alClient;
+  ListeUebernahme.BorderSpacing.Left := 8;
+  ListeUebernahme.BorderSpacing.Right := 8;
+  ListeUebernahme.BorderSpacing.Bottom := 8;
+end;
+
+procedure TModulartFenster.UebernahmeLaden;
+var
+  Parameter, Spalten, Zeilen: TStringList;
+  i, Tab: Integer;
+  Rest, Kuerzel, Titel: string;
+begin
+  UebernahmeBauen;
+  ListeUebernahme.Items.Clear;
+  FZiele.Clear;
+  if (PlanlosDB = nil) or not PlanlosDB.Verbunden then
+    Exit;
+  Parameter := TStringList.Create;
+  Spalten := TStringList.Create;
+  Zeilen := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(FId);
+    PlanlosDB.AlleZeilen(
+      'SELECT m.kuerzel, m.bezeichnung, ' +
+      'CASE WHEN f.von_modulart_id IS NULL THEN 0 ELSE 1 END ' +
+      'FROM modulart m LEFT JOIN folgebeleg f ON f.nach_modulart_id = m.id ' +
+      'AND f.von_modulart_id = :id WHERE m.id <> :id ' +
+      'ORDER BY m.sortierung, m.bezeichnung',
+      Parameter, Spalten, Zeilen);
+    for i := 0 to Zeilen.Count - 1 do
+    begin
+      Rest := Zeilen[i];
+      Tab := Pos(#9, Rest);
+      if Tab < 2 then
+        Continue;
+      Kuerzel := Copy(Rest, 1, Tab - 1);
+      Delete(Rest, 1, Tab);
+      Tab := Pos(#9, Rest);
+      if Tab < 1 then
+        Continue;
+      Titel := Trim(Copy(Rest, 1, Tab - 1));
+      if Titel = '' then
+        Titel := Kuerzel;
+      ListeUebernahme.Items.Add(Titel);
+      FZiele.Add(Kuerzel);
+      ListeUebernahme.Checked[ListeUebernahme.Items.Count - 1] :=
+        Copy(Rest, Tab + 1, 8) = '1';
+    end;
+  finally
+    Zeilen.Free;
+    Spalten.Free;
+    Parameter.Free;
+  end;
+end;
+
+procedure TModulartFenster.UebernahmeSchreiben(ArtId: Int64);
+var
+  Parameter: TStringList;
+  i: Integer;
+begin
+  if (ListeUebernahme = nil) or (ArtId <= 0) or (PlanlosDB = nil) or
+     not PlanlosDB.Verbunden then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(ArtId);
+    PlanlosDB.Ausfuehren(
+      'DELETE FROM folgebeleg WHERE von_modulart_id = :id', Parameter);
+    for i := 0 to ListeUebernahme.Items.Count - 1 do
+    begin
+      if not ListeUebernahme.Checked[i] or (i > FZiele.Count - 1) then
+        Continue;
+      Parameter.Values['ziel'] := FZiele[i];
+      PlanlosDB.Ausfuehren(
+        'INSERT INTO folgebeleg (von_modulart_id, nach_modulart_id) ' +
+        'SELECT :id, m.id FROM modulart m WHERE m.kuerzel = :ziel AND m.id <> :id ' +
+        'AND NOT EXISTS (SELECT 1 FROM folgebeleg f WHERE f.von_modulart_id = :id ' +
+        'AND f.nach_modulart_id = m.id)', Parameter);
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
 procedure TModulartFenster.FormZeigen(Sender: TObject);
 var
   Art: TBelegartEinstellung;
 begin
   BriefBauen;
+  UebernahmeLaden;
   VorlagenLaden;
   if FId = 0 then
   begin
@@ -489,6 +601,7 @@ begin
     ShowMessage(Fehler)
   else
   begin
+    UebernahmeSchreiben(FId);
     ModalResult := mrOk;
   end;
 end;
