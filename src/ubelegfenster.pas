@@ -102,6 +102,7 @@ type
     procedure AusgabeKlick(Sender: TObject);
     procedure AusgabePdf(Sender: TObject);
     procedure AusgabeMail(Sender: TObject);
+    procedure OriginalOeffnen(Sender: TObject);
     procedure AusgabeZugferd(Sender: TObject);
     procedure AusgabeXRechnung(Sender: TObject);
     procedure ERechnungSpeichern(Art: TRechnungsArt; const Endung: string);
@@ -150,6 +151,7 @@ type
     FZugferd: TMenuItem;
     FXrechnung: TMenuItem;
     LabelVersand: TLabel;
+    ButtonOriginal: TButton;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
     PanelKi: TPanel;
@@ -226,8 +228,8 @@ implementation
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
   udatenbank, udialog,
-  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ustuecklistefenster,
-  ueinstellung, ugrafik, umodulart;
+  uprojekt, uartikelwahl,   udruck, ufenster, ufensterdaten, ustuecklistefenster,
+  ueinstellung, ugrafik, umodulart, ueingang;
 
 function LetzteVersandZeile(const Notiz: string): string; forward;
 
@@ -559,6 +561,13 @@ begin
   LabelVersand.Font.Color := clNavy;
   LabelVersand.Caption := '';
   LabelVersand.Visible := False;
+  ButtonOriginal := TButton.Create(Self);
+  ButtonOriginal.Parent := PanelIntern;
+  ButtonOriginal.Caption := 'Original öffnen';
+  ButtonOriginal.SetBounds(560, 0, 130, 20);
+  ButtonOriginal.Anchors := [akTop, akRight];
+  ButtonOriginal.OnClick := @OriginalOeffnen;
+  ButtonOriginal.Visible := False;
 end;
 
 procedure TBelegfenster.MenuArtikel(Sender: TObject);
@@ -1146,6 +1155,8 @@ begin
     MemoNotiz.Text := FKopf.Notiz;
     if LabelVersand <> nil then
       LabelVersand.Caption := LetzteVersandZeile(MemoNotiz.Text);
+    if ButtonOriginal <> nil then
+      ButtonOriginal.Visible := FKopf.OriginalDatei <> '';
     MemoFuss.Text := FKopf.Fusstext;
     if FKopf.Nummer = '' then
       Caption := FArt.Bezeichnung + ' neu'
@@ -2226,6 +2237,20 @@ begin
     FXrechnung.Visible := FArt.ERechnung;
   Stelle := ButtonAusgabe.ClientToScreen(Point(0, ButtonAusgabe.Height));
   FMenuAusgabe.PopUp(Stelle.X, Stelle.Y);
+end;
+
+procedure TBelegfenster.OriginalOeffnen(Sender: TObject);
+var
+  Pfad: string;
+begin
+  Pfad := OriginalPfad(FKopf.Id);
+  if (Pfad = '') or not FileExists(Pfad) then
+  begin
+    MessageDlg('Die Originaldatei liegt nicht mehr vor.', mtError, [mbOK], 0);
+    Exit;
+  end;
+  if not OpenDocument(Pfad) then
+    MessageDlg('Die Datei liegt unter ' + Pfad + '.', mtInformation, [mbOK], 0);
 end;
 
 procedure TBelegfenster.AusgabeMail(Sender: TObject);

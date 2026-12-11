@@ -40,6 +40,8 @@ var
   Fehler, Host, Empfangen: string;
   Roh: RawByteString;
   SmtpStart, SmtpSsl, ImapSsl, ImapStart: Integer;
+  Briefe: TMailRohListe;
+  Bekannt: TStringList;
 begin
   if ParamCount < 6 then
     Fehlschlag('Aufruf: mail_pruefen Host SmtpStart SmtpSsl ImapSsl ImapStart Datei');
@@ -73,6 +75,24 @@ begin
     Fehlschlag('IMAP hat ein falsches Passwort angenommen.');
   if Pos('falsch-und-lang', Fehler) > 0 then
     Fehlschlag('Die IMAP-Meldung enthält das Passwort.');
+  if not ImapBriefe(Host, ImapSsl, msSsl, Benutzer, Passwort, nil, Briefe, Fehler) then
+    Fehlschlag('IMAP-Abruf: ' + Fehler);
+  if Length(Briefe) <> 1 then
+    Fehlschlag('IMAP soll genau eine neue Nachricht liefern.');
+  if Briefe[0].Id <> 'rechnung-test@planlos.test' then
+    Fehlschlag('Die Message-ID wurde nicht gelesen.');
+  if Pos('Muster GmbH', string(Briefe[0].Inhalt)) = 0 then
+    Fehlschlag('Der IMAP-Abruf enthält die Rechnung nicht.');
+  Bekannt := TStringList.Create;
+  try
+    Bekannt.Add(Briefe[0].Id);
+    if not ImapBriefe(Host, ImapSsl, msSsl, Benutzer, Passwort, Bekannt, Briefe, Fehler) then
+      Fehlschlag('IMAP-Abruf bekannt: ' + Fehler);
+  finally
+    Bekannt.Free;
+  end;
+  if Length(Briefe) <> 0 then
+    Fehlschlag('Eine bekannte Nachricht wurde erneut geholt.');
   Roh := DateiText(ParamStr(6));
   Empfangen := string(Roh);
   if Pos('Ihre Rechnung RE-1', Empfangen) = 0 then

@@ -88,6 +88,27 @@ def base64_zeile(text):
         return ""
 
 
+def beispiel_nachricht():
+    xml = (HIER / "rechnung-cii.xml").read_bytes()
+    return (
+        b"Message-ID: <rechnung-test@planlos.test>\r\n"
+        b"Subject: Rechnung\r\n"
+        b"MIME-Version: 1.0\r\n"
+        b'Content-Type: multipart/mixed; boundary="planlos"\r\n'
+        b"\r\n"
+        b"--planlos\r\n"
+        b"Content-Type: text/plain; charset=UTF-8\r\n"
+        b"\r\n"
+        b"Rechnung im Anhang.\r\n"
+        b"--planlos\r\n"
+        b"Content-Type: application/xml\r\n"
+        b'Content-Disposition: attachment; filename="rechnung-cii.xml"\r\n'
+        b"\r\n"
+        + xml
+        + b"\r\n--planlos--\r\n"
+    )
+
+
 def imap_dialog(sock):
     sock.sendall(b"* OK planlos.test\r\n")
     while True:
@@ -97,6 +118,7 @@ def imap_dialog(sock):
         teile = kommando.split(" ", 2)
         tag = teile[0] if teile else "A"
         wort = teile[1].upper() if len(teile) > 1 else ""
+        oben = kommando.upper()
         if wort == "STARTTLS":
             sock.sendall((tag + " OK\r\n").encode("ascii"))
             return "tls"
@@ -105,6 +127,30 @@ def imap_dialog(sock):
                 sock.sendall((tag + " OK\r\n").encode("ascii"))
             else:
                 sock.sendall((tag + " NO\r\n").encode("ascii"))
+        elif "UID SEARCH" in oben:
+            sock.sendall(b"* SEARCH 1\r\n" + (tag + " OK\r\n").encode("ascii"))
+        elif "HEADER.FIELDS" in oben:
+            kopf = b"Message-ID: <rechnung-test@planlos.test>\r\n\r\n"
+            sock.sendall(
+                b"* 1 FETCH (BODY[HEADER.FIELDS (MESSAGE-ID)] {"
+                + str(len(kopf)).encode("ascii")
+                + b"}\r\n"
+                + kopf
+                + b")\r\n"
+                + (tag + " OK\r\n").encode("ascii")
+            )
+        elif "BODY.PEEK[]" in oben or "BODY[]" in oben:
+            brief = beispiel_nachricht()
+            sock.sendall(
+                b"* 1 FETCH (BODY[] {"
+                + str(len(brief)).encode("ascii")
+                + b"}\r\n"
+                + brief
+                + b")\r\n"
+                + (tag + " OK\r\n").encode("ascii")
+            )
+        elif wort == "SELECT":
+            sock.sendall(b"* 1 EXISTS\r\n" + (tag + " OK\r\n").encode("ascii"))
         elif wort == "LOGOUT":
             sock.sendall(b"* BYE\r\n")
             sock.sendall((tag + " OK\r\n").encode("ascii"))

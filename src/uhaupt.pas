@@ -81,6 +81,8 @@ type
     ButtonRollen: TButton;
     ButtonBelegart: TButton;
     ButtonPostfach: TButton;
+    ButtonAbholen: TButton;
+    ButtonEinlesen: TButton;
     ButtonFensterliste: TButton;
     PanelTestdaten: TPanel;
     ButtonTestdaten: TButton;
@@ -159,6 +161,9 @@ type
     procedure MenueGrafik(Sender: TObject);
     procedure MenueFirma(Sender: TObject);
     procedure MenuePostfach(Sender: TObject);
+    procedure PostfachAbholenKlick(Sender: TObject);
+    procedure EingangEinlesenKlick(Sender: TObject);
+    procedure EingangKnoepfe;
     procedure MenueBelegart(Sender: TObject);
     procedure MenueFensterliste(Sender: TObject);
     procedure MenueDbPflege(Sender: TObject);
@@ -236,7 +241,7 @@ implementation
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
-  urollenfenster, upostfachfenster;
+  urollenfenster, upostfachfenster, ueingang;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -500,6 +505,7 @@ begin
     Spalten.Free;
   end;
   KnoepfeStellen;
+  EingangKnoepfe;
 end;
 
 procedure THauptfenster.FilterModul(Sender: TObject);
@@ -1226,6 +1232,95 @@ end;
 procedure THauptfenster.MenuePostfach(Sender: TObject);
 begin
   PostfachZeigen;
+end;
+
+function LieferantFragen(const Name, UstId: string; var AdresseId: Int64): TLieferantEntscheidung;
+var
+  Text: string;
+begin
+  Text := 'Lieferant ' + Name + ' neu anlegen?';
+  if Trim(UstId) <> '' then
+    Text := Text + LineEnding + 'USt-IdNr. ' + UstId;
+  if MessageDlg(Text, mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+    Result := leNeu
+  else
+  begin
+    AdresseId := AdressSucheWaehlen('lieferant');
+    if AdresseId = 0 then
+      Result := leAbbrechen
+    else
+      Result := leBestehend;
+  end;
+end;
+
+procedure THauptfenster.EingangKnoepfe;
+begin
+  if (GridModule = nil) or (GridModule.Parent = nil) then
+    Exit;
+  if ButtonAbholen = nil then
+  begin
+    ButtonAbholen := TButton.Create(Self);
+    ButtonAbholen.Parent := GridModule.Parent;
+    ButtonAbholen.Caption := 'Postfach abholen';
+    ButtonAbholen.Width := 140;
+    ButtonAbholen.Height := 24;
+    ButtonAbholen.OnClick := @PostfachAbholenKlick;
+    ButtonEinlesen := TButton.Create(Self);
+    ButtonEinlesen.Parent := GridModule.Parent;
+    ButtonEinlesen.Caption := 'E-Rechnung einlesen';
+    ButtonEinlesen.Width := 160;
+    ButtonEinlesen.Height := 24;
+    ButtonEinlesen.OnClick := @EingangEinlesenKlick;
+  end;
+  ButtonAbholen.Visible := GewaehlteArt = 'eingangsrechnung';
+  ButtonEinlesen.Visible := ButtonAbholen.Visible;
+  if ButtonAbholen.Visible and (PanelFunktion <> nil) then
+  begin
+    ButtonAbholen.SetBounds(GridModule.Left, PanelFunktion.Top - 28, 140, 24);
+    ButtonEinlesen.SetBounds(GridModule.Left + 148, PanelFunktion.Top - 28, 160, 24);
+  end;
+end;
+
+procedure THauptfenster.PostfachAbholenKlick(Sender: TObject);
+var
+  Bericht: string;
+begin
+  if PostfachAbholen(@LieferantFragen, Bericht) then
+  begin
+    if Pos('weicht', Bericht) > 0 then
+      MessageDlg(Bericht, mtWarning, [mbOK], 0)
+    else
+      MessageDlg(Bericht, mtInformation, [mbOK], 0);
+    ExplorerLaden;
+  end
+  else if Bericht <> '' then
+    MessageDlg(Bericht, mtError, [mbOK], 0);
+end;
+
+procedure THauptfenster.EingangEinlesenKlick(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Bericht: string;
+begin
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'E-Rechnung einlesen';
+    Dialog.Filter := 'E-Rechnung (*.pdf;*.xml)|*.pdf;*.xml|Alle Dateien|*.*';
+    if not Dialog.Execute then
+      Exit;
+    if DateiEinlesen(Dialog.FileName, @LieferantFragen, Bericht) then
+    begin
+      if Pos('weicht', Bericht) > 0 then
+        MessageDlg(Bericht, mtWarning, [mbOK], 0)
+      else
+        MessageDlg(Bericht, mtInformation, [mbOK], 0);
+      ExplorerLaden;
+    end
+    else if Bericht <> '' then
+      MessageDlg(Bericht, mtError, [mbOK], 0);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure THauptfenster.BelegartenSchluss(Sender: TObject);
