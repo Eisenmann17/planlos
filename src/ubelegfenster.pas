@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, Grids,
-  Graphics, LCLType, LCLIntf, Menus, ubeleg, ustueckliste, ubrief;
+  Graphics, LCLType, LCLIntf, Menus, ubeleg, ustueckliste, ubrief, uerechnung;
 
 type
   TBelegfenster = class(TForm)
@@ -99,6 +99,10 @@ type
     procedure GruppeSuchen(Sender: TObject);
     procedure NeuKlick(Sender: TObject);
     procedure AusgabeKlick(Sender: TObject);
+    procedure AusgabePdf(Sender: TObject);
+    procedure AusgabeZugferd(Sender: TObject);
+    procedure AusgabeXRechnung(Sender: TObject);
+    procedure ERechnungSpeichern(Art: TRechnungsArt; const Endung: string);
     procedure KopfAusMaske;
     procedure MenuArtikel(Sender: TObject);
     procedure MenuStueckliste(Sender: TObject);
@@ -140,6 +144,7 @@ type
     FRand: TPanel;
     PanelLeisten: TPanel;
     FMenuF2: TPopupMenu;
+    FMenuAusgabe: TPopupMenu;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
     PanelKi: TPanel;
@@ -521,6 +526,19 @@ begin
   Eintrag.Caption := 'Artikel ohne Vorgabe';
   Eintrag.OnClick := @MenuOhneVorgabe;
   FMenuF2.Items.Add(Eintrag);
+  FMenuAusgabe := TPopupMenu.Create(Self);
+  Eintrag := TMenuItem.Create(FMenuAusgabe);
+  Eintrag.Caption := 'PDF';
+  Eintrag.OnClick := @AusgabePdf;
+  FMenuAusgabe.Items.Add(Eintrag);
+  Eintrag := TMenuItem.Create(FMenuAusgabe);
+  Eintrag.Caption := 'ZUGFeRD-PDF';
+  Eintrag.OnClick := @AusgabeZugferd;
+  FMenuAusgabe.Items.Add(Eintrag);
+  Eintrag := TMenuItem.Create(FMenuAusgabe);
+  Eintrag.Caption := 'XRechnung';
+  Eintrag.OnClick := @AusgabeXRechnung;
+  FMenuAusgabe.Items.Add(Eintrag);
 end;
 
 procedure TBelegfenster.MenuArtikel(Sender: TObject);
@@ -2047,7 +2065,19 @@ begin
     FKopf.Gruppierung := Trim(EditGruppe.Text);
 end;
 
-procedure TBelegfenster.AusgabeKlick(Sender: TObject);
+function DateinameRein(const Text: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(Text) do
+    if Text[i] in ['A'..'Z', 'a'..'z', '0'..'9', '-', '_'] then
+      Result := Result + Text[i];
+  if Result = '' then
+    Result := 'Rechnung';
+end;
+
+procedure TBelegfenster.AusgabePdf(Sender: TObject);
 var
   Vorlage: TDruckvorlage;
   Datei, Fehler, Meldung: string;
@@ -2068,7 +2098,7 @@ begin
   if FKopf.Nummer = '' then
     Datei := GetTempDir + 'planlos-neu.pdf'
   else
-    Datei := GetTempDir + 'planlos-' + FKopf.Nummer + '.pdf';
+    Datei := GetTempDir + 'planlos-' + DateinameRein(FKopf.Nummer) + '.pdf';
   if not BelegPdfSchreiben(FKopf, FZeilen, Vorlage, FArt.Bezeichnung,
     EditBearbeiter.Text, Datei, Seiten, Fehler) then
     ShowMessage(Fehler)
@@ -2081,6 +2111,69 @@ begin
       ShowMessage('Die PDF-Datei liegt unter ' + Datei + ' (' + IntToStr(Seiten) +
         ' Seiten).');
   end;
+end;
+
+procedure TBelegfenster.ERechnungSpeichern(Art: TRechnungsArt; const Endung: string);
+var
+  Dialog: TSaveDialog;
+  Fehler, Stamm, Meldung: string;
+begin
+  if not AktionZulaessig('beleg', FArt.Kuerzel, 'drucken', Meldung) then
+  begin
+    ShowMessage(Meldung);
+    Exit;
+  end;
+  PosTextSichern;
+  KopfAusMaske;
+  if not ERechnungPruefen(FKopf, FZeilen, Fehler) then
+  begin
+    MessageDlg(Fehler, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  Stamm := DateinameRein(FKopf.Nummer);
+  if Copy(UpperCase(Stamm), 1, 3) <> 'RE-' then
+    Stamm := 'RE-' + Stamm;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.Title := 'E-Rechnung speichern';
+    Dialog.FileName := Stamm + Endung;
+    Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+    if Art = raXRechnung then
+      Dialog.Filter := 'XRechnung (*.xml)|*.xml'
+    else
+      Dialog.Filter := 'ZUGFeRD-PDF (*.pdf)|*.pdf';
+    if not Dialog.Execute then
+      Exit;
+    if not ERechnungSchreiben(FKopf, FZeilen, Art, Dialog.FileName, Fehler) then
+      ShowMessage(Fehler)
+    else
+      ShowMessage('Die E-Rechnung liegt unter ' + Dialog.FileName);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TBelegfenster.AusgabeZugferd(Sender: TObject);
+begin
+  ERechnungSpeichern(raZugferd, '.pdf');
+end;
+
+procedure TBelegfenster.AusgabeXRechnung(Sender: TObject);
+begin
+  ERechnungSpeichern(raXRechnung, '-xrechnung.xml');
+end;
+
+procedure TBelegfenster.AusgabeKlick(Sender: TObject);
+var
+  Stelle: TPoint;
+begin
+  if FArt.ERechnung then
+  begin
+    Stelle := ButtonAusgabe.ClientToScreen(Point(0, ButtonAusgabe.Height));
+    FMenuAusgabe.PopUp(Stelle.X, Stelle.Y);
+  end
+  else
+    AusgabePdf(Sender);
 end;
 
 procedure TBelegfenster.ArtikelHolen;

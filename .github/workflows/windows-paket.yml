@@ -75,6 +75,28 @@ jobs:
             bin/beleg-leisten.png
           if-no-files-found: ignore
 
+      - name: Java für die E-Rechnung
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: E-Rechnung prüfen
+        shell: pwsh
+        run: |
+          fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/erechnung_pruefen.exe" "src/erechnung_pruefen.lpr"
+          if (-not (Test-Path "bin\erechnung_pruefen.exe")) { throw "erechnung_pruefen.exe fehlt." }
+          New-Item -ItemType Directory -Force -Path probe | Out-Null
+          & "bin\erechnung_pruefen.exe" (Join-Path (Get-Location) "probe")
+          if ($LASTEXITCODE -ne 0) { throw "Die Beispielrechnung wurde nicht erzeugt." }
+          Invoke-WebRequest -Uri "https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar" -OutFile "validator.jar"
+          Invoke-WebRequest -Uri "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip" -OutFile "xrechnung-config.zip"
+          Expand-Archive -Path "xrechnung-config.zip" -DestinationPath "xrechnung-config" -Force
+          java -jar validator.jar -s "xrechnung-config\scenarios.xml" -r "xrechnung-config" "probe\RE-1001-xrechnung.xml"
+          if ($LASTEXITCODE -ne 0) { throw "Die XRechnung ist ungültig." }
+          java -jar validator.jar -s "xrechnung-config\scenarios.xml" -r "xrechnung-config" "probe\factur-x.xml"
+          if ($LASTEXITCODE -ne 0) { throw "Das ZUGFeRD-XML ist ungültig." }
+
       - name: ZIP packen
         shell: pwsh
         run: |

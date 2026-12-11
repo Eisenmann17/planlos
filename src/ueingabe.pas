@@ -29,6 +29,8 @@ type
     LabelTelFax: TLabel;
     LabelTelAndere: TLabel;
     LabelEMail: TLabel;
+    LabelRechnungMail: TLabel;
+    LabelLeitweg: TLabel;
     LabelStrasse: TLabel;
     LabelPLZ: TLabel;
     LabelOrt: TLabel;
@@ -50,6 +52,8 @@ type
     EditTelFax: TEdit;
     EditTelAndere: TEdit;
     EditEMail: TEdit;
+    EditRechnungMail: TEdit;
+    EditLeitweg: TEdit;
     EditStrasse: TEdit;
     EditPLZ: TEdit;
     EditOrt: TEdit;
@@ -199,8 +203,25 @@ begin
     FGrundtext[n] := '';
 end;
 
+procedure FeldAnlegen(Form: TEingabefenster; var Beschriftung: TLabel;
+  var Eingabe: TEdit; const Titel: string; Oben: Integer);
+begin
+  Beschriftung := TLabel.Create(Form);
+  Beschriftung.Parent := Form;
+  Beschriftung.SetBounds(6, Oben + 4, 150, 13);
+  Beschriftung.Alignment := taRightJustify;
+  Beschriftung.AutoSize := False;
+  Beschriftung.Caption := Titel;
+  Eingabe := TEdit.Create(Form);
+  Eingabe.Parent := Form;
+  Eingabe.SetBounds(160, Oben, 200, 21);
+end;
+
 procedure TEingabefenster.SteuerungBinden;
 begin
+  ClientHeight := ClientHeight + 48;
+  FeldAnlegen(Self, LabelRechnungMail, EditRechnungMail, 'E-Mail für Rechnungen', 336);
+  FeldAnlegen(Self, LabelLeitweg, EditLeitweg, 'Leitweg-ID', 358);
   SetLength(FSpalten, 0);
   Merke('kategorie', 'auswahl', EditKategorie, LabelKategorie);
   Merke('nachname', 'zeile', EditNachname, LabelNachname);
@@ -212,6 +233,8 @@ begin
   Merke('telefax', 'zeile', EditTelFax, LabelTelFax);
   Merke('telefon_andere', 'zeile', EditTelAndere, LabelTelAndere);
   Merke('email', 'zeile', EditEMail, LabelEMail);
+  Merke('rechnung_email', 'zeile', EditRechnungMail, LabelRechnungMail);
+  Merke('leitweg_id', 'zeile', EditLeitweg, LabelLeitweg);
   Merke('strasse', 'zeile', EditStrasse, LabelStrasse);
   Merke('plz', 'zeile', EditPLZ, LabelPLZ);
   Merke('ort', 'zeile', EditOrt, LabelOrt);

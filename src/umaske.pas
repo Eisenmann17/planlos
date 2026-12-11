@@ -80,7 +80,7 @@ uses
 const
   ErlaubteSpalten =
     ',firma,anrede,titel,vorname,nachname,strasse,plz,ort,land,' +
-    'telefon,telefax,telefon_privat,telefon_andere,email,notiz,adressblock,' +
+    'telefon,telefax,telefon_privat,telefon_andere,email,rechnung_email,leitweg_id,notiz,adressblock,' +
     'frei1,frei2,frei3,frei4,rabatt_prozent,';
 
 function SpalteErlaubt(const Spalte: string): Boolean;
@@ -456,7 +456,7 @@ begin
     PlanlosDB.ErsteZeile(
       'SELECT id, kategorie_id, firma, anrede, titel, vorname, nachname, strasse, ' +
       'plz, ort, land, telefon, telefax, telefon_privat, telefon_andere, email, ' +
-      'notiz, adressblock, frei1, frei2, frei3, frei4, rabatt_prozent ' +
+      'rechnung_email, leitweg_id, notiz, adressblock, frei1, frei2, frei3, frei4, rabatt_prozent ' +
       'FROM adresse WHERE id = :id', Parameter, Ziel);
   finally
     Parameter.Free;

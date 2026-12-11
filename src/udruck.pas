@@ -43,11 +43,12 @@ function VorlageAnlegen(const Kuerzel, Bezeichnung, Text: string;
   out NeuId: Int64; out Fehler: string): Boolean;
 function Layouthinweis: string;
 
-{ Schreibt die Datei und gibt die Seitenzahl zurück. }
+{ Schreibt die Datei und gibt die Seitenzahl zurück.
+  Archiv bettet die Schrift ein und legt die PDF/A-Grundlage. }
 function BelegPdfSchreiben(const Kopf: TBelegKopf;
   const Positionen: array of TBelegPosition; const Vorlage: TDruckvorlage;
   const ArtName, BearbeiterName, Datei: string; out Seiten: Integer;
-  out Fehler: string): Boolean;
+  out Fehler: string; Archiv: Boolean = False): Boolean;
 
 implementation
 
@@ -57,6 +58,76 @@ uses
 
 var
   HinweisZuletzt: string;
+  DruckArchiv: Boolean;
+  ArchivNormal: Integer;
+  ArchivFett: Integer;
+
+function SchriftPfad(Fett: Boolean): string;
+const
+  Kandidaten: array[0..5] of string = (
+    'C:\Windows\Fonts\arialbd.ttf',
+    'C:\Windows\Fonts\arial.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+var
+  i, Anfang: Integer;
+begin
+  if Fett then
+    Anfang := 0
+  else
+    Anfang := 1;
+  Result := '';
+  i := Anfang;
+  while i <= High(Kandidaten) do
+  begin
+    if ((Fett and (i mod 2 = 0)) or ((not Fett) and (i mod 2 = 1))) and
+       FileExists(Kandidaten[i]) then
+      Exit(Kandidaten[i]);
+    Inc(i);
+  end;
+end;
+
+function DruckVorbereiten(Doc: TPDFDocument; Archiv: Boolean; out Fehler: string): Boolean;
+var
+  NormalPfad, FettPfad: string;
+begin
+  DruckArchiv := Archiv;
+  ArchivNormal := -1;
+  ArchivFett := -1;
+  Fehler := '';
+  Result := True;
+  if not Archiv then
+    Exit;
+  NormalPfad := SchriftPfad(False);
+  FettPfad := SchriftPfad(True);
+  if (NormalPfad = '') or (FettPfad = '') then
+  begin
+    Fehler := 'Für die E-Rechnung fehlt eine einbettbare Schrift (Arial oder Liberation Sans).';
+    Exit(False);
+  end;
+  ArchivNormal := Doc.AddFont(NormalPfad, 'Planlos');
+  ArchivFett := Doc.AddFont(FettPfad, 'Planlos Fett');
+  Doc.Infos.Producer := 'Planlos';
+  Doc.Infos.Author := 'Planlos';
+  Doc.Infos.ApplicationName := 'Planlos';
+  Doc.Infos.CreationDate := Now;
+  Doc.AddPDFA1sRGBOutputIntent;
+end;
+
+function DruckFont(Doc: TPDFDocument; const Name: string): Integer;
+begin
+  if DruckArchiv then
+  begin
+    if Pos('Bold', Name) > 0 then
+      Result := ArchivFett
+    else
+      Result := ArchivNormal;
+  end
+  else
+    Result := Doc.AddFont(Name);
+end;
 
 const
   SeiteHoch = 297;
@@ -73,7 +144,7 @@ procedure BriefkopfZeichnen(Doc: TPDFDocument; Seite: TPDFPage; const Modul: str
     if Trim(Zug.Text) = '' then
       Exit;
     SchriftTeile(Zug.Schrift, Name, Groesse, Stil, Rot, Gruen, Blau);
-    SchriftNr := Doc.AddFont(PdfSchriftname(Name, Stil));
+    SchriftNr := DruckFont(Doc, PdfSchriftname(Name, Stil));
     Seite.SetFont(SchriftNr, Groesse);
     Seite.SetColor($FF000000 or (Cardinal(Rot) shl 16) or (Cardinal(Gruen) shl 8) or
       Cardinal(Blau), False);
@@ -717,11 +788,17 @@ begin
   Doc := TPDFDocument.Create(nil);
   try
     try
+      if DruckArchiv then
+        Doc.Options := Doc.Options + [poSubsetFont, poMetadataEntry, poCompressFonts];
       Doc.StartDocument;
+      if not DruckVorbereiten(Doc, DruckArchiv, Fehler) then
+        Exit;
+      if DruckArchiv then
+        Doc.Infos.Title := 'Rechnung ' + Kopf.Nummer;
       Doc.DefaultPaperType := ptA4;
       Abschnitt := Doc.Sections.AddSection;
-      Normal := Doc.AddFont('Helvetica');
-      Fett := Doc.AddFont('Helvetica-Bold');
+      Normal := DruckFont(Doc, 'Helvetica');
+      Fett := DruckFont(Doc, 'Helvetica-Bold');
       Links := Layout.RandLinks;
       Rechts := SeiteBreite - Layout.RandRechts;
       { 20 mm Fußleiste: Seitenzahl und, auf Folgeseiten, der Übertrag bleiben frei. }
@@ -961,7 +1038,7 @@ end;
 function BelegPdfSchreiben(const Kopf: TBelegKopf;
   const Positionen: array of TBelegPosition; const Vorlage: TDruckvorlage;
   const ArtName, BearbeiterName, Datei: string; out Seiten: Integer;
-  out Fehler: string): Boolean;
+  out Fehler: string; Archiv: Boolean): Boolean;
 var
   Doc: TPDFDocument;
   Abschnitt: TPDFSection;
@@ -1068,6 +1145,7 @@ begin
   Fehler := '';
   Result := False;
   HinweisZuletzt := '';
+  DruckArchiv := Archiv;
   if Datei = '' then
   begin
     Fehler := 'Die PDF-Datei hat keinen Namen.';
@@ -1084,11 +1162,17 @@ begin
   Doc := TPDFDocument.Create(nil);
   try
     try
+      if DruckArchiv then
+        Doc.Options := Doc.Options + [poSubsetFont, poMetadataEntry, poCompressFonts];
       Doc.StartDocument;
+      if not DruckVorbereiten(Doc, DruckArchiv, Fehler) then
+        Exit;
+      if DruckArchiv then
+        Doc.Infos.Title := 'Rechnung ' + Kopf.Nummer;
       Doc.DefaultPaperType := ptA4;
       Abschnitt := Doc.Sections.AddSection;
-      Normal := Doc.AddFont('Helvetica');
-      Fett := Doc.AddFont('Helvetica-Bold');
+      Normal := DruckFont(Doc, 'Helvetica');
+      Fett := DruckFont(Doc, 'Helvetica-Bold');
       Links := Vorlage.RandLinksMm;
       Rechts := 210 - Vorlage.RandRechtsMm;
       Grenze := SeiteHoch - Max(20, Vorlage.RandUntenMm);
