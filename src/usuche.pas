@@ -36,6 +36,7 @@ type
     FLoeschen: TButton;
     FExport: TButton;
     FImport: TButton;
+    FAbbrechen: TButton;
     FEnde: TButton;
     FLabelNeu: TLabel;
     FLabelKopieren: TLabel;
@@ -44,7 +45,13 @@ type
     FLabelLoeschen: TLabel;
     FLabelExport: TLabel;
     FLabelImport: TLabel;
+    FLabelEsc: TLabel;
     FLabelEnde: TLabel;
+    FOben: TPanel;
+    FZweiZeilen: Boolean;
+    FGroesseFest: Boolean;
+    FRichte: Boolean;
+    FRichtZahl: Integer;
     FSortierung: Integer;
     FSortManuell: Boolean;
     FSqlOrdnet: Boolean;
@@ -66,6 +73,8 @@ type
     procedure ListeKlick(Sender: TObject);
     procedure ListeDoppel(Sender: TObject);
     procedure LeisteRichten(Sender: TObject);
+    procedure StandardBreite;
+    procedure NachZeigen(Data: PtrInt);
     procedure ZeilenSortieren;
     procedure NachFeldSortieren(const Feld: string);
     function SpalteFuer(const Feld: string): Integer;
@@ -220,7 +229,9 @@ begin
   if not EinstellungBereit(Fenster.FQuelle, Fenster.FBelegart, AktuellerBenutzer,
     Satz, Neu) then
     Exit;
-  if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+  Fenster.FGroesseFest := not Satz.Kaskadiert and (Satz.Breite > 40) and
+    (Satz.Hoehe > 40);
+  if Fenster.FGroesseFest then
     Fenster.SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
   if Satz.Hinweis <> '' then
     Fenster.FHinweis.Caption := Satz.Hinweis;
@@ -229,6 +240,7 @@ begin
   Fenster.ListeLaden;
   Fenster.KnoepfeStellen;
   Fenster.LeisteRichten(nil);
+  Fenster.StandardBreite;
   Fenster.FokusSetzen;
 end;
 
@@ -292,6 +304,15 @@ begin
   FLeiste.Caption := '';
   FLeiste.OnResize := @LeisteRichten;
   TastenleisteKennzeichnen(FLeiste);
+  FOben := TPanel.Create(Self);
+  FOben.Parent := FFuss;
+  FOben.Align := alTop;
+  FOben.Visible := False;
+  FOben.Height := 0;
+  FOben.BevelOuter := bvNone;
+  FOben.Caption := '';
+  FOben.OnResize := @LeisteRichten;
+  TastenleisteKennzeichnen(FOben);
   FLabelNeu := Schild('F2');
   FNeu := Knopf('neu', 'neu');
   FLabelKopieren := Schild('F5');
@@ -310,6 +331,11 @@ begin
   FImport.Visible := False;
   FLabelExport.Visible := False;
   FLabelImport.Visible := False;
+  FLabelEsc := Schild('ESC');
+  FAbbrechen := Knopf('abbrechen', 'schliessen');
+  FAbbrechen.Visible := False;
+  FLabelEsc.Visible := False;
+  FAbbrechen.TabStop := False;
   FLabelEnde := Schild('F10');
   FEnde := Knopf('Ende', 'schliessen');
   FEnde.Width := 92;
@@ -412,7 +438,8 @@ begin
     FNeueId := Satz.Id;
   end;
   Position := poDesigned;
-  if not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40) then
+  FGroesseFest := not Satz.Kaskadiert and (Satz.Breite > 40) and (Satz.Hoehe > 40);
+  if FGroesseFest then
     SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe)
   else
   begin
@@ -437,17 +464,27 @@ begin
   ListeLaden;
   KnoepfeStellen;
   LeisteRichten(nil);
+  StandardBreite;
   KnopfleisteHintergrund(FLeiste, FQuelle, FBelegart);
+  KnopfleisteHintergrund(FOben, FQuelle, FBelegart);
   if not FNeueEinstellung then
     FokusSetzen;
 end;
 
 procedure TSuchfenster.FormZeigen(Sender: TObject);
 begin
+  Application.QueueAsyncCall(@NachZeigen, 0);
   if not FNeueEinstellung then
     Exit;
   FNeueEinstellung := False;
   Application.QueueAsyncCall(@NeueEinstellungPruefen, 0);
+end;
+
+procedure TSuchfenster.NachZeigen(Data: PtrInt);
+begin
+  if csDestroying in ComponentState then
+    Exit;
+  LeisteRichten(nil);
 end;
 
 procedure TSuchfenster.FormZerstoeren(Sender: TObject);
@@ -726,66 +763,256 @@ end;
 
 procedure TSuchfenster.LeisteRichten(Sender: TObject);
 var
-  Knoepfe: array of TButton;
-  Schilder: array of TLabel;
-  i, Rest, Links, Breite, EndeBreite, Anzahl, Summe, Luecke: Integer;
+  Mitte, ObenK, UntenK: array of TButton;
+  MitteS, ObenS, UntenS: array of TLabel;
+  i, Rest, Links, Breite, EndeBreite, Anzahl, Summe, Luecke, Rand, Spalt: Integer;
   Bedarf: array of Integer;
+  Reihe, Listen, Rahmen, Mindestens: Integer;
+
+  function TextPx(Control: TControl; const Text: string): Integer;
+  var
+    Bild: TBitmap;
+  begin
+    Bild := TBitmap.Create;
+    try
+      Bild.Canvas.Font := Control.Font;
+      Result := Bild.Canvas.TextWidth(Text);
+    finally
+      Bild.Free;
+    end;
+  end;
+
+  function GruppenBreite(Knopf: TButton; Schild: TLabel): Integer;
+  var
+    Soll, BedarfPx, SchildPx: Integer;
+  begin
+    Soll := Scale96ToForm(77);
+    BedarfPx := TextPx(Knopf, Knopf.Caption) + Scale96ToForm(12);
+    if Schild <> nil then
+    begin
+      SchildPx := TextPx(Schild, Schild.Caption) + Scale96ToForm(8);
+      if SchildPx > BedarfPx then
+        BedarfPx := SchildPx;
+    end;
+    if Soll < BedarfPx then
+      Result := BedarfPx
+    else
+      Result := Soll;
+  end;
+
+  function ReiheBreite(const Knoepfe: array of TButton;
+    const Schilder: array of TLabel): Integer;
+  var
+    n, Breit, Groesste, Letzte: Integer;
+  begin
+    if Length(Knoepfe) = 0 then
+      Exit(0);
+    Groesste := 0;
+    Letzte := 0;
+    for n := 0 to High(Knoepfe) do
+    begin
+      if n <= High(Schilder) then
+        Breit := GruppenBreite(Knoepfe[n], Schilder[n])
+      else
+        Breit := GruppenBreite(Knoepfe[n], nil);
+      if n = High(Knoepfe) then
+        Letzte := Breit
+      else if Breit > Groesste then
+        Groesste := Breit;
+    end;
+    Result := Scale96ToForm(8) * 2 + Letzte;
+    if High(Knoepfe) > 0 then
+      Result := Result + High(Knoepfe) * (Groesste + Scale96ToForm(4));
+  end;
 
   procedure Dazu(Knopf: TButton; Schild: TLabel);
   begin
     if (Knopf = nil) or not Knopf.Visible then
+    begin
+      if Schild <> nil then
+        Schild.Visible := False;
       Exit;
-    Anzahl := Length(Knoepfe);
-    SetLength(Knoepfe, Anzahl + 1);
-    SetLength(Schilder, Anzahl + 1);
-    Knoepfe[Anzahl] := Knopf;
-    Schilder[Anzahl] := Schild;
+    end;
+    Schild.Visible := True;
+    Anzahl := Length(Mitte);
+    SetLength(Mitte, Anzahl + 1);
+    SetLength(MitteS, Anzahl + 1);
+    Mitte[Anzahl] := Knopf;
+    MitteS[Anzahl] := Schild;
   end;
+
 begin
-  if (FLeiste = nil) or (FEnde = nil) then
+  if FRichte or (FLeiste = nil) or (FEnde = nil) or (FOben = nil) then
     Exit;
-  EndeBreite := FEnde.Width;
-  if EndeBreite < 36 then
-    EndeBreite := 92;
-  TastenknopfPlatz(FEnde, FLabelEnde,
-    FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(5), EndeBreite);
-  Dazu(FNeu, FLabelNeu);
-  Dazu(FKopieren, FLabelKopieren);
-  Dazu(FAendern, FLabelAendern);
-  Dazu(FSortieren, FLabelSortieren);
-  Dazu(FLoeschen, FLabelLoeschen);
-  Dazu(FExport, FLabelExport);
-  Dazu(FImport, FLabelImport);
-  Rest := FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(10);
-  if (Rest < 40) or (Length(Knoepfe) < 1) then
+  if FRichtZahl > 4 then
     Exit;
-  SetLength(Bedarf, Length(Knoepfe));
-  Summe := 0;
-  for i := 0 to High(Knoepfe) do
-  begin
-    if (Knoepfe[i] = FExport) or (Knoepfe[i] = FImport) then
-      Bedarf[i] := 96
-    else
-      Bedarf[i] := 77;
-    Summe := Summe + Bedarf[i];
+  Inc(FRichtZahl);
+  FRichte := True;
+  try
+    SetLength(Mitte, 0);
+    SetLength(MitteS, 0);
+    Dazu(FNeu, FLabelNeu);
+    Dazu(FExport, FLabelExport);
+    Dazu(FImport, FLabelImport);
+    Dazu(FKopieren, FLabelKopieren);
+    Dazu(FAendern, FLabelAendern);
+    Dazu(FSortieren, FLabelSortieren);
+    Dazu(FLoeschen, FLabelLoeschen);
+    FLabelNeu.Visible := FNeu.Visible;
+    FLabelKopieren.Visible := FKopieren.Visible;
+    FLabelAendern.Visible := FAendern.Visible;
+    FLabelSortieren.Visible := FSortieren.Visible;
+    FLabelLoeschen.Visible := FLoeschen.Visible;
+    FLabelEnde.Visible := FEnde.Visible;
+    Listen := FListe.BorderSpacing.Left + FListe.BorderSpacing.Right;
+    for i := 0 to FListe.ColCount - 1 do
+      Listen := Listen + FListe.ColWidths[i];
+    if FListe.GridLineWidth > 0 then
+      Listen := Listen + FListe.GridLineWidth * (FListe.ColCount + 1);
+    SetLength(Bedarf, Length(Mitte) + 1);
+    Summe := 0;
+    for i := 0 to High(Mitte) do
+    begin
+      Bedarf[i] := GruppenBreite(Mitte[i], MitteS[i]);
+      Summe := Summe + Bedarf[i];
+    end;
+    Bedarf[High(Bedarf)] := GruppenBreite(FEnde, FLabelEnde);
+    Summe := Summe + Bedarf[High(Bedarf)];
+    Reihe := Scale96ToForm(8) * 2 + Summe + Scale96ToForm(4) * High(Bedarf);
+    FZweiZeilen := (FListe.ColCount > 0) and (Reihe > Listen) and
+      (Length(Mitte) >= 1);
+    if not FZweiZeilen then
+    begin
+      FAbbrechen.Visible := False;
+      FLabelEsc.Visible := False;
+      FOben.Visible := False;
+      if FLeiste.Align <> alClient then
+        FLeiste.Align := alClient;
+      if FOben.BorderSpacing.Top <> 0 then
+        FOben.BorderSpacing.Top := 0;
+      EndeBreite := GruppenBreite(FEnde, FLabelEnde);
+      if FEnde.Parent <> FLeiste then
+        FEnde.Parent := FLeiste;
+      if FLabelEnde.Parent <> FLeiste then
+        FLabelEnde.Parent := FLeiste;
+      TastenknopfPlatz(FEnde, FLabelEnde,
+        FLeiste.ClientWidth - EndeBreite - Scale96ToForm(5), EndeBreite);
+      Rest := FLeiste.ClientWidth - FEnde.Width - Scale96ToForm(10);
+      if (Rest < 40) or (Length(Mitte) < 1) then
+      begin
+        KnopfgruppenRichten(FLeiste);
+        Constraints.MinWidth := Scale96ToForm(280);
+        Exit;
+      end;
+      if Summe - Bedarf[High(Bedarf)] > Rest then
+        for i := 0 to High(Mitte) do
+          Bedarf[i] := Bedarf[i] * Rest div (Summe - Bedarf[High(Bedarf)]);
+      if Summe - Bedarf[High(Bedarf)] < Rest then
+        Luecke := (Rest - (Summe - Bedarf[High(Bedarf)])) div Length(Mitte)
+      else
+        Luecke := 0;
+      Links := Luecke div 2;
+      for i := 0 to High(Mitte) do
+      begin
+        if Mitte[i].Parent <> FLeiste then
+          Mitte[i].Parent := FLeiste;
+        if MitteS[i].Parent <> FLeiste then
+          MitteS[i].Parent := FLeiste;
+        Breite := Bedarf[i];
+        if Breite < Scale96ToForm(36) then
+          Breite := Scale96ToForm(36);
+        TastenknopfPlatz(Mitte[i], MitteS[i], Links, Breite);
+        Links := Mitte[i].Left + Mitte[i].Width + Luecke;
+      end;
+      KnopfgruppenRichten(FLeiste);
+      Rahmen := Width - ClientWidth;
+      if Rahmen < 0 then
+        Rahmen := 0;
+      Constraints.MinWidth := Reihe + Rahmen;
+      Exit;
+    end;
+    Anzahl := (Length(Mitte) + 2) div 2;
+    if Anzahl < 1 then
+      Anzahl := 1;
+    if Anzahl > Length(Mitte) then
+      Anzahl := Length(Mitte);
+    SetLength(ObenK, Anzahl);
+    SetLength(ObenS, Anzahl);
+    for i := 0 to Anzahl - 1 do
+    begin
+      ObenK[i] := Mitte[i];
+      ObenS[i] := MitteS[i];
+    end;
+    SetLength(UntenK, 1 + (Length(Mitte) - Anzahl) + 1);
+    SetLength(UntenS, Length(UntenK));
+    FAbbrechen.Visible := True;
+    FLabelEsc.Visible := True;
+    UntenK[0] := FAbbrechen;
+    UntenS[0] := FLabelEsc;
+    Spalt := 1;
+    for i := Anzahl to High(Mitte) do
+    begin
+      UntenK[Spalt] := Mitte[i];
+      UntenS[Spalt] := MitteS[i];
+      Inc(Spalt);
+    end;
+    UntenK[High(UntenK)] := FEnde;
+    UntenS[High(UntenS)] := FLabelEnde;
+    FOben.Visible := True;
+    if FOben.Align <> alTop then
+      FOben.Align := alTop;
+    if FLeiste.Align <> alClient then
+      FLeiste.Align := alClient;
+    if FOben.Height < Scale96ToForm(36) then
+      FOben.Height := Scale96ToForm(40);
+    Rand := ReiheBreite(ObenK, ObenS);
+    if ReiheBreite(UntenK, UntenS) > Rand then
+      Rand := ReiheBreite(UntenK, UntenS);
+    Rahmen := Width - ClientWidth;
+    if Rahmen < 0 then
+      Rahmen := 0;
+    Mindestens := Rand + Rahmen;
+    if Constraints.MinWidth <> Mindestens then
+      Constraints.MinWidth := Mindestens;
+    KnopfgruppenRichten(FOben);
+    KnopfgruppenRichten(FLeiste);
+    ZweiZeilenLegen(FOben, FLeiste, ObenK, ObenS, UntenK, UntenS, nil, nil, nil, nil);
+    FOben.BorderSpacing.Top := 0;
+    FLeiste.BorderSpacing.Top := 0;
+    Rand := Scale96ToForm(8);
+    if FFuss.BorderSpacing.Top <> Rand then
+      FFuss.BorderSpacing.Top := Rand;
+    Summe := FOben.Height;
+    if Summe < Scale96ToForm(36) then
+      Summe := Scale96ToForm(40);
+    if FFuss.Height <> FStatus.Height + Summe * 2 then
+      FFuss.Height := FStatus.Height + Summe * 2;
+  finally
+    FRichte := False;
+    Dec(FRichtZahl);
   end;
-  if Summe > Rest then
-    for i := 0 to High(Bedarf) do
-      Bedarf[i] := Bedarf[i] * Rest div Summe;
-  if Summe < Rest then
-    Luecke := (Rest - Summe) div Length(Knoepfe)
-  else
-    Luecke := 0;
-  Links := Luecke div 2;
-  for i := 0 to High(Knoepfe) do
-  begin
-    Breite := Bedarf[i];
-    if Breite < 36 then
-      Breite := 36;
-    TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite);
-    Links := Knoepfe[i].Left + Knoepfe[i].Width + Luecke;
-  end;
-  KnopfgruppenRichten(FLeiste);
+end;
+
+procedure TSuchfenster.StandardBreite;
+var
+  Listen, Rahmen, Ziel: Integer;
+  i: Integer;
+begin
+  if FGroesseFest or not FZweiZeilen or (FListe = nil) then
+    Exit;
+  Listen := FListe.BorderSpacing.Left + FListe.BorderSpacing.Right;
+  for i := 0 to FListe.ColCount - 1 do
+    Listen := Listen + FListe.ColWidths[i];
+  if FListe.GridLineWidth > 0 then
+    Listen := Listen + FListe.GridLineWidth * (FListe.ColCount + 1);
+  Rahmen := Width - ClientWidth;
+  if Rahmen < 0 then
+    Rahmen := 0;
+  Ziel := Listen + Rahmen;
+  if Ziel < Constraints.MinWidth then
+    Ziel := Constraints.MinWidth;
+  if Width <> Ziel then
+    Width := Ziel;
 end;
 
 function TSuchfenster.SpalteFuer(const Feld: string): Integer;

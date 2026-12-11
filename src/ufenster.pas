@@ -1542,6 +1542,14 @@ begin
       Setzen(Oben, ObenKnopf[i], Schild(ObenSchild, i), Links, ObenKnopf[i].Width);
     end;
   end;
+  if Letzt > 1 then
+    for i := 1 to Letzt - 1 do
+    begin
+      Links := UntenKnopf[0].Left +
+        (UntenKnopf[Letzt].Left - UntenKnopf[0].Left) * i div Letzt;
+      Setzen(Unten, UntenKnopf[i], Schild(UntenSchild, i), Links,
+        UntenKnopf[i].Width);
+    end;
   if (PfeilA = nil) or (PfeilB = nil) then
     Exit;
   if (AnkerA <> nil) and (AnkerB <> nil) then
