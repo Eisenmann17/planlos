@@ -61,6 +61,25 @@ procedure StuecklistenHolen(Namen, Nummern: TStrings);
 procedure StuecklistenDerGruppe(const Gruppe: string; Alle: Boolean;
   Namen, Nummern: TStrings);
 procedure StueckGruppenHolen(Namen: TStrings);
+
+type
+  TStueckGruppe = record
+    Id: Int64;
+    Bezeichnung: string;
+    GewichtSumme: Boolean;
+    GewichtBeleg: Boolean;
+    StundenSumme: Boolean;
+    StundenBeleg: Boolean;
+    ZeilenBeleg: Boolean;
+    ZeilenDruck: Boolean;
+  end;
+
+function StueckgruppeLaden(Id: Int64; out Gruppe: TStueckGruppe): Boolean;
+function StueckgruppeSpeichern(var Gruppe: TStueckGruppe; out Fehler: string): Int64;
+function StueckgruppeLoeschen(Id: Int64; out Fehler: string): Boolean;
+function StueckgruppeKopieren(Id: Int64; out Fehler: string): Int64;
+procedure StueckgruppeListe(const Suchtext: string; Spalten, Zeilen: TStrings);
+
 procedure UnterzeilenSpeichern(PositionId: Int64; const Zeilen: array of TStueckZeile);
 procedure UnterzeilenLaden(PositionId: Int64; out Zeilen: TStueckZeilen);
 
@@ -489,15 +508,246 @@ begin
   Zeilen := TStringList.Create;
   try
     PlanlosDB.AlleZeilen(
-      'SELECT bezeichnung FROM stuecklistengruppe ' +
-      'UNION SELECT bezeichnung FROM nachschlage WHERE art = ''stuecklistengruppe'' ' +
-      'ORDER BY 1', nil, Spalten, Zeilen);
+      'SELECT bezeichnung FROM stuecklistengruppe ORDER BY bezeichnung',
+      nil, Spalten, Zeilen);
     for i := 0 to Zeilen.Count - 1 do
       Namen.Add(Zeilen[i]);
   finally
     Zeilen.Free;
     Spalten.Free;
   end;
+end;
+
+function FlagAn(const Wert: string; Standard: Boolean): Boolean;
+begin
+  if Wert = '' then
+    Result := Standard
+  else
+    Result := Wert <> '0';
+end;
+
+function Bit(An: Boolean): string;
+begin
+  if An then
+    Result := '1'
+  else
+    Result := '0';
+end;
+
+function StueckgruppeLaden(Id: Int64; out Gruppe: TStueckGruppe): Boolean;
+var
+  Parameter, Zeile: TStringList;
+begin
+  Result := False;
+  Gruppe := Default(TStueckGruppe);
+  Gruppe.GewichtSumme := True;
+  Gruppe.StundenSumme := True;
+  Gruppe.ZeilenDruck := True;
+  if not Bereit or (Id <= 0) then
+    Exit;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Id);
+    PlanlosDB.ErsteZeile(
+      'SELECT id, bezeichnung, gewicht_summe, gewicht_beleg, stunden_summe, ' +
+      'stunden_beleg, zeilen_beleg, zeilen_druck FROM stuecklistengruppe WHERE id = :id',
+      Parameter, Zeile);
+    if Zeile.Values['id'] = '' then
+      Exit;
+    Gruppe.Id := Id;
+    Gruppe.Bezeichnung := Zeile.Values['bezeichnung'];
+    Gruppe.GewichtSumme := FlagAn(Zeile.Values['gewicht_summe'], True);
+    Gruppe.GewichtBeleg := FlagAn(Zeile.Values['gewicht_beleg'], False);
+    Gruppe.StundenSumme := FlagAn(Zeile.Values['stunden_summe'], True);
+    Gruppe.StundenBeleg := FlagAn(Zeile.Values['stunden_beleg'], False);
+    Gruppe.ZeilenBeleg := FlagAn(Zeile.Values['zeilen_beleg'], False);
+    Gruppe.ZeilenDruck := FlagAn(Zeile.Values['zeilen_druck'], True);
+    Result := True;
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+function StueckgruppeSpeichern(var Gruppe: TStueckGruppe; out Fehler: string): Int64;
+var
+  Parameter, Zeile: TStringList;
+  Alt: string;
+begin
+  Result := 0;
+  Fehler := '';
+  Gruppe.Bezeichnung := Trim(Gruppe.Bezeichnung);
+  if Gruppe.Bezeichnung = '' then
+  begin
+    Fehler := 'Die Stücklistengruppe braucht einen Namen.';
+    Exit;
+  end;
+  if not Bereit then
+  begin
+    Fehler := 'Die Datenbank ist nicht geöffnet.';
+    Exit;
+  end;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Alt := '';
+    if Gruppe.Id > 0 then
+    begin
+      Parameter.Values['id'] := IntToStr(Gruppe.Id);
+      PlanlosDB.ErsteZeile(
+        'SELECT bezeichnung FROM stuecklistengruppe WHERE id = :id', Parameter, Zeile);
+      if Zeile.Values['bezeichnung'] = '' then
+      begin
+        Fehler := 'Die Stücklistengruppe wurde nicht gefunden.';
+        Exit;
+      end;
+      Alt := Zeile.Values['bezeichnung'];
+    end;
+    Parameter.Values['name'] := Gruppe.Bezeichnung;
+    Parameter.Values['id'] := IntToStr(Gruppe.Id);
+    if StrToIntDef(PlanlosDB.SkalarMit(
+      'SELECT COUNT(*) FROM stuecklistengruppe WHERE bezeichnung = :name AND id <> :id',
+      Parameter), 0) > 0 then
+    begin
+      Fehler := 'Diesen Namen gibt es schon.';
+      Exit;
+    end;
+    Parameter.Values['alt'] := Alt;
+    Parameter.Values['gs'] := Bit(Gruppe.GewichtSumme);
+    Parameter.Values['gb'] := Bit(Gruppe.GewichtBeleg);
+    Parameter.Values['ss'] := Bit(Gruppe.StundenSumme);
+    Parameter.Values['sb'] := Bit(Gruppe.StundenBeleg);
+    Parameter.Values['zb'] := Bit(Gruppe.ZeilenBeleg);
+    Parameter.Values['zd'] := Bit(Gruppe.ZeilenDruck);
+    try
+      if Gruppe.Id = 0 then
+      begin
+        PlanlosDB.Ausfuehren(
+          'INSERT INTO stuecklistengruppe (bezeichnung, gewicht_summe, gewicht_beleg, ' +
+          'stunden_summe, stunden_beleg, zeilen_beleg, zeilen_druck) VALUES (' +
+          ':name, :gs, :gb, :ss, :sb, :zb, :zd)', Parameter);
+        Result := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
+      end
+      else
+      begin
+        if (Alt <> '') and (Alt <> Gruppe.Bezeichnung) then
+          PlanlosDB.Ausfuehren(
+            'UPDATE stueckliste SET gruppe = :name WHERE gruppe = :alt', Parameter);
+        if PlanlosDB.Ausfuehren(
+          'UPDATE stuecklistengruppe SET bezeichnung = :name, gewicht_summe = :gs, ' +
+          'gewicht_beleg = :gb, stunden_summe = :ss, stunden_beleg = :sb, ' +
+          'zeilen_beleg = :zb, zeilen_druck = :zd WHERE id = :id', Parameter) < 1 then
+        begin
+          Fehler := 'Die Stücklistengruppe wurde nicht gefunden.';
+          Exit;
+        end;
+        Result := Gruppe.Id;
+      end;
+    except
+      on E: Exception do
+        if Pos('UNIQUE', UpperCase(E.Message)) > 0 then
+          Fehler := 'Diesen Namen gibt es schon.'
+        else
+          Fehler := E.Message;
+    end;
+    if (Result = 0) and (Fehler = '') then
+      Fehler := 'Die Stücklistengruppe wurde nicht gespeichert.'
+    else
+      Gruppe.Id := Result;
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
+end;
+
+function StueckgruppeLoeschen(Id: Int64; out Fehler: string): Boolean;
+var
+  Parameter: TStringList;
+  Name: string;
+begin
+  Fehler := '';
+  Result := False;
+  if not Bereit or (Id <= 0) then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['id'] := IntToStr(Id);
+    Name := PlanlosDB.SkalarMit(
+      'SELECT bezeichnung FROM stuecklistengruppe WHERE id = :id', Parameter);
+    if Name = '' then
+    begin
+      Fehler := 'Die Stücklistengruppe wurde nicht gefunden.';
+      Exit;
+    end;
+    Parameter.Values['name'] := Name;
+    if StrToIntDef(PlanlosDB.SkalarMit(
+      'SELECT COUNT(*) FROM stueckliste WHERE gruppe = :name', Parameter), 0) > 0 then
+    begin
+      Fehler := 'In dieser Gruppe liegen noch Stücklisten.';
+      Exit;
+    end;
+    Result := PlanlosDB.Ausfuehren(
+      'DELETE FROM stuecklistengruppe WHERE id = :id', Parameter) > 0;
+    if not Result then
+      Fehler := 'Die Stücklistengruppe konnte nicht gelöscht werden.';
+  finally
+    Parameter.Free;
+  end;
+end;
+
+function StueckgruppeKopieren(Id: Int64; out Fehler: string): Int64;
+var
+  Gruppe: TStueckGruppe;
+  Basis: string;
+  N: Integer;
+begin
+  Result := 0;
+  if not StueckgruppeLaden(Id, Gruppe) then
+  begin
+    Fehler := 'Die Stücklistengruppe wurde nicht gefunden.';
+    Exit;
+  end;
+  Basis := Gruppe.Bezeichnung;
+  Gruppe.Id := 0;
+  Gruppe.Bezeichnung := Basis + ' Kopie';
+  N := 2;
+  Result := StueckgruppeSpeichern(Gruppe, Fehler);
+  while (Result = 0) and (Fehler = 'Diesen Namen gibt es schon.') and (N < 40) do
+  begin
+    Gruppe.Id := 0;
+    Gruppe.Bezeichnung := Basis + ' Kopie ' + IntToStr(N);
+    Inc(N);
+    Result := StueckgruppeSpeichern(Gruppe, Fehler);
+  end;
+end;
+
+procedure StueckgruppeListe(const Suchtext: string; Spalten, Zeilen: TStrings);
+var
+  Parameter: TStringList;
+begin
+  Spalten.Clear;
+  Zeilen.Clear;
+  if not Bereit then
+    Exit;
+  Parameter := TStringList.Create;
+  try
+    Parameter.Values['muster'] := '%' + Trim(StringReplace(StringReplace(Suchtext,
+      '%', '', [rfReplaceAll]), '_', '', [rfReplaceAll])) + '%';
+    if Trim(Suchtext) = '' then
+      Parameter.Values['leer'] := '1'
+    else
+      Parameter.Values['leer'] := '0';
+    PlanlosDB.AlleZeilen(
+      'SELECT id, bezeichnung FROM stuecklistengruppe WHERE :leer = ''1'' OR ' +
+      'bezeichnung LIKE :muster ORDER BY bezeichnung, id',
+      Parameter, Spalten, Zeilen);
+  finally
+    Parameter.Free;
+  end;
+  Spalten.Clear;
+  Spalten.Add('id');
+  Spalten.Add('Stücklistengruppe');
 end;
 
 procedure UnterzeilenSpeichern(PositionId: Int64; const Zeilen: array of TStueckZeile);

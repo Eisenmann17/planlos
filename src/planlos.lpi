@@ -235,6 +235,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ustuecklistefenster"/>
       </Unit40>
+      <Unit46>
+        <Filename Value="ustueckgruppe.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ustueckgruppe"/>
+      </Unit46>
       <Unit41>
         <Filename Value="ufensterliste.pas"/>
         <IsPartOfProject Value="True"/>

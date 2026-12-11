@@ -1,6 +1,6 @@
 unit unachschlage;
 
-{ Eine Liste für Einheit, Kategorie, Gruppierung und Stücklistengruppe.
+{ Eine Liste für Einheit, Kategorie und Gruppierung.
   Die Art steht im Feld art, wie früher jede Tabelle für sich, nur gemeinsam
   geführt.
   Copyright (C) 2026 Günther Stadtler
@@ -36,7 +36,7 @@ end;
 function NachschlageArt(const Kuerzel: string): Boolean;
 begin
   Result := (Kuerzel = 'einheit') or (Kuerzel = 'kategorie') or
-    (Kuerzel = 'gruppierung') or (Kuerzel = 'stuecklistengruppe');
+    (Kuerzel = 'gruppierung');
 end;
 
 function NachschlageBeschriftung(const Kuerzel: string): string;
@@ -47,8 +47,6 @@ begin
     Result := 'Kategorie:'
   else if Kuerzel = 'gruppierung' then
     Result := 'Gruppierung:'
-  else if Kuerzel = 'stuecklistengruppe' then
-    Result := 'Stücklistengruppe:'
   else
     Result := 'Name:';
 end;
@@ -62,7 +60,7 @@ begin
   else if Kuerzel = 'gruppierung' then
     Result := 'Gruppierung'
   else
-    Result := 'Stücklistengruppe';
+    Result := 'Name';
 end;
 
 procedure NachschlageLesen(const Kuerzel, Suchtext: string; Spalten, Zeilen: TStrings);

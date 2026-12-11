@@ -421,7 +421,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 27) then
+  if (Version <= 0) or (Version >= 28) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -1227,10 +1227,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 27, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 28, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 27 then
-    Direkt('UPDATE schema_info SET version = 27 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 28 then
+    Direkt('UPDATE schema_info SET version = 28 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1348,6 +1348,7 @@ begin
   Spalte('belegstueckliste', 'gewicht_milli', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('modulart', 'textzeilen', 'INTEGER NOT NULL DEFAULT 3');
   Spalte('modulart', 'fenster_logo_an', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('modulart', 'fenster_brief_an', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('artikelgruppe', 'wahl_links', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('artikelgruppe', 'wahl_oben', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('artikelgruppe', 'wahl_breite', 'INTEGER NOT NULL DEFAULT 0');
@@ -1458,6 +1459,19 @@ begin
       'WHERE f.fenster = ''stueckliste'' AND f.kontext = '''' AND ' +
       'e.element = ''zeilen_druck'' AND e.zustand = ''unsichtbar'')');
     ParameterSetzen('einstellungen_v23', '1');
+  end;
+  if ParameterLesen('stueckgruppe_v28', '') = '' then
+  begin
+    Direkt(
+      'INSERT INTO stuecklistengruppe (bezeichnung) ' +
+      'SELECT DISTINCT TRIM(bezeichnung) FROM nachschlage ' +
+      'WHERE art = ''stuecklistengruppe'' AND TRIM(bezeichnung) <> '''' ' +
+      'AND NOT EXISTS (SELECT 1 FROM stuecklistengruppe g ' +
+      'WHERE g.bezeichnung = TRIM(nachschlage.bezeichnung))');
+    Direkt('DELETE FROM nachschlage WHERE art = ''stuecklistengruppe''');
+    Direkt(
+      'UPDATE maske SET tabelle = ''stuecklistengruppe'' WHERE kuerzel = ''stuecklistengruppe''');
+    ParameterSetzen('stueckgruppe_v28', '1');
   end;
   Direkt(
     'CREATE TABLE IF NOT EXISTS einstellung (' +

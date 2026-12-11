@@ -1,6 +1,6 @@
 unit unachschlagefenster;
 
-{ Eine Eingabe für Einheit, Kategorie, Gruppierung und Stücklistengruppe.
+{ Eine Eingabe für Einheit, Kategorie und Gruppierung.
   Esc bricht ab, Return und F10 speichern, wie die alte kleine Maske.
   Copyright (C) 2026 Günther Stadtler
   Lizenz: GNU GPL, Version 3. Text in der Datei LICENSE. }
@@ -76,7 +76,7 @@ begin
   Wert := NachschlageName(FId);
   EditName.Text := Wert;
   LabelNr.Caption := 'Nr ' + IntToStr(FId);
-  if (FArt = 'artikelgruppe') or (FArt = 'stuecklistengruppe') then
+  if FArt = 'artikelgruppe' then
   begin
     EditName.Enabled := False;
     EditName.Color := clBtnFace;
@@ -116,8 +116,7 @@ begin
     SpeichernKlick(nil);
     Key := 0;
   end
-  else if (Key = VK_RETURN) and (FArt <> 'artikelgruppe') and
-          (FArt <> 'stuecklistengruppe') then
+  else if (Key = VK_RETURN) and (FArt <> 'artikelgruppe') then
   begin
     SpeichernKlick(nil);
     Key := 0;
