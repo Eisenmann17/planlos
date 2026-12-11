@@ -112,6 +112,7 @@ type
     FremdNr: string;
     FremdDatum: string;
     FremdInstallation: string;
+    OriginalDatei: string;
   end;
 
   TMwstGruppe = record
@@ -1211,6 +1212,7 @@ begin
   Kopf.FremdNr := '';
   Kopf.FremdDatum := '';
   Kopf.FremdInstallation := '';
+  Kopf.OriginalDatei := '';
   SetLength(Positionen, 0);
   if not Bereit then
     Exit;
@@ -1228,7 +1230,7 @@ begin
       'b.projekt_stamm_id, b.kopf_baustein_id, b.fuss_baustein_id, b.ihr_zeichen, ' +
       'b.bearbeiter_id, b.angelegt, b.briefkopf_id, b.briefkopf_an, b.logo_grafik_id, ' +
       'b.logo_links_mm, b.logo_oben_mm, b.uuid, b.fremd_nr, b.fremd_datum, ' +
-      'b.fremd_installation ' +
+      'b.fremd_installation, b.original_datei ' +
       'FROM beleg b JOIN modulart m ON m.id = b.modulart_id ' +
       'LEFT JOIN beleg v ON v.id = b.bezug_beleg_id WHERE b.id = :id',
       Parameter, Zeile);
@@ -1268,6 +1270,7 @@ begin
     Kopf.FremdNr := Zeile.Values['fremd_nr'];
     Kopf.FremdDatum := Zeile.Values['fremd_datum'];
     Kopf.FremdInstallation := Zeile.Values['fremd_installation'];
+    Kopf.OriginalDatei := Zeile.Values['original_datei'];
     PlanlosDB.AlleZeilen(
       'SELECT id, position_nr, artikel_id, positionstext, menge_milli, einheit, ' +
       'einzelpreis_cent, mwst_satz, gruppe, artikelname, ek_cent, einheit_ek, ' +

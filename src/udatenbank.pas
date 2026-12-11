@@ -438,7 +438,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 31) then
+  if (Version <= 0) or (Version >= 32) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -869,6 +869,17 @@ begin
       '(mail_betreff IS NULL OR trim(mail_betreff) = '''')');
     ParameterSetzen('mail_vorlage_v31', '1');
   end;
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS postfach_mail (' +
+    'message_id TEXT PRIMARY KEY, ' +
+    'wann TEXT NOT NULL, ' +
+    'art TEXT NOT NULL)');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''adresse'') WHERE name = ''ust_id''') = 0 then
+    Direkt('ALTER TABLE adresse ADD COLUMN ust_id TEXT');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''beleg'') WHERE name = ''original_datei''') = 0 then
+    Direkt('ALTER TABLE beleg ADD COLUMN original_datei TEXT');
 end;
 
 procedure TPlanlosDatenbank.SchemaSicherstellen;
@@ -1319,10 +1330,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 31, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 32, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 31 then
-    Direkt('UPDATE schema_info SET version = 31 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 32 then
+    Direkt('UPDATE schema_info SET version = 32 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -2123,6 +2134,7 @@ const
     'telefax|Tel_Fax:|1|0|1|120'#10 +
     'telefon_andere|Tel_Andere:|1|0|0|120'#10 +
     'email|E_Mail:|1|0|1|180'#10 +
+    'ust_id|USt-IdNr.:|1|0|1|140'#10 +
     'strasse|Strasse_Nr.:|1|0|0|200'#10 +
     'plz|PLZ:|1|0|1|70'#10 +
     'ort|Ort:|1|0|1|140'#10 +

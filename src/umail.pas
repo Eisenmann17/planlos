@@ -28,6 +28,19 @@ function SmtpSenden(const Host: string; Port: Integer; Sicherheit: TMailSicherhe
   const Benutzer, Passwort, VonAdresse, VonName, An, Betreff, Text, AnhangName: string;
   const Anhang: RawByteString; out Fehler: string): Boolean;
 
+type
+  TMailRoh = record
+    Id: string;
+    Inhalt: RawByteString;
+  end;
+  TMailRohListe = array of TMailRoh;
+
+{ Holt höchstens die neuesten 40 Briefe, deren Message-ID nicht in Bekannt steht.
+  Bekannt darf nil sein. Die Nachrichten bleiben auf dem Server ungelesen. }
+function ImapBriefe(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
+  const Benutzer, Passwort: string; Bekannt: TStrings; out Briefe: TMailRohListe;
+  out Fehler: string): Boolean;
+
 implementation
 
 uses
@@ -300,6 +313,7 @@ type
     function Oeffnen(const Host: string; Port: Integer; out Fehler: string): Boolean;
     function Sichern(out Fehler: string): Boolean;
     function Zeile(out Text: string): Boolean;
+    function Bytes(Anzahl: Integer; out Daten: RawByteString): Boolean;
     function Senden(const Daten: RawByteString): Boolean;
     procedure Schliessen;
     destructor Destroy; override;
@@ -789,6 +803,25 @@ begin
     Text := RohAlsText(Roh);
     Exit(True);
   end;
+end;
+
+function TKanal.Bytes(Anzahl: Integer; out Daten: RawByteString): Boolean;
+var
+  Stueck: RawByteString;
+begin
+  Daten := '';
+  Result := False;
+  if Anzahl < 0 then
+    Exit;
+  while Length(FPuffer) < Anzahl do
+  begin
+    if not KlarLesen(Stueck) then
+      Exit;
+    FPuffer := FPuffer + Stueck;
+  end;
+  Daten := Copy(FPuffer, 1, Anzahl);
+  Delete(FPuffer, 1, Anzahl);
+  Result := True;
 end;
 
 function TKanal.Senden(const Daten: RawByteString): Boolean;
@@ -1283,6 +1316,212 @@ begin
     Fehler := '';
     Result := True;
   finally
+    Kanal.Free;
+    Fehler := GeheimRaus(Fehler, Passwort);
+    Fehler := GeheimRaus(Fehler, Benutzer);
+  end;
+end;
+
+function LiteralLaenge(const Zeile: string): Integer;
+var
+  Anfang, Ende: Integer;
+begin
+  Result := -1;
+  Anfang := Pos('{', Zeile);
+  Ende := Pos('}', Zeile);
+  if (Anfang > 0) and (Ende > Anfang) then
+    Result := StrToIntDef(Copy(Zeile, Anfang + 1, Ende - Anfang - 1), -1);
+end;
+
+function ImapKommando(Kanal: TKanal; const Tag, Befehl: string; out Antwort: RawByteString;
+  Zeilen: TStrings; out Fehler: string): Boolean;
+var
+  Zeile: string;
+  Brocken: RawByteString;
+  Laenge: Integer;
+begin
+  Result := False;
+  Antwort := '';
+  if Zeilen <> nil then
+    Zeilen.Clear;
+  if not Kanal.Senden(Utf8(Tag + ' ' + Befehl + #13#10)) then
+  begin
+    Fehler := 'Der Server ist nicht erreichbar.';
+    Exit;
+  end;
+  while True do
+  begin
+    if not Kanal.Zeile(Zeile) then
+    begin
+      Fehler := 'Der Server antwortet nicht.';
+      Exit;
+    end;
+    Laenge := LiteralLaenge(Zeile);
+    if Laenge >= 0 then
+    begin
+      if not Kanal.Bytes(Laenge, Brocken) then
+      begin
+        Fehler := 'Der Server antwortet nicht.';
+        Exit;
+      end;
+      Antwort := Antwort + Brocken;
+      Continue;
+    end;
+    if Copy(Zeile, 1, Length(Tag) + 1) = Tag + ' ' then
+    begin
+      if Pos(' OK', UpperCase(Zeile)) = 0 then
+        Fehler := 'Der Mailserver hat die Abfrage abgelehnt.';
+      Exit(Pos(' OK', UpperCase(Zeile)) > 0);
+    end;
+    if Zeilen <> nil then
+      Zeilen.Add(Zeile);
+  end;
+end;
+
+function KopfWert(const Roh: RawByteString; const Name: string): string;
+var
+  Text, Zeile, Rest: string;
+  i: Integer;
+begin
+  Result := '';
+  Text := RohAlsText(Roh);
+  Rest := Text;
+  while Rest <> '' do
+  begin
+    i := Pos(#10, Rest);
+    if i = 0 then
+    begin
+      Zeile := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Zeile := Copy(Rest, 1, i - 1);
+      Delete(Rest, 1, i);
+    end;
+    if (Zeile <> '') and (Zeile[Length(Zeile)] = #13) then
+      Delete(Zeile, Length(Zeile), 1);
+    if LowerCase(Copy(Zeile, 1, Length(Name) + 1)) = LowerCase(Name) + ':' then
+    begin
+      Result := Trim(Copy(Zeile, Length(Name) + 2, MaxInt));
+      if (Length(Result) >= 2) and (Result[1] = '<') and (Result[Length(Result)] = '>') then
+        Result := Copy(Result, 2, Length(Result) - 2);
+      Exit;
+    end;
+  end;
+end;
+
+function BekanntIst(Bekannt: TStrings; const Id: string): Boolean;
+begin
+  Result := (Bekannt <> nil) and (Id <> '') and (Bekannt.IndexOf(Id) >= 0);
+end;
+
+function SuchUid(const Zeilen: TStrings): TStringList;
+var
+  i, p: Integer;
+  Rest, Wort: string;
+begin
+  Result := TStringList.Create;
+  for i := 0 to Zeilen.Count - 1 do
+    if Copy(UpperCase(Zeilen[i]), 1, 8) = '* SEARCH' then
+    begin
+      Rest := Trim(Copy(Zeilen[i], 9, MaxInt));
+      while Rest <> '' do
+      begin
+        p := Pos(' ', Rest);
+        if p = 0 then
+        begin
+          Wort := Rest;
+          Rest := '';
+        end
+        else
+        begin
+          Wort := Copy(Rest, 1, p - 1);
+          Delete(Rest, 1, p);
+        end;
+        if Wort <> '' then
+          Result.Add(Wort);
+      end;
+    end;
+end;
+
+function ImapBriefe(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
+  const Benutzer, Passwort: string; Bekannt: TStrings; out Briefe: TMailRohListe;
+  out Fehler: string): Boolean;
+var
+  Kanal: TKanal;
+  Antwort: RawByteString;
+  Zeile, Id: string;
+  Zeilen, Nummern: TStringList;
+  i, Von: Integer;
+begin
+  Result := False;
+  Fehler := '';
+  SetLength(Briefe, 0);
+  Zeilen := TStringList.Create;
+  Nummern := nil;
+  Kanal := nil;
+  try
+    if not KanalAuf(Host, Port, Sicherheit, Kanal, Fehler) then
+      Exit;
+    if not Kanal.Zeile(Zeile) then
+    begin
+      Fehler := 'Der Server antwortet nicht.';
+      Exit;
+    end;
+    if Sicherheit = msStartTls then
+    begin
+      if not ImapKommando(Kanal, 'A1', 'STARTTLS', Antwort, nil, Fehler) then
+      begin
+        if Fehler = '' then
+          Fehler := 'Der Mailserver unterstützt kein STARTTLS.';
+        Exit;
+      end;
+      if not Kanal.Sichern(Fehler) then
+        Exit;
+    end;
+    if not Kanal.Senden('A2 LOGIN ' + ImapQuote(Benutzer) + ' ' + ImapQuote(Passwort) +
+      #13#10) then
+    begin
+      Fehler := 'Der Server ist nicht erreichbar.';
+      Exit;
+    end;
+    if not ImapBis(Kanal, 'A2', Zeile) then
+    begin
+      Fehler := 'Der Mailserver hat die Anmeldung abgelehnt.';
+      Exit;
+    end;
+    if not ImapKommando(Kanal, 'A3', 'SELECT INBOX', Antwort, nil, Fehler) then
+      Exit;
+    if not ImapKommando(Kanal, 'A4', 'UID SEARCH ALL', Antwort, Zeilen, Fehler) then
+      Exit;
+    Nummern := SuchUid(Zeilen);
+    Von := 0;
+    if Nummern.Count > 40 then
+      Von := Nummern.Count - 40;
+    for i := Von to Nummern.Count - 1 do
+    begin
+      if not ImapKommando(Kanal, 'H' + IntToStr(i),
+        'UID FETCH ' + Nummern[i] + ' (BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])',
+        Antwort, nil, Fehler) then
+        Exit;
+      Id := KopfWert(Antwort, 'Message-ID');
+      if Id = '' then
+        Id := 'uid:' + Nummern[i];
+      if BekanntIst(Bekannt, Id) then
+        Continue;
+      if not ImapKommando(Kanal, 'B' + IntToStr(i),
+        'UID FETCH ' + Nummern[i] + ' BODY.PEEK[]', Antwort, nil, Fehler) then
+        Exit;
+      SetLength(Briefe, Length(Briefe) + 1);
+      Briefe[High(Briefe)].Id := Id;
+      Briefe[High(Briefe)].Inhalt := Antwort;
+    end;
+    Kanal.Senden(Utf8('A9 LOGOUT'#13#10));
+    Result := True;
+  finally
+    Zeilen.Free;
+    Nummern.Free;
     Kanal.Free;
     Fehler := GeheimRaus(Fehler, Passwort);
     Fehler := GeheimRaus(Fehler, Benutzer);

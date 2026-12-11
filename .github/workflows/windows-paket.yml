@@ -76,6 +76,10 @@ jobs:
           $mailCode = $LASTEXITCODE
           if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
           if ($mailCode -ne 0) { throw "Die E-Mail-Prüfung ist fehlgeschlagen." }
+          fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/eingang_pruefen.exe" "src/eingang_pruefen.lpr"
+          if (-not (Test-Path "bin\eingang_pruefen.exe")) { throw "eingang_pruefen.exe fehlt." }
+          & "bin\eingang_pruefen.exe" "tests"
+          if ($LASTEXITCODE -ne 0) { throw "Die E-Rechnungs-Prüfung ist fehlgeschlagen." }
 
       - name: Spalt prüfen
         shell: pwsh
