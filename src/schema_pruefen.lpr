@@ -198,8 +198,15 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 29 then
-        Fehlschlag('Das Schema soll auf Version 29 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 30 then
+        Fehlschlag('Das Schema soll auf Version 30 stehen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''eigene_firma''') <> 1 then
+        Fehlschlag('Die eigene Firma fehlt im Schema.');
+      if DB.Ganzzahl('SELECT erechnung FROM modulart WHERE kuerzel = ''rechnung''') <> 1 then
+        Fehlschlag('Die Rechnung soll E-Rechnung können.');
+      if DB.Ganzzahl('SELECT erechnung FROM modulart WHERE kuerzel = ''angebot''') <> 0 then
+        Fehlschlag('Das Angebot soll keine E-Rechnung vorgeben.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
         Fehlschlag('Die Positionstext-Zeile soll mit 3 Zeilen beginnen.');
@@ -1126,7 +1133,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 29 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 30 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -1218,6 +1225,9 @@ begin
       'SELECT id, ''GEHEIM-77'', ''GEHEIM-MARKER-77'', ''GEHEIM-MARKER-77'', ''GEHEIM-77'', ' +
       '''geheim-beleg-uuid'', ''2026-01-01T00:00:00'', ''2026-01-01T00:00:00'' ' +
       'FROM modulart WHERE kuerzel = ''angebot''', nil);
+    DB.Ausfuehren(
+      'UPDATE eigene_firma SET firmenname = ''FIRMA-GEHEIM-88'', iban = ''DE89370400440532013000'' ' +
+      'WHERE id = 1', nil);
     Name := GetTempDir + 'planlos-belegart-export.json';
     if not BelegartExportieren(DB.Ganzzahl('SELECT id FROM modulart WHERE kuerzel = ''angebot'''),
       Name, FolgeFehler) then
@@ -1234,6 +1244,8 @@ begin
     if (Pos('passwort', LowerCase(Inhalt)) > 0) or
        (Pos('GEHEIM-MARKER-77', Inhalt) > 0) or
        (Pos('geheim-beleg-uuid', Inhalt) > 0) or
+       (Pos('FIRMA-GEHEIM-88', Inhalt) > 0) or
+       (Pos('DE89370400440532013000', Inhalt) > 0) or
        (Pos('Meier', Inhalt) > 0) or
        (Pos('Hauptstraße', Inhalt) > 0) then
       Fehlschlag('Der Export enthält Daten, die nicht zur Belegart gehören.');

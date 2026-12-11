@@ -77,6 +77,7 @@ type
     ButtonProjekt: TButton;
     ButtonTextbaustein: TButton;
     ButtonGrafik: TButton;
+    ButtonFirma: TButton;
     ButtonRollen: TButton;
     ButtonBelegart: TButton;
     ButtonFensterliste: TButton;
@@ -155,6 +156,7 @@ type
     procedure MenueProjektStamm(Sender: TObject);
     procedure MenueTextbaustein(Sender: TObject);
     procedure MenueGrafik(Sender: TObject);
+    procedure MenueFirma(Sender: TObject);
     procedure MenueBelegart(Sender: TObject);
     procedure MenueFensterliste(Sender: TObject);
     procedure MenueDbPflege(Sender: TObject);
@@ -230,7 +232,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster,
+  ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
   urollenfenster;
 
@@ -962,7 +964,7 @@ begin
     'Explorer: Belegart wählen, filtern, mit Neu anlegen oder mit Doppelklick öffnen.' +
     LineEnding +
     'Einstellungen: Belegart, darunter Fenstereinstellungen.' + LineEnding +
-    'Stammdaten: Kunde, Lieferant, Mitarbeiter, Kontakt.' + LineEnding +
+    'Stammdaten: Kunde, Lieferant, Mitarbeiter, Kontakt, Eigene Firma.' + LineEnding +
     'In der Adresse öffnet ein Feld mit > eine Auswahlliste (Klick oder F4).' +
     LineEnding + LineEnding +
     PlanlosDB.Bericht;
@@ -1209,6 +1211,16 @@ begin
   GrafikFensterZeigen;
 end;
 
+procedure THauptfenster.MenueFirma(Sender: TObject);
+begin
+  if not DarfRollenPflegen then
+  begin
+    ShowMessage('Die eigene Firma pflegt nur die Rolle Admin.');
+    Exit;
+  end;
+  EigeneFirmaZeigen;
+end;
+
 procedure THauptfenster.BelegartenSchluss(Sender: TObject);
 begin
   ModulListe;
@@ -1315,6 +1327,7 @@ end;
 procedure THauptfenster.FormShow(Sender: TObject);
 begin
   ButtonRollen.Enabled := DarfRollenPflegen;
+  ButtonFirma.Enabled := DarfRollenPflegen;
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;

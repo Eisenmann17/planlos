@@ -44,6 +44,7 @@ type
     CheckSuchen: TCheckBox;
     CheckSpeichern: TCheckBox;
     CheckAusgabe: TCheckBox;
+    CheckERechnung: TCheckBox;
     LabelLinks: TLabel;
     EditLinks: TEdit;
     LabelOben: TLabel;
@@ -306,6 +307,7 @@ begin
   CheckSuchen.Checked := Art.Suchen;
   CheckSpeichern.Checked := Art.Speichern;
   CheckAusgabe.Checked := Art.Ausgabe;
+  CheckERechnung.Checked := Art.ERechnung;
   FKuerzel := Art.Kuerzel;
   EditLinks.Text := IntToStr(Art.Links);
   EditOben.Text := IntToStr(Art.Oben);
@@ -376,6 +378,7 @@ begin
   Art.Suchen := CheckSuchen.Checked;
   Art.Speichern := CheckSpeichern.Checked;
   Art.Ausgabe := CheckAusgabe.Checked;
+  Art.ERechnung := CheckERechnung.Checked;
   Art.Links := Ganz(EditLinks.Text, 50);
   Art.Oben := Ganz(EditOben.Text, 50);
   Art.Breite := Ganz(EditBreite.Text, 793);

@@ -196,6 +196,14 @@ object ModulartFenster: TModulartFenster
         Caption = 'Ausgabe'
         TabOrder = 14
       end
+      object CheckERechnung: TCheckBox
+        Left = 220
+        Height = 19
+        Top = 252
+        Width = 180
+        Caption = 'E-Rechnung möglich'
+        TabOrder = 28
+      end
     end
     object TabAussehen: TTabSheet
       Caption = 'Aussehen'

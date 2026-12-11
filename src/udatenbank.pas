@@ -37,6 +37,7 @@ type
     procedure ArtikelSchema;
     procedure NachschlageSchema;
     procedure ProjektTextSchema;
+    procedure EigeneFirmaSchema;
     procedure SicherungVorMigration;
     procedure RollenPaket;
   public
@@ -436,7 +437,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 29) then
+  if (Version <= 0) or (Version >= 30) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -794,6 +795,43 @@ begin
     Spalten.Free;
   end;
   ParameterSetzen('rollen_paket_v25', '1');
+end;
+
+procedure TPlanlosDatenbank.EigeneFirmaSchema;
+begin
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS eigene_firma (' +
+    'id INTEGER PRIMARY KEY CHECK (id = 1), ' +
+    'firmenname TEXT NOT NULL DEFAULT '''', ' +
+    'inhaber TEXT NOT NULL DEFAULT '''', ' +
+    'strasse TEXT NOT NULL DEFAULT '''', ' +
+    'plz TEXT NOT NULL DEFAULT '''', ' +
+    'ort TEXT NOT NULL DEFAULT '''', ' +
+    'land TEXT NOT NULL DEFAULT ''DE'', ' +
+    'steuernummer TEXT NOT NULL DEFAULT '''', ' +
+    'ust_id TEXT NOT NULL DEFAULT '''', ' +
+    'telefon TEXT NOT NULL DEFAULT '''', ' +
+    'email TEXT NOT NULL DEFAULT '''', ' +
+    'iban TEXT NOT NULL DEFAULT '''', ' +
+    'bic TEXT NOT NULL DEFAULT '''', ' +
+    'bank TEXT NOT NULL DEFAULT '''')');
+  Direkt(
+    'INSERT INTO eigene_firma (id, land) SELECT 1, ''DE'' ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM eigene_firma WHERE id = 1)');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''adresse'') WHERE name = ''rechnung_email''') = 0 then
+    Direkt('ALTER TABLE adresse ADD COLUMN rechnung_email TEXT');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''adresse'') WHERE name = ''leitweg_id''') = 0 then
+    Direkt('ALTER TABLE adresse ADD COLUMN leitweg_id TEXT');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''modulart'') WHERE name = ''erechnung''') = 0 then
+    Direkt('ALTER TABLE modulart ADD COLUMN erechnung INTEGER NOT NULL DEFAULT 0');
+  if ParameterLesen('erechnung_v30', '') = '' then
+  begin
+    Direkt('UPDATE modulart SET erechnung = 1 WHERE kuerzel = ''rechnung''');
+    ParameterSetzen('erechnung_v30', '1');
+  end;
 end;
 
 procedure TPlanlosDatenbank.SchemaSicherstellen;
@@ -1230,6 +1268,7 @@ begin
 
   MaskenAnlegen;
   BelegSchema;
+  EigeneFirmaSchema;
   ArtikelSchema;
   NachschlageSchema;
   ProjektTextSchema;
@@ -1242,10 +1281,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 29, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 30, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 29 then
-    Direkt('UPDATE schema_info SET version = 29 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 30 then
+    Direkt('UPDATE schema_info SET version = 30 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -2022,6 +2061,8 @@ const
     'telefax|Tel_Fax:|1|0|0|120'#10 +
     'telefon_andere|Tel_Andere:|1|0|0|120'#10 +
     'email|E_Mail:|1|0|1|180'#10 +
+    'rechnung_email|E-Mail für Rechnungen|1|0|0|200'#10 +
+    'leitweg_id|Leitweg-ID|1|0|0|160'#10 +
     'strasse|Strasse_Nr.:|1|0|0|200'#10 +
     'plz|PLZ:|1|0|1|70'#10 +
     'ort|Ort:|1|0|1|140'#10 +

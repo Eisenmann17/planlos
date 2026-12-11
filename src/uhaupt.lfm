@@ -626,6 +626,15 @@ object Hauptfenster: THauptfenster
         TabOrder = 13
         OnClick = MenueRollen
       end
+      object ButtonFirma: TButton
+        Left = 320
+        Height = 25
+        Top = 181
+        Width = 140
+        Caption = 'Eigene Firma'
+        TabOrder = 15
+        OnClick = MenueFirma
+      end
     end
     object TabEinstellungen: TTabSheet
       Caption = 'Einstellungen'

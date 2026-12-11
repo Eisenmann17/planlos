@@ -55,6 +55,7 @@ type
     Suchen: Boolean;
     Speichern: Boolean;
     Ausgabe: Boolean;
+    ERechnung: Boolean;
     ArtikelUeberschrift: string;
     FremdAn: Boolean;
     FremdDruck: Boolean;
@@ -668,6 +669,7 @@ begin
   Art.Suchen := True;
   Art.Speichern := True;
   Art.Ausgabe := True;
+  Art.ERechnung := False;
   Art.BriefAn := True;
   Art.ArtikelUeberschrift := '';
   Art.FremdAn := False;
@@ -689,7 +691,8 @@ begin
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
       'kopftext_an, fusstext_an, mwst_satz, datensatz_suchen, datensatz_speichern, ' +
       'datensatz_ausgabe, artikel_ueberschrift, textzeilen, fenster_logo_an, ' +
-      'fenster_brief_an, fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text ' +
+      'fenster_brief_an, fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text, ' +
+      'erechnung ' +
       'FROM modulart WHERE kuerzel = :kuerzel', Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -744,6 +747,7 @@ begin
     Art.LogoAn := Wahr(Zeile.Values['fenster_logo_an']);
     if Zeile.IndexOfName('fenster_brief_an') >= 0 then
       Art.BriefAn := Wahr(Zeile.Values['fenster_brief_an']);
+    Art.ERechnung := Wahr(Zeile.Values['erechnung']);
     Result := Art.Id > 0;
   finally
     Zeile.Free;
