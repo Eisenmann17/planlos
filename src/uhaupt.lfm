@@ -617,6 +617,15 @@ object Hauptfenster: THauptfenster
         TabOrder = 12
         OnClick = MenueGrafik
       end
+      object ButtonRollen: TButton
+        Left = 320
+        Height = 25
+        Top = 149
+        Width = 140
+        Caption = 'Benutzer und Rollen'
+        TabOrder = 13
+        OnClick = MenueRollen
+      end
     end
     object TabEinstellungen: TTabSheet
       Caption = 'Einstellungen'

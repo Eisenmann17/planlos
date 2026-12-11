@@ -77,6 +77,7 @@ type
     ButtonProjekt: TButton;
     ButtonTextbaustein: TButton;
     ButtonGrafik: TButton;
+    ButtonRollen: TButton;
     ButtonBelegart: TButton;
     ButtonFensterliste: TButton;
     PanelTestdaten: TPanel;
@@ -1313,6 +1314,7 @@ end;
 
 procedure THauptfenster.FormShow(Sender: TObject);
 begin
+  ButtonRollen.Enabled := DarfRollenPflegen;
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;
