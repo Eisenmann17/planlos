@@ -329,6 +329,7 @@ type
     FHost: string;
     FPort: Integer;
     FAktiv: Boolean;
+    FHinweis: string;
     FPuffer: RawByteString;
     FPos: Integer;
     {$IFDEF MSWINDOWS}
@@ -497,22 +498,26 @@ begin
     OutDesc.ulVersion := 0;
     OutDesc.cBuffers := 1;
     OutDesc.pBuffers := @OutBuf;
-    InBuf[0].BufferType := SECBUFFER_TOKEN;
-    InBuf[0].cbBuffer := Length(Daten);
     if Daten = '' then
-      InBuf[0].pvBuffer := nil
+      Status := InitializeSecurityContextA(@FCred, @FKontext, PAnsiChar(ZielName), Flags,
+        0, 0, nil, 0, @FKontext, @OutDesc, Attr, @Ablauf)
     else
+    begin
+      InBuf[0].BufferType := SECBUFFER_TOKEN;
+      InBuf[0].cbBuffer := Length(Daten);
       InBuf[0].pvBuffer := @Daten[1];
-    InBuf[1].BufferType := SECBUFFER_EMPTY;
-    InDesc.ulVersion := 0;
-    InDesc.cBuffers := 2;
-    InDesc.pBuffers := @InBuf[0];
-    Status := InitializeSecurityContextA(@FCred, @FKontext, PAnsiChar(ZielName), Flags,
-      0, 0, @InDesc, 0, @FKontext, @OutDesc, Attr, @Ablauf);
+      InBuf[1].BufferType := SECBUFFER_EMPTY;
+      InDesc.ulVersion := 0;
+      InDesc.cBuffers := 2;
+      InDesc.pBuffers := @InBuf[0];
+      Status := InitializeSecurityContextA(@FCred, @FKontext, PAnsiChar(ZielName), Flags,
+        0, 0, @InDesc, 0, @FKontext, @OutDesc, Attr, @Ablauf);
+    end;
     if not TokenSenden(OutBuf.pvBuffer, OutBuf.cbBuffer, Fehler) then
       Exit;
     if Status = SEC_E_OK then
     begin
+      FCipher := '';
       if (InBuf[1].BufferType = SECBUFFER_EXTRA) and (InBuf[1].cbBuffer > 0) and
         (InBuf[1].pvBuffer <> nil) then
       begin
@@ -561,9 +566,11 @@ begin
       Continue;
     end;
     Fehler := SchannelFehler(Status);
+    FHinweis := Fehler;
     Exit;
   end;
   Fehler := SchannelFehler(Status);
+  FHinweis := Fehler;
 end;
 
 function TKanal.Sichern(out Fehler: string): Boolean;
@@ -670,6 +677,9 @@ begin
     if not Eingabe then
       Status := InitializeSecurityContextA(@FCred, nil, PAnsiChar(ZielName), Flags, 0, 0,
         nil, 0, @FKontext, @OutDesc, Attr, @Ablauf)
+    else if Empfangen = '' then
+      Status := InitializeSecurityContextA(@FCred, @FKontext, PAnsiChar(ZielName), Flags,
+        0, 0, nil, 0, @FKontext, @OutDesc, Attr, @Ablauf)
     else
     begin
       InBuf[0].cbBuffer := Length(Empfangen);
@@ -803,8 +813,12 @@ begin
       end;
     if Status = SEC_I_RENEGOTIATE then
     begin
+      FCipher := '';
       if not Nachverhandeln(Extra, Meldung) then
+      begin
+        FHinweis := Meldung;
         Exit(False);
+      end;
       if Daten <> '' then
       begin
         Ziel := Daten;
@@ -813,7 +827,10 @@ begin
       Continue;
     end;
     if Status <> SEC_E_OK then
+    begin
+      FHinweis := SchannelFehler(Status);
       Exit(False);
+    end;
     FCipher := Extra;
     if Daten = '' then
       Continue;
@@ -1092,8 +1109,17 @@ begin
     Desc.cBuffers := 4;
     Desc.pBuffers := @Buf[0];
     Status := EncryptMessage(@FKontext, 0, @Desc, 0);
+    if Status = SEC_I_RENEGOTIATE then
+    begin
+      if not Nachverhandeln('', FHinweis) then
+        Exit(False);
+      Status := EncryptMessage(@FKontext, 0, @Desc, 0);
+    end;
     if Status <> SEC_E_OK then
+    begin
+      FHinweis := SchannelFehler(Status);
       Exit(False);
+    end;
     Kopf := Buf[0].cbBuffer;
     DatenLaenge := Buf[1].cbBuffer;
     Ende := Buf[2].cbBuffer;
@@ -1179,12 +1205,18 @@ begin
   Result := False;
   if not Kanal.Senden(Utf8(Befehl + #13#10)) then
   begin
-    Fehler := 'Der Server ist nicht erreichbar.';
+    if Kanal.FHinweis <> '' then
+      Fehler := Kanal.FHinweis
+    else
+      Fehler := 'Der Server ist nicht erreichbar.';
     Exit;
   end;
   if not SmtpAntwort(Kanal, Code, Text) then
   begin
-    Fehler := 'Der Server antwortet nicht.';
+    if Kanal.FHinweis <> '' then
+      Fehler := Kanal.FHinweis
+    else
+      Fehler := 'Der Server antwortet nicht.';
     Exit;
   end;
   Result := True;
@@ -1234,7 +1266,10 @@ begin
   Result := False;
   if not SmtpAntwort(Kanal, Code, Text) then
   begin
-    Fehler := 'Der Server antwortet nicht.';
+    if Kanal.FHinweis <> '' then
+      Fehler := Kanal.FHinweis
+    else
+      Fehler := 'Der Server antwortet nicht.';
     Exit;
   end;
   if Code <> 220 then
