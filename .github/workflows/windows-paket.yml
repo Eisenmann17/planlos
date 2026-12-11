@@ -51,6 +51,9 @@ jobs:
           Copy-Item "sqlite-dll\sqlite3.dll" (Join-Path $exe.DirectoryName "sqlite3.dll") -Force
           & $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw "Die Schema-Prüfung ist fehlgeschlagen." }
+          fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/menge_pruefen.exe" "src/menge_pruefen.lpr"
+          & "bin\menge_pruefen.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Die Mengen-Prüfung ist fehlgeschlagen." }
 
       - name: Spalt prüfen
         shell: pwsh
