@@ -20,6 +20,7 @@ uses
   {$ENDIF}
   Interfaces, // zieht das LCL-Widgetset (Fenster) herein
   Forms, SysUtils,
+  udialog,
   uhaupt, uanmeldung, ubenutzer, urechnerfenster, udatumfenster, ufenster;
 
 var
