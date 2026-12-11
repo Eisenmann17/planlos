@@ -76,7 +76,6 @@ type
     ButtonStuecklisten: TButton;
     ButtonProjekt: TButton;
     ButtonTextbaustein: TButton;
-    ButtonBriefkopf: TButton;
     ButtonGrafik: TButton;
     ButtonBelegart: TButton;
     ButtonFensterliste: TButton;
@@ -115,7 +114,6 @@ type
     MenuStuecklisten: TMenuItem;
     MenuProjektStamm: TMenuItem;
     MenuTextbaustein: TMenuItem;
-    MenuBriefkopf: TMenuItem;
     MenuGrafik: TMenuItem;
     MenuRollen: TMenuItem;
     MenuBelege: TMenuItem;
@@ -155,7 +153,6 @@ type
     procedure MenueStuecklisten(Sender: TObject);
     procedure MenueProjektStamm(Sender: TObject);
     procedure MenueTextbaustein(Sender: TObject);
-    procedure MenueBriefkopf(Sender: TObject);
     procedure MenueGrafik(Sender: TObject);
     procedure MenueBelegart(Sender: TObject);
     procedure MenueFensterliste(Sender: TObject);
@@ -232,7 +229,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubeleg, ubelegfenster, ubenutzer, utestdaten, ubriefkopffenster, ugrafikfenster,
+  ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
   urollenfenster;
 
@@ -1204,11 +1201,6 @@ end;
 procedure THauptfenster.MenueTextbaustein(Sender: TObject);
 begin
   AdressSucheZeigen('textbaustein', nil, QTextbausteinHaupt, BelegartHaupt);
-end;
-
-procedure THauptfenster.MenueBriefkopf(Sender: TObject);
-begin
-  BriefkopfFensterZeigen;
 end;
 
 procedure THauptfenster.MenueGrafik(Sender: TObject);
