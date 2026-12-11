@@ -14,7 +14,29 @@ uses
   Classes, SysUtils,
   udatenbank, umaske, ubeleg, ubenutzer, uartikel, unachschlage, uprojekt,
   utextbaustein, udruck, umodulart, urechner, udatum,   udrucklayout, utestdaten,
+  ubelegarttausch,
   ufensterdaten, ugrafik, ustueckliste, ueinstellung, FPImage, FPWritePNG;
+
+var
+  ImportModus: TBelegartWahl;
+
+function ImportWahl(const Zusammenfassung, Bezeichnung, Kuerzel: string;
+  Konflikt: Boolean; var NeuerName, NeuesKuerzel: string): TBelegartWahl;
+begin
+  if not Konflikt then
+  begin
+    if (Pos(Bezeichnung, Zusammenfassung) = 0) or (Pos(Kuerzel, Zusammenfassung) = 0) then
+      ImportModus := bwAbbrechen;
+    Result := bwNeu;
+    Exit;
+  end;
+  Result := ImportModus;
+  if Result = bwKopie then
+  begin
+    NeuerName := Bezeichnung + ' Kopie';
+    NeuesKuerzel := Kuerzel + 'x';
+  end;
+end;
 
 function WinBytes(const Text: string): RawByteString;
 var
@@ -165,8 +187,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 28 then
-        Fehlschlag('Das Schema soll auf Version 26 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 29 then
+        Fehlschlag('Das Schema soll auf Version 29 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
         Fehlschlag('Die Positionstext-Zeile soll mit 3 Zeilen beginnen.');
@@ -1093,7 +1115,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 28 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 29 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -1118,6 +1140,103 @@ begin
       if DB.Ganzzahl('SELECT COUNT(*) FROM schema_info') < 1 then
         Fehlschlag('schema_info fehlt.');
     end;
+    ImportModus := bwNeu;
+    if not BelegartZusammenfassung('belegarten/eingangsrechnung.planlos-belegart',
+      Name, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
+    if (Pos('Eingangsrechnung', Name) = 0) or (Pos('eingangsrechnung', Name) = 0) then
+      Fehlschlag('Die Übersicht der Eingangsrechnung ist unvollständig.');
+    if not BelegartImportieren('belegarten/eingangsrechnung.planlos-belegart',
+      @ImportWahl, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
+    if not BelegartImportieren('belegarten/wareneingang.planlos-belegart',
+      @ImportWahl, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
+    if DB.Skalar('SELECT nummernkreis FROM modulart WHERE kuerzel = ''eingangsrechnung''') <> 'ER-' then
+      Fehlschlag('Die Eingangsrechnung hat den falschen Nummernkreis.');
+    if DB.Skalar('SELECT nummernkreis FROM modulart WHERE kuerzel = ''wareneingang''') <> 'WE-' then
+      Fehlschlag('Der Wareneingang hat den falschen Nummernkreis.');
+    if DB.Skalar('SELECT empfaenger_maske FROM modulart WHERE kuerzel = ''eingangsrechnung''') <> 'lieferant' then
+      Fehlschlag('Die Eingangsrechnung soll Lieferanten ansprechen.');
+    if DB.Skalar('SELECT fremd_nr_text FROM modulart WHERE kuerzel = ''eingangsrechnung''') <>
+      'Rechnungs-Nr. des Lieferanten' then
+      Fehlschlag('Die Beschriftung der Lieferantenrechnung fehlt.');
+    if DB.Skalar('SELECT fremd_datum_text FROM modulart WHERE kuerzel = ''wareneingang''') <>
+      'Lieferdatum' then
+      Fehlschlag('Die Beschriftung des Wareneingangs fehlt.');
+    if DB.Ganzzahl('SELECT fremdbeleg_an FROM modulart WHERE kuerzel = ''wareneingang''') <> 1 then
+      Fehlschlag('Der Wareneingang soll Fremdbeleg-Nr. und Datum anzeigen.');
+    if DB.Ganzzahl('SELECT fremd_druck FROM modulart WHERE kuerzel = ''eingangsrechnung''') <> 0 then
+      Fehlschlag('Fremdbeleg soll im Druck aus bleiben.');
+    if DB.Ganzzahl('SELECT nummer_naechste FROM modulart WHERE kuerzel = ''eingangsrechnung''') <> 1 then
+      Fehlschlag('Eine neue Belegart soll bei Nummer 1 beginnen.');
+    if DB.Skalar('SELECT uuid FROM modulart WHERE kuerzel = ''eingangsrechnung''') <>
+      '6f0e2b14-9c3a-4d77-a1e8-0b5c7d9e1a01' then
+      Fehlschlag('Die Eingangsrechnung behält ihre Kennung nicht.');
+    if DB.Ganzzahl(
+      'SELECT loeschen FROM rollenrecht t JOIN rolle r ON r.id = t.rolle_id ' +
+      'WHERE r.bezeichnung = ''Einkäufer'' AND t.zielart = ''beleg'' AND t.ziel = ''eingangsrechnung''') <> 0 then
+      Fehlschlag('Der Einkäufer darf die Eingangsrechnung nicht löschen.');
+    if DB.Ganzzahl(
+      'SELECT sehen FROM rollenrecht t JOIN rolle r ON r.id = t.rolle_id ' +
+      'WHERE r.bezeichnung = ''DBAdmin'' AND t.zielart = ''beleg'' AND t.ziel = ''wareneingang''') <> 1 then
+      Fehlschlag('DBAdmin soll den Wareneingang sehen.');
+    if DB.Ganzzahl('SELECT COUNT(*) FROM rolle WHERE bezeichnung = ''Einkäufer''') <> 1 then
+      Fehlschlag('Die Rolle Einkäufer wurde doppelt angelegt.');
+    DB.Ausfuehren(
+      'UPDATE modulart SET nummer_naechste = 9 WHERE kuerzel = ''eingangsrechnung''', nil);
+    ImportModus := bwErsetzen;
+    if not BelegartImportieren('belegarten/eingangsrechnung.planlos-belegart',
+      @ImportWahl, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
+    if DB.Ganzzahl('SELECT nummer_naechste FROM modulart WHERE kuerzel = ''eingangsrechnung''') <> 9 then
+      Fehlschlag('Beim Ersetzen soll die nächste Nummer bleiben.');
+    if DB.Ganzzahl('SELECT COUNT(*) FROM modulart WHERE uuid = ''6f0e2b14-9c3a-4d77-a1e8-0b5c7d9e1a01''') <> 1 then
+      Fehlschlag('Die ersetzte Belegart ist nicht mehr eindeutig.');
+    Eltern := DB.Skalar('SELECT uuid FROM modulart WHERE kuerzel = ''angebot''');
+    if Length(Eltern) < 30 then
+      Fehlschlag('Bestehende Belegarten haben keine Kennung.');
+    Id1 := IntToStr(BelegartEinstellungKopieren(
+      DB.Ganzzahl('SELECT id FROM modulart WHERE kuerzel = ''angebot'''), FolgeFehler));
+    if Id1 = '0' then
+      Fehlschlag(FolgeFehler);
+    if DB.Skalar('SELECT uuid FROM modulart WHERE id = ' + Id1) = Eltern then
+      Fehlschlag('Eine kopierte Belegart braucht eine neue Kennung.');
+    DB.Ausfuehren(
+      'INSERT INTO beleg (modulart_id, nummer, bezeichnung, kopftext, fremd_nr, uuid, angelegt, geaendert) ' +
+      'SELECT id, ''GEHEIM-77'', ''GEHEIM-MARKER-77'', ''GEHEIM-MARKER-77'', ''GEHEIM-77'', ' +
+      '''geheim-beleg-uuid'', ''2026-01-01T00:00:00'', ''2026-01-01T00:00:00'' ' +
+      'FROM modulart WHERE kuerzel = ''angebot''', nil);
+    Name := GetTempDir + 'planlos-belegart-export.json';
+    if not BelegartExportieren(DB.Ganzzahl('SELECT id FROM modulart WHERE kuerzel = ''angebot'''),
+      Name, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
+    Inhalt := '';
+    with TFileStream.Create(Name, fmOpenRead) do
+    try
+      SetLength(Inhalt, Size);
+      if Size > 0 then
+        ReadBuffer(Inhalt[1], Size);
+    finally
+      Free;
+    end;
+    if (Pos('passwort', LowerCase(Inhalt)) > 0) or
+       (Pos('GEHEIM-MARKER-77', Inhalt) > 0) or
+       (Pos('geheim-beleg-uuid', Inhalt) > 0) or
+       (Pos('Meier', Inhalt) > 0) or
+       (Pos('Hauptstraße', Inhalt) > 0) then
+      Fehlschlag('Der Export enthält Daten, die nicht zur Belegart gehören.');
+    Hash := DB.Skalar('SELECT passwort_hash FROM benutzer WHERE name = ''Admin''');
+    if (Hash <> '') and (Pos(Hash, Inhalt) > 0) then
+      Fehlschlag('Der Export enthält ein Passwort.');
+    Salz := DB.Skalar('SELECT passwort_salz FROM benutzer WHERE name = ''Admin''');
+    if (Length(Salz) > 4) and (Pos(Salz, Inhalt) > 0) then
+      Fehlschlag('Der Export enthält ein Passwort.');
+    if Pos('6f0e2b14-9c3a-4d77-a1e8-0b5c7d9e1a01', Inhalt) > 0 then
+      Fehlschlag('Der Export der Angebotsart enthält eine fremde Kennung.');
+    if DB.Skalar(
+      'SELECT uuid FROM beleg WHERE nummer = ''GEHEIM-77''') = '' then
+      Fehlschlag('Der Beleg hat keine Kennung.');
     WriteLn(DB.Bericht);
     WriteLn('OK');
   finally

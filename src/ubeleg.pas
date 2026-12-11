@@ -56,6 +56,10 @@ type
     Speichern: Boolean;
     Ausgabe: Boolean;
     ArtikelUeberschrift: string;
+    FremdAn: Boolean;
+    FremdDruck: Boolean;
+    FremdNrText: string;
+    FremdDatumText: string;
   end;
 
   TBelegPosition = record
@@ -103,6 +107,10 @@ type
     LogoGrafikId: Int64;
     LogoLinksMm: Integer;
     LogoObenMm: Integer;
+    Uuid: string;
+    FremdNr: string;
+    FremdDatum: string;
+    FremdInstallation: string;
   end;
 
   TMwstGruppe = record
@@ -662,6 +670,10 @@ begin
   Art.Ausgabe := True;
   Art.BriefAn := True;
   Art.ArtikelUeberschrift := '';
+  Art.FremdAn := False;
+  Art.FremdDruck := False;
+  Art.FremdNrText := 'Fremdbeleg-Nr.';
+  Art.FremdDatumText := 'Fremdbeleg-Datum';
   if not Bereit then
     Exit;
   Parameter := TStringList.Create;
@@ -677,7 +689,7 @@ begin
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
       'kopftext_an, fusstext_an, mwst_satz, datensatz_suchen, datensatz_speichern, ' +
       'datensatz_ausgabe, artikel_ueberschrift, textzeilen, fenster_logo_an, ' +
-      'fenster_brief_an ' +
+      'fenster_brief_an, fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text ' +
       'FROM modulart WHERE kuerzel = :kuerzel', Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -720,6 +732,12 @@ begin
     Art.Speichern := Wahr(Zeile.Values['datensatz_speichern']);
     Art.Ausgabe := Wahr(Zeile.Values['datensatz_ausgabe']);
     Art.ArtikelUeberschrift := Zeile.Values['artikel_ueberschrift'];
+    Art.FremdAn := Wahr(Zeile.Values['fremdbeleg_an']);
+    Art.FremdDruck := Wahr(Zeile.Values['fremd_druck']);
+    if Zeile.Values['fremd_nr_text'] <> '' then
+      Art.FremdNrText := Zeile.Values['fremd_nr_text'];
+    if Zeile.Values['fremd_datum_text'] <> '' then
+      Art.FremdDatumText := Zeile.Values['fremd_datum_text'];
     Art.Textzeilen := StrToIntDef(Zeile.Values['textzeilen'], 3);
     if Art.Textzeilen < 1 then
       Art.Textzeilen := 3;
@@ -1002,6 +1020,9 @@ begin
     Parameter.Values['notiz'] := Kopf.Notiz;
     Parameter.Values['gruppe'] := Kopf.Gruppierung;
     Parameter.Values['zeichen'] := Kopf.IhrZeichen;
+    Parameter.Values['fremd_nr'] := Kopf.FremdNr;
+    Parameter.Values['fremd_datum'] := Kopf.FremdDatum;
+    Parameter.Values['fremd_inst'] := Kopf.FremdInstallation;
     if Kopf.BriefkopfId > 0 then
       Parameter.Values['brief'] := IntToStr(Kopf.BriefkopfId)
     else
@@ -1043,17 +1064,19 @@ begin
       else
         Parameter.Values['bezug'] := IntToStr(Kopf.BezugId);
       Parameter.Values['erfasst'] := Kopf.Erfasst + Copy(Jetzt, 11, 20);
+      Parameter.Values['uuid'] := NeueUuid;
       PlanlosDB.Ausfuehren(
         'INSERT INTO beleg (modulart_id, nummer, adresse_id, bezeichnung, kopftext, ' +
         'fusstext, notiz, bezug_beleg_id, mwst_rechnen, bearbeiter_id, gruppierung, ' +
         'projekt_stamm_id, kopf_baustein_id, fuss_baustein_id, adresse_text, ihr_zeichen, ' +
         'briefkopf_id, briefkopf_an, logo_grafik_id, logo_links_mm, logo_oben_mm, ' +
-        'angelegt, geaendert) VALUES (:art, :nummer, ' +
+        'uuid, fremd_nr, fremd_datum, fremd_installation, angelegt, geaendert) VALUES (:art, :nummer, ' +
         'NULLIF(:adresse, ''0''), :bezeichnung, :kopf, :fuss, :notiz, NULLIF(:bezug, ''''), ' +
         ':mwst, NULLIF(:bearbeiter, ''''), :gruppe, NULLIF(:projekt, ''0''), ' +
         'NULLIF(:kopf_id, ''0''), NULLIF(:fuss_id, ''0''), :adresse_text, :zeichen, ' +
         'NULLIF(:brief, ''0''), :briefan, NULLIF(:logo, ''0''), NULLIF(:logox, ''''), ' +
-        'NULLIF(:logoy, ''''), :erfasst, :jetzt)', Parameter);
+        'NULLIF(:logoy, ''''), :uuid, :fremd_nr, :fremd_datum, :fremd_inst, :erfasst, :jetzt)',
+        Parameter);
       Kopf.Id := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
     end
     else
@@ -1067,7 +1090,8 @@ begin
         'kopf_baustein_id = NULLIF(:kopf_id, ''0''), fuss_baustein_id = NULLIF(:fuss_id, ''0''), ' +
         'briefkopf_id = NULLIF(:brief, ''0''), briefkopf_an = :briefan, ' +
         'logo_grafik_id = NULLIF(:logo, ''0''), logo_links_mm = NULLIF(:logox, ''''), ' +
-        'logo_oben_mm = NULLIF(:logoy, '''') ' +
+        'logo_oben_mm = NULLIF(:logoy, ''''), fremd_nr = :fremd_nr, ' +
+        'fremd_datum = :fremd_datum, fremd_installation = :fremd_inst ' +
         'WHERE id = :id AND modulart_id = :art', Parameter) < 1 then
       begin
         Fehler := 'Der Beleg gehört nicht zu dieser Belegart.';
@@ -1179,6 +1203,10 @@ begin
   Kopf.BriefkopfAn := True;
   Kopf.LogoLinksMm := -1;
   Kopf.LogoObenMm := -1;
+  Kopf.Uuid := '';
+  Kopf.FremdNr := '';
+  Kopf.FremdDatum := '';
+  Kopf.FremdInstallation := '';
   SetLength(Positionen, 0);
   if not Bereit then
     Exit;
@@ -1195,7 +1223,8 @@ begin
       'b.mwst_rechnen, v.nummer AS bezugnummer, b.adresse_text, b.gruppierung, ' +
       'b.projekt_stamm_id, b.kopf_baustein_id, b.fuss_baustein_id, b.ihr_zeichen, ' +
       'b.bearbeiter_id, b.angelegt, b.briefkopf_id, b.briefkopf_an, b.logo_grafik_id, ' +
-      'b.logo_links_mm, b.logo_oben_mm ' +
+      'b.logo_links_mm, b.logo_oben_mm, b.uuid, b.fremd_nr, b.fremd_datum, ' +
+      'b.fremd_installation ' +
       'FROM beleg b JOIN modulart m ON m.id = b.modulart_id ' +
       'LEFT JOIN beleg v ON v.id = b.bezug_beleg_id WHERE b.id = :id',
       Parameter, Zeile);
@@ -1231,6 +1260,10 @@ begin
       Kopf.LogoObenMm := -1
     else
       Kopf.LogoObenMm := StrToIntDef(Zeile.Values['logo_oben_mm'], -1);
+    Kopf.Uuid := Zeile.Values['uuid'];
+    Kopf.FremdNr := Zeile.Values['fremd_nr'];
+    Kopf.FremdDatum := Zeile.Values['fremd_datum'];
+    Kopf.FremdInstallation := Zeile.Values['fremd_installation'];
     PlanlosDB.AlleZeilen(
       'SELECT id, position_nr, artikel_id, positionstext, menge_milli, einheit, ' +
       'einzelpreis_cent, mwst_satz, gruppe, artikelname, ek_cent, einheit_ek, ' +
@@ -1440,7 +1473,8 @@ begin
     Result := StrToIntDef(Trim(PlanlosDB.SkalarMit(
       'SELECT COUNT(*) FROM beleg b LEFT JOIN adresse a ON a.id = b.adresse_id ' +
       'WHERE b.modulart_id = :art AND (:leer = ''1'' OR b.nummer LIKE :muster OR ' +
-      'b.bezeichnung LIKE :muster OR a.firma LIKE :muster OR a.nachname LIKE :muster)',
+      'b.bezeichnung LIKE :muster OR a.firma LIKE :muster OR a.nachname LIKE :muster OR ' +
+      'b.fremd_nr LIKE :muster OR b.fremd_datum LIKE :muster)',
       Parameter)), 0);
   finally
     Parameter.Free;
@@ -1466,6 +1500,11 @@ begin
   Spalten.Add('Brutto');
   if not BelegartLaden(Kuerzel, Art) then
     Exit;
+  if Art.FremdAn then
+  begin
+    Spalten.Add(Art.FremdNrText);
+    Spalten.Add(Art.FremdDatumText);
+  end;
   Parameter := TStringList.Create;
   Ids := TStringList.Create;
   IdSpalten := TStringList.Create;
@@ -1481,7 +1520,8 @@ begin
     PlanlosDB.AlleZeilen(
       'SELECT b.id FROM beleg b LEFT JOIN adresse a ON a.id = b.adresse_id ' +
       'WHERE b.modulart_id = :art AND (:leer = ''1'' OR b.nummer LIKE :muster OR ' +
-      'b.bezeichnung LIKE :muster OR a.firma LIKE :muster OR a.nachname LIKE :muster) ' +
+      'b.bezeichnung LIKE :muster OR a.firma LIKE :muster OR a.nachname LIKE :muster OR ' +
+      'b.fremd_nr LIKE :muster OR b.fremd_datum LIKE :muster) ' +
       'ORDER BY b.id DESC', Parameter, IdSpalten, Ids);
     for i := 0 to Ids.Count - 1 do
     begin
@@ -1491,6 +1531,8 @@ begin
       Zeile := IntToStr(Kopf.Id) + #9 + Kopf.Nummer + #9 +
         AdressKurzname(Kopf.AdresseId) + #9 + Kopf.Bezeichnung + #9 +
         CentAlsText(Summe.BruttoCent);
+      if Art.FremdAn then
+        Zeile := Zeile + #9 + Kopf.FremdNr + #9 + Kopf.FremdDatum;
       Zeilen.Add(Zeile);
     end;
   finally

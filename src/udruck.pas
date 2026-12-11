@@ -474,6 +474,8 @@ var
   RestText, Stueck: string;
   Summe: TBelegSumme;
   SpaltenX: array of Single;
+  DruckArt: TBelegart;
+  FremdGezeichnet: Boolean;
 
   function VonUnten(VonOben: Single): Single;
   begin
@@ -760,6 +762,29 @@ begin
       s := FeldBei(b, 'ihr_zeichen');
       if s >= 0 then
         TextAn(Layout.Bereiche[b].Felder[s], Kopf.IhrZeichen);
+      if BelegartLaden(Kopf.Modulart, DruckArt) and DruckArt.FremdDruck then
+      begin
+        FremdGezeichnet := False;
+        if b >= 0 then
+          for s := 0 to High(Layout.Bereiche[b].Felder) do
+          begin
+            if Layout.Bereiche[b].Felder[s].Quelle = 'beleg.fremd_nr' then
+            begin
+              TextAn(Layout.Bereiche[b].Felder[s], Kopf.FremdNr);
+              FremdGezeichnet := True;
+            end
+            else if Layout.Bereiche[b].Felder[s].Quelle = 'beleg.fremd_datum' then
+            begin
+              TextAn(Layout.Bereiche[b].Felder[s], DatumDeutsch(Kopf.FremdDatum));
+              FremdGezeichnet := True;
+            end;
+          end;
+        if not FremdGezeichnet then
+        begin
+          Text(125, 71, 10, DruckArt.FremdNrText + ' ' + Kopf.FremdNr, False);
+          Text(125, 76, 10, DruckArt.FremdDatumText + ' ' + DatumDeutsch(Kopf.FremdDatum), False);
+        end;
+      end;
       b := BereichBei('kopftext');
       if (b >= 0) and Layout.Bereiche[b].Sichtbar then
         Oben := Layout.Bereiche[b].YMm
@@ -948,6 +973,7 @@ var
   Rest, Zeile, Hinweis: string;
   Summe: TBelegSumme;
   Layout: TDruckLayout;
+  DruckArt: TBelegart;
 
   function VonUnten(VonOben: Single): Single;
   begin
@@ -1094,6 +1120,13 @@ begin
       begin
         Oben := Oben + 5;
         Text(125, Oben, 10, 'Ihr Zeichen ' + Kopf.IhrZeichen, False);
+      end;
+      if BelegartLaden(Kopf.Modulart, DruckArt) and DruckArt.FremdDruck then
+      begin
+        Oben := Oben + 5;
+        Text(125, Oben, 10, DruckArt.FremdNrText + ' ' + Kopf.FremdNr, False);
+        Oben := Oben + 5;
+        Text(125, Oben, 10, DruckArt.FremdDatumText + ' ' + DatumDeutsch(Kopf.FremdDatum), False);
       end;
       Oben := Vorlage.TextObenMm - 8;
       Text(Links, Oben, 14, Trim(ArtName + ' ' + Kopf.Nummer), True);

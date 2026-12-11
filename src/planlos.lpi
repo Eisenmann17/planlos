@@ -260,6 +260,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ueinstellfenster"/>
       </Unit44>
+      <Unit45>
+        <Filename Value="ubelegarttausch.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ubelegarttausch"/>
+      </Unit45>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

@@ -29,6 +29,10 @@ type
     EditBearbeiter: TEdit;
     LabelZeichen: TLabel;
     EditZeichen: TEdit;
+    LabelFremdNr: TLabel;
+    EditFremdNr: TEdit;
+    LabelFremdDatum: TLabel;
+    EditFremdDatum: TEdit;
     PanelIntern: TPanel;
     LabelIntern: TLabel;
     LabelProjekt: TLabel;
@@ -88,6 +92,7 @@ type
     procedure KopftextSuchen(Sender: TObject);
     procedure FusstextSuchen(Sender: TObject);
     procedure DatumHeute(Sender: TObject);
+    procedure FremdDatumHeute(Sender: TObject);
     procedure BearbeiterSuchen(Sender: TObject);
     procedure ProjektSuchen(Sender: TObject);
     procedure AdresseSuchen(Sender: TObject);
@@ -923,7 +928,12 @@ begin
   end;
   PanelKopf.Visible := FArt.Kopf;
   if FArt.Kopf then
-    PanelKopf.Height := BereichHoehe('kopf', FKopfOffen);
+  begin
+    Hoch := BereichHoehe('kopf', FKopfOffen);
+    if FKopfOffen and FArt.FremdAn then
+      Hoch := Hoch + 28;
+    PanelKopf.Height := Hoch;
+  end;
   LabelKopf.Caption := Pfeil(FKopfOffen) + 'Kopf';
   PanelIntern.Visible := FArt.Intern;
   if FArt.Intern then
@@ -977,6 +987,17 @@ begin
   EditBearbeiter.Visible := KopfAuf and FArt.ZeigeBearbeiter;
   LabelZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
   EditZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
+  if LabelFremdNr <> nil then
+  begin
+    LabelFremdNr.Visible := KopfAuf and FArt.FremdAn;
+    EditFremdNr.Visible := KopfAuf and FArt.FremdAn;
+    LabelFremdDatum.Visible := KopfAuf and FArt.FremdAn;
+    EditFremdDatum.Visible := KopfAuf and FArt.FremdAn;
+    if FArt.FremdNrText <> '' then
+      LabelFremdNr.Caption := FArt.FremdNrText;
+    if FArt.FremdDatumText <> '' then
+      LabelFremdDatum.Caption := FArt.FremdDatumText + ' >';
+  end;
   if PanelKi <> nil then
     PanelKi.Visible := KopfAuf;
   if KopfAuf then
@@ -1019,6 +1040,11 @@ begin
     else
       EditBearbeiter.Text := '';
     EditZeichen.Text := FKopf.IhrZeichen;
+    if EditFremdNr <> nil then
+    begin
+      EditFremdNr.Text := FKopf.FremdNr;
+      EditFremdDatum.Text := FKopf.FremdDatum;
+    end;
     if FKopf.ProjektStammId > 0 then
     begin
       if ProjektLaden(FKopf.ProjektStammId, Projekt) then
@@ -1281,6 +1307,11 @@ begin
   EditBezeichnung.ReadOnly := not Aendern;
   EditZeichen.ReadOnly := not Aendern;
   EditDatum.ReadOnly := not Aendern;
+  if EditFremdNr <> nil then
+  begin
+    EditFremdNr.ReadOnly := not Aendern;
+    EditFremdDatum.ReadOnly := not Aendern;
+  end;
   if Aendern then
     GridPos.Options := GridPos.Options + [goEditing]
   else
@@ -1861,6 +1892,11 @@ begin
   FKopf.Notiz := MemoNotiz.Text;
   FKopf.IhrZeichen := Trim(EditZeichen.Text);
   FKopf.Erfasst := Trim(EditDatum.Text);
+  if EditFremdNr <> nil then
+  begin
+    FKopf.FremdNr := Trim(EditFremdNr.Text);
+    FKopf.FremdDatum := Trim(EditFremdDatum.Text);
+  end;
   if FKopf.Gruppierung = '' then
     FKopf.Gruppierung := Trim(EditGruppe.Text);
 end;
@@ -2029,6 +2065,14 @@ begin
   EditDatum.Text := FKopf.Erfasst;
 end;
 
+procedure TBelegfenster.FremdDatumHeute(Sender: TObject);
+begin
+  if not ZeileNeu then
+    Exit;
+  FKopf.FremdDatum := FormatDateTime('yyyy-mm-dd', Now);
+  EditFremdDatum.Text := FKopf.FremdDatum;
+end;
+
 procedure TBelegfenster.Suchen;
 var
   Ziel: TWinControl;
@@ -2044,6 +2088,8 @@ begin
     BearbeiterSuchen(nil)
   else if Ziel = EditDatum then
     DatumHeute(nil)
+  else if Ziel = EditFremdDatum then
+    FremdDatumHeute(nil)
   else if Ziel = MemoKopf then
     KopftextSuchen(nil)
   else if Ziel = MemoFuss then

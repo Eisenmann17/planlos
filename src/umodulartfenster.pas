@@ -74,6 +74,12 @@ type
     CheckZeichen: TCheckBox;
     CheckKopftext: TCheckBox;
     CheckFusstext: TCheckBox;
+    CheckFremd: TCheckBox;
+    LabelFremdNr: TLabel;
+    EditFremdNr: TEdit;
+    LabelFremdDatum: TLabel;
+    EditFremdDatum: TEdit;
+    CheckFremdDruck: TCheckBox;
     LabelZeichen: TLabel;
     EditZeichen: TEdit;
     LabelUeberschrift: TLabel;
@@ -326,6 +332,10 @@ begin
   CheckZeichen.Checked := Art.ZeigeZeichen;
   CheckKopftext.Checked := Art.ZeigeKopftext;
   CheckFusstext.Checked := Art.ZeigeFusstext;
+  CheckFremd.Checked := Art.FremdAn;
+  EditFremdNr.Text := Art.FremdNrText;
+  EditFremdDatum.Text := Art.FremdDatumText;
+  CheckFremdDruck.Checked := Art.FremdDruck;
   EditZeichen.Text := Art.ZeichenText;
   EditUeberschrift.Text := Art.ArtikelUeberschrift;
   CheckMwst.Checked := Art.Mwst;
@@ -390,6 +400,10 @@ begin
   Art.ZeigeZeichen := CheckZeichen.Checked;
   Art.ZeigeKopftext := CheckKopftext.Checked;
   Art.ZeigeFusstext := CheckFusstext.Checked;
+  Art.FremdAn := CheckFremd.Checked;
+  Art.FremdDruck := CheckFremdDruck.Checked;
+  Art.FremdNrText := Trim(EditFremdNr.Text);
+  Art.FremdDatumText := Trim(EditFremdDatum.Text);
   Art.ZeichenText := Trim(EditZeichen.Text);
   Art.ArtikelUeberschrift := Trim(EditUeberschrift.Text);
   Art.Mwst := CheckMwst.Checked;
@@ -444,6 +458,8 @@ begin
     Art.Suchen := True;
     Art.Speichern := True;
     Art.Ausgabe := True;
+    Art.FremdNrText := 'Fremdbeleg-Nr.';
+    Art.FremdDatumText := 'Fremdbeleg-Datum';
     Art.Mwst := True;
     Art.MwstSatz := 19;
     if Length(FVorlagen) > 1 then

@@ -64,6 +64,11 @@ type
     MwstSatz: Integer;
     DruckvorlageId: Int64;
     Brief: TBriefkopf;
+    Uuid: string;
+    FremdAn: Boolean;
+    FremdDruck: Boolean;
+    FremdNrText: string;
+    FremdDatumText: string;
   end;
 
 function BelegartEinstellungLaden(Id: Int64; out Art: TBelegartEinstellung): Boolean;
@@ -168,6 +173,20 @@ begin
   Parameter.Values['z2x'] := IntToStr(Art.Brief.Zug2.X);
   Parameter.Values['z2y'] := IntToStr(Art.Brief.Zug2.Y);
   Parameter.Values['z2s'] := Art.Brief.Zug2.Schrift;
+  Parameter.Values['fremd_an'] := Bit(Art.FremdAn);
+  Parameter.Values['fremd_druck'] := Bit(Art.FremdDruck);
+  if Trim(Art.FremdNrText) = '' then
+    Parameter.Values['fremd_nr'] := 'Fremdbeleg-Nr.'
+  else
+    Parameter.Values['fremd_nr'] := Art.FremdNrText;
+  if Trim(Art.FremdDatumText) = '' then
+    Parameter.Values['fremd_dat'] := 'Fremdbeleg-Datum'
+  else
+    Parameter.Values['fremd_dat'] := Art.FremdDatumText;
+  if Art.Uuid = '' then
+    Parameter.Values['uuid'] := NeueUuid
+  else
+    Parameter.Values['uuid'] := Art.Uuid;
 end;
 
 procedure BriefAusZeile(Zeile: TStrings; out Brief: TBriefkopf);
@@ -212,7 +231,8 @@ begin
       'datensatz_loeschen, datensatz_suchen, datensatz_speichern, datensatz_ausgabe, ' +
       'mwst, mwst_satz, druckvorlage_id, textzeilen, fenster_logo_an, ' +
       'brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, brief_z1_y, ' +
-      'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift ' +
+      'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift, uuid, ' +
+      'fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text ' +
       'FROM modulart WHERE id = :id',
       Parameter, Zeile);
     if Zeile.Values['id'] = '' then
@@ -268,6 +288,15 @@ begin
       Art.Textzeilen := 3;
     Art.LogoAn := Wahr(Zeile.Values['fenster_logo_an']);
     BriefAusZeile(Zeile, Art.Brief);
+    Art.Uuid := Zeile.Values['uuid'];
+    Art.FremdAn := Wahr(Zeile.Values['fremdbeleg_an']);
+    Art.FremdDruck := Wahr(Zeile.Values['fremd_druck']);
+    Art.FremdNrText := Zeile.Values['fremd_nr_text'];
+    if Art.FremdNrText = '' then
+      Art.FremdNrText := 'Fremdbeleg-Nr.';
+    Art.FremdDatumText := Zeile.Values['fremd_datum_text'];
+    if Art.FremdDatumText = '' then
+      Art.FremdDatumText := 'Fremdbeleg-Datum';
     Result := True;
   finally
     Zeile.Free;
@@ -335,7 +364,8 @@ begin
         'datensatz_suchen, datensatz_speichern, datensatz_ausgabe, mwst, mwst_satz, ' +
         'druckvorlage_id, textzeilen, fenster_logo_an, nummer_naechste, ' +
         'brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, brief_z1_y, ' +
-        'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift) ' +
+        'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift, uuid, ' +
+        'fremdbeleg_an, fremd_druck, fremd_nr_text, fremd_datum_text) ' +
         'VALUES (:kuerzel, :name, :beschreibung, ' +
         ':kreis, :maske, :beschriftung, :aktiv, :sortierung, :links, :oben, :breite, ' +
         ':hoehe, :kopf, :intern, :positionen, :summe, :fuss, :kopf_an, :intern_an, ' +
@@ -344,7 +374,7 @@ begin
         ':z_fusstext, :zeichen, :ueberschrift, :neu, :kopieren, :aendern, :loeschen, ' +
         ':suchen, :speichern, :ausgabe, :mwst, :satz, NULLIF(:vorlage, ''0''), ' +
         ':textzeilen, :logo_an, 1, NULLIF(:logo, ''0''), :logox, :logoy, :z1, :z1x, :z1y, ' +
-        ':z1s, :z2, :z2x, :z2y, :z2s)',
+        ':z1s, :z2, :z2x, :z2y, :z2s, :uuid, :fremd_an, :fremd_druck, :fremd_nr, :fremd_dat)',
         Parameter);
       Art.Id := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
     end
@@ -373,7 +403,9 @@ begin
       'textzeilen = :textzeilen, fenster_logo_an = :logo_an, ' +
       'brief_logo_id = NULLIF(:logo, ''0''), brief_logo_x = :logox, brief_logo_y = :logoy, ' +
       'brief_z1 = :z1, brief_z1_x = :z1x, brief_z1_y = :z1y, brief_z1_schrift = :z1s, ' +
-      'brief_z2 = :z2, brief_z2_x = :z2x, brief_z2_y = :z2y, brief_z2_schrift = :z2s ' +
+      'brief_z2 = :z2, brief_z2_x = :z2x, brief_z2_y = :z2y, brief_z2_schrift = :z2s, ' +
+      'fremdbeleg_an = :fremd_an, fremd_druck = :fremd_druck, fremd_nr_text = :fremd_nr, ' +
+      'fremd_datum_text = :fremd_dat ' +
       'WHERE id = :id',
       Parameter) < 1 then
     begin
@@ -439,6 +471,7 @@ begin
     Exit;
   end;
   Art.Id := 0;
+  Art.Uuid := '';
   Art.Kuerzel := Art.Kuerzel + '-kopie';
   Art.Bezeichnung := Art.Bezeichnung + ' Kopie';
   Result := BelegartEinstellungSpeichern(Art, Fehler);

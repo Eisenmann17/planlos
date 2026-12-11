@@ -446,6 +446,42 @@ object ModulartFenster: TModulartFenster
         Caption = 'Fußtext'
         TabOrder = 24
       end
+      object CheckFremd: TCheckBox
+        Left = 420
+        Height = 19
+        Top = 244
+        Width = 280
+        Caption = 'Fremdbeleg-Nr. und Datum anzeigen'
+        TabOrder = 27
+      end
+      object LabelFremdNr: TLabel
+        Left = 420
+        Height = 13
+        Top = 272
+        Width = 140
+        Caption = 'Beschriftung Nr.'
+      end
+      object EditFremdNr: TEdit
+        Left = 420
+        Height = 21
+        Top = 288
+        Width = 280
+        TabOrder = 28
+      end
+      object LabelFremdDatum: TLabel
+        Left = 420
+        Height = 13
+        Top = 316
+        Width = 140
+        Caption = 'Beschriftung Datum'
+      end
+      object EditFremdDatum: TEdit
+        Left = 420
+        Height = 21
+        Top = 332
+        Width = 280
+        TabOrder = 29
+      end
       object LabelZeichen: TLabel
         Left = 16
         Height = 13
@@ -533,6 +569,14 @@ object ModulartFenster: TModulartFenster
         Caption = 'Layout'
         OnClick = LayoutKlick
         TabOrder = 1
+      end
+      object CheckFremdDruck: TCheckBox
+        Left = 16
+        Height = 19
+        Top = 56
+        Width = 320
+        Caption = 'Fremdbeleg-Nr. und Datum drucken'
+        TabOrder = 2
       end
     end
   end
