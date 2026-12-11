@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, Grids,
-  Graphics, LCLType, LCLIntf, Menus, ubeleg, ustueckliste;
+  Graphics, LCLType, LCLIntf, Menus, ubeleg, ustueckliste, ubrief;
 
 type
   TBelegfenster = class(TForm)
@@ -83,6 +83,8 @@ type
     procedure InternKlappen(Sender: TObject);
     procedure SummeKlappen(Sender: TObject);
     procedure FussKlappen(Sender: TObject);
+    procedure BriefKlappen(Sender: TObject);
+    procedure BriefMalen(Sender: TObject);
     procedure KopftextSuchen(Sender: TObject);
     procedure FusstextSuchen(Sender: TObject);
     procedure DatumHeute(Sender: TObject);
@@ -119,6 +121,15 @@ type
     FInternOffen: Boolean;
     FSummeOffen: Boolean;
     FFussOffen: Boolean;
+    FBriefOffen: Boolean;
+    FBrief: TBriefkopf;
+    FBriefStand: string;
+    PanelBrief: TPanel;
+    LabelBrief: TLabel;
+    PaintBrief: TPaintBox;
+    FBriefBild: TPicture;
+    FBriefPixelB: Integer;
+    FBriefPixelH: Integer;
     FFuellen: Boolean;
     FInZelle: Boolean;
     FRand: TPanel;
@@ -137,6 +148,8 @@ type
     function Gewaehlt: Integer;
     procedure KlappenLesen;
     procedure Klappe(const Bereich: string);
+    procedure BriefHolen;
+    function BriefHoehe: Integer;
     procedure Anordnen;
     procedure LeisteOrdnen(Sender: TObject);
     procedure FolgeKnopfe;
@@ -193,7 +206,7 @@ implementation
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
   uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ustuecklistefenster,
-  ueinstellung;
+  ueinstellung, ugrafik, umodulart;
 
 const
   CPos = 0;
@@ -335,6 +348,29 @@ procedure TBelegfenster.FormErzeugen(Sender: TObject);
 var
   Eintrag: TMenuItem;
 begin
+  FBriefBild := TPicture.Create;
+  PanelBrief := TPanel.Create(Self);
+  PanelBrief.Parent := Self;
+  PanelBrief.Name := 'PanelBrief';
+  PanelBrief.Align := alTop;
+  PanelBrief.BevelOuter := bvNone;
+  PanelBrief.Caption := '';
+  PanelBrief.Height := 17;
+  PanelBrief.Top := 0;
+  LabelBrief := TLabel.Create(Self);
+  LabelBrief.Parent := PanelBrief;
+  LabelBrief.Align := alTop;
+  LabelBrief.AutoSize := False;
+  LabelBrief.Height := 17;
+  LabelBrief.Caption := '▾ Briefkopf';
+  LabelBrief.Font.Color := clNavy;
+  LabelBrief.Font.Style := [fsBold];
+  LabelBrief.ParentFont := False;
+  LabelBrief.OnClick := @BriefKlappen;
+  PaintBrief := TPaintBox.Create(Self);
+  PaintBrief.Parent := PanelBrief;
+  PaintBrief.OnPaint := @BriefMalen;
+  PanelKopf.Top := 20;
   FRand := TPanel.Create(Self);
   FRand.Parent := Self;
   FRand.Align := alBottom;
@@ -644,6 +680,7 @@ end;
 
 procedure TBelegfenster.KlappenLesen;
 begin
+  FBriefOffen := FArt.BriefAn;
   FKopfOffen := FArt.KopfAn;
   FInternOffen := FArt.InternAn;
   FSummeOffen := FArt.SummeAn;
@@ -654,7 +691,12 @@ procedure TBelegfenster.Klappe(const Bereich: string);
 var
   Offen: Boolean;
 begin
-  if Bereich = 'kopf' then
+  if Bereich = 'brief' then
+  begin
+    FBriefOffen := not FBriefOffen;
+    Offen := FBriefOffen;
+  end
+  else if Bereich = 'kopf' then
   begin
     if not FArt.Kopf then
       Exit;
@@ -683,7 +725,9 @@ begin
     Offen := FFussOffen;
   end;
   BelegartBereichSetzen(FArt.Id, Bereich, Offen);
-  if Bereich = 'kopf' then
+  if Bereich = 'brief' then
+    FArt.BriefAn := Offen
+  else if Bereich = 'kopf' then
     FArt.KopfAn := Offen
   else if Bereich = 'intern' then
     FArt.InternAn := Offen
@@ -714,10 +758,169 @@ begin
   Klappe('fuss');
 end;
 
+procedure TBelegfenster.BriefKlappen(Sender: TObject);
+begin
+  Klappe('brief');
+end;
+
+procedure TBelegfenster.BriefHolen;
+var
+  Art: string;
+  Daten: RawByteString;
+  Strom: TMemoryStream;
+  Grafik: TGraphic;
+begin
+  if FBriefStand = FArt.Kuerzel then
+    Exit;
+  FBriefStand := FArt.Kuerzel;
+  if not BriefkopfVonKuerzel(FArt.Kuerzel, FBrief) then
+    FBrief := Default(TBriefkopf);
+  FBriefPixelB := 0;
+  FBriefPixelH := 0;
+  if FBriefBild = nil then
+    Exit;
+  FBriefBild.Clear;
+  if (FBrief.LogoId <= 0) or not GrafikInhalt(FBrief.LogoId, Art, Daten) or
+     (Daten = '') then
+    Exit;
+  if Art = 'jpg' then
+    Grafik := TJPEGImage.Create
+  else
+    Grafik := TPortableNetworkGraphic.Create;
+  Strom := TMemoryStream.Create;
+  try
+    try
+      Strom.WriteBuffer(Daten[1], Length(Daten));
+      Strom.Position := 0;
+      Grafik.LoadFromStream(Strom);
+      FBriefBild.Assign(Grafik);
+      FBriefPixelB := FBriefBild.Width;
+      FBriefPixelH := FBriefBild.Height;
+    except
+      FBriefBild.Clear;
+    end;
+  finally
+    Grafik.Free;
+    Strom.Free;
+  end;
+end;
+
+function TBelegfenster.BriefHoehe: Integer;
+var
+  Breite: Integer;
+begin
+  if not FBriefOffen then
+    Exit(17);
+  Breite := ClientWidth - 16;
+  if Breite < 80 then
+    Breite := 80;
+  Result := 17 + 8 + Round(Breite * BriefKopfMm / BriefSeiteMm);
+end;
+
+procedure TBelegfenster.BriefMalen(Sender: TObject);
+var
+  C: TCanvas;
+  Mass: Single;
+  L, O, B, H, Pixel, Zeile, Schnitt: Integer;
+  Schriftname, Rest, Teil: string;
+  Groesse, Stil, Rot, Gruen, Blau: Integer;
+  Bmm, Hmm: Single;
+
+  procedure ZugMalen(const Zug: TSchriftzug);
+  begin
+    if Trim(Zug.Text) = '' then
+      Exit;
+    SchriftTeile(Zug.Schrift, Schriftname, Groesse, Stil, Rot, Gruen, Blau);
+    Pixel := Round(Groesse * 25.4 / 72 * Mass);
+    if Pixel < 1 then
+      Pixel := 1;
+    C.Font.Name := Schriftname;
+    C.Font.Height := -Pixel;
+    C.Font.Style := [];
+    if (Stil and 1) <> 0 then
+      C.Font.Style := C.Font.Style + [fsBold];
+    if (Stil and 2) <> 0 then
+      C.Font.Style := C.Font.Style + [fsItalic];
+    if (Stil and 4) <> 0 then
+      C.Font.Style := C.Font.Style + [fsUnderline];
+    C.Font.Color := RGBToColor(Rot, Gruen, Blau);
+    C.Brush.Style := bsClear;
+    Rest := Zug.Text;
+    Zeile := 0;
+    while Rest <> '' do
+    begin
+      Schnitt := Pos(#10, Rest);
+      if Schnitt = 0 then
+      begin
+        Teil := Rest;
+        Rest := '';
+      end
+      else
+      begin
+        Teil := Copy(Rest, 1, Schnitt - 1);
+        Delete(Rest, 1, Schnitt);
+        if (Teil <> '') and (Teil[Length(Teil)] = #13) then
+          Delete(Teil, Length(Teil), 1);
+      end;
+      if Teil <> '' then
+        C.TextOut(Round(Zug.X * Mass),
+          Round((Zug.Y + Zeile * ZeilenAbstandMm(Groesse)) * Mass), Teil);
+      Inc(Zeile);
+    end;
+  end;
+
+begin
+  if PaintBrief = nil then
+    Exit;
+  C := PaintBrief.Canvas;
+  if PaintBrief.Width <= 0 then
+    Mass := 1
+  else
+    Mass := PaintBrief.Width / BriefSeiteMm;
+  C.Brush.Color := clWhite;
+  C.Brush.Style := bsSolid;
+  C.Pen.Color := clSilver;
+  C.Rectangle(0, 0, PaintBrief.Width, PaintBrief.Height);
+  if (FBriefBild <> nil) and (FBriefBild.Width > 0) and (FBrief.LogoId > 0) then
+  begin
+    LogoMass(FBriefPixelB, FBriefPixelH, Bmm, Hmm);
+    L := Round(FBrief.LogoX * Mass);
+    O := Round(FBrief.LogoY * Mass);
+    B := Round(Bmm * Mass);
+    H := Round(Hmm * Mass);
+    if B < 1 then
+      B := 1;
+    if H < 1 then
+      H := 1;
+    C.StretchDraw(Rect(L, O, L + B, O + H), FBriefBild.Graphic);
+  end;
+  ZugMalen(FBrief.Zug1);
+  ZugMalen(FBrief.Zug2);
+end;
+
 procedure TBelegfenster.Anordnen;
 var
-  Unten, SummeH, FussH: Integer;
+  Unten, SummeH, FussH, Hoch: Integer;
 begin
+  BriefHolen;
+  if PanelBrief <> nil then
+  begin
+    PanelBrief.Visible := True;
+    PanelBrief.Align := alTop;
+    PanelBrief.Top := 0;
+    Hoch := BriefHoehe;
+    if PanelBrief.Height <> Hoch then
+      PanelBrief.Height := Hoch;
+    if LabelBrief <> nil then
+      LabelBrief.Caption := Pfeil(FBriefOffen) + 'Briefkopf';
+    if PaintBrief <> nil then
+    begin
+      PaintBrief.Visible := FBriefOffen;
+      if FBriefOffen then
+        PaintBrief.SetBounds(8, 21, PanelBrief.ClientWidth - 16, PanelBrief.Height - 29);
+    end;
+    PanelKopf.Top := PanelBrief.Height + 1;
+  end;
   PanelKopf.Visible := FArt.Kopf;
   if FArt.Kopf then
     PanelKopf.Height := BereichHoehe('kopf', FKopfOffen);
@@ -1221,6 +1424,7 @@ end;
 procedure TBelegfenster.FormZerstoeren(Sender: TObject);
 begin
   Application.RemoveAsyncCalls(Self);
+  FreeAndNil(FBriefBild);
 end;
 
 procedure BelegNeu(Formular: TCustomForm);
@@ -1233,6 +1437,7 @@ begin
   Fenster := TBelegfenster(Formular);
   if BelegartLaden(Fenster.FArt.Kuerzel, Art) then
     Fenster.FArt := Art;
+  Fenster.FBriefStand := '';
   Fenster.Anordnen;
   Fenster.Knoepfe;
   Fenster.LageSetzen;
@@ -1248,6 +1453,7 @@ begin
   LageSetzen;
   Application.QueueAsyncCall(@LageNachziehen, 0);
   KlappenLesen;
+  FBriefStand := '';
   FelderFuellen;
   Gitter;
   Anordnen;
@@ -1262,6 +1468,8 @@ procedure TBelegfenster.FormGeaendert(Sender: TObject);
 begin
   if FRand <> nil then
     LeisteOrdnen(nil);
+  if (PanelBrief <> nil) and FBriefOffen then
+    Anordnen;
 end;
 
 procedure TBelegfenster.ZeileAnlegen;

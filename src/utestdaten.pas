@@ -312,6 +312,18 @@ begin
   end;
 end;
 
+function StueckgruppeAn(const Name: string; out Fehler: string): Boolean;
+var
+  Gruppe: TStueckGruppe;
+begin
+  Gruppe := Default(TStueckGruppe);
+  Gruppe.Bezeichnung := Name;
+  Gruppe.GewichtSumme := True;
+  Gruppe.StundenSumme := True;
+  Gruppe.ZeilenDruck := True;
+  Result := StueckgruppeSpeichern(Gruppe, Fehler) > 0;
+end;
+
 function NachschlageAn(const Art, Name: string; out Fehler: string): Boolean;
 begin
   Result := NachschlageSpeichern(Art, 0, Name, Fehler) > 0;
@@ -549,10 +561,15 @@ begin
     begin
       Fehler := '';
       if (Saetze[i].Art = 'gruppierung') or (Saetze[i].Art = 'einheit') or
-         (Saetze[i].Art = 'kategorie') or (Saetze[i].Art = 'stuecklistengruppe') then
+         (Saetze[i].Art = 'kategorie') then
       begin
         if not NachschlageAn(Saetze[i].Art, Feld(Saetze[i].Werte, 'bezeichnung'),
           Fehler) then
+          Exit;
+      end
+      else if Saetze[i].Art = 'stuecklistengruppe' then
+      begin
+        if not StueckgruppeAn(Feld(Saetze[i].Werte, 'bezeichnung'), Fehler) then
           Exit;
       end
       else if (Saetze[i].Art = 'kunde') or (Saetze[i].Art = 'lieferant') or

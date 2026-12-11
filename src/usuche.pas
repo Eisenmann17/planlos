@@ -107,6 +107,7 @@ implementation
 
 uses
   ubenutzer, uartikel, uartikelfenster, uartikelgruppe, unachschlage,
+  ustueckgruppe, ustueckliste,
   unachschlagefenster, uprojekt, uprojektfenster, utextbaustein,
   utextbausteinfenster, umodulart, umodulartfenster, udatenbank, ufenster,
   ufensterdaten, ueinstellung, ueinstellfenster;
@@ -1201,6 +1202,59 @@ begin
         ListeLaden
       else
         ShowMessage(Fehler);
+      Exit;
+    end;
+    if Id > 0 then
+      UebernehmenNeueId(Id);
+    Exit;
+  end;
+  if FKuerzel = 'stuecklistengruppe' then
+  begin
+    if not AktionZulaessig('maske', FKuerzel, Aktionsname, Meldung) then
+    begin
+      ShowMessage(Meldung);
+      Exit;
+    end;
+    if Aktionsname = 'neu' then
+      Id := StueckgruppenFensterZeigen(0)
+    else if Aktionsname = 'aendern' then
+    begin
+      Id := GewaehlteId;
+      if Id = 0 then
+      begin
+        ShowMessage('Bitte zuerst eine Zeile auswählen.');
+        Exit;
+      end;
+      if StueckgruppenFensterZeigen(Id) = 0 then
+        Exit;
+    end
+    else if Aktionsname = 'kopieren' then
+    begin
+      Id := GewaehlteId;
+      if Id = 0 then
+      begin
+        ShowMessage('Bitte zuerst eine Zeile auswählen.');
+        Exit;
+      end;
+      Id := StueckgruppeKopieren(Id, Fehler);
+      if Id = 0 then
+      begin
+        ShowMessage(Fehler);
+        Exit;
+      end;
+    end
+    else
+    begin
+      Id := GewaehlteId;
+      if Id = 0 then
+        Exit;
+      if MessageDlg('Datensatz Nr. ' + IntToStr(Id) + ' löschen?',
+        mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+        Exit;
+      if not StueckgruppeLoeschen(Id, Fehler) then
+        ShowMessage(Fehler)
+      else
+        ListeLaden;
       Exit;
     end;
     if Id > 0 then

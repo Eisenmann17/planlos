@@ -35,6 +35,7 @@ type
     InternAn: Boolean;
     SummeAn: Boolean;
     FussAn: Boolean;
+    BriefAn: Boolean;
     LogoAn: Boolean;
     Textzeilen: Integer;
     ZeigeProjekt: Boolean;
@@ -659,6 +660,7 @@ begin
   Art.Suchen := True;
   Art.Speichern := True;
   Art.Ausgabe := True;
+  Art.BriefAn := True;
   Art.ArtikelUeberschrift := '';
   if not Bereit then
     Exit;
@@ -674,7 +676,8 @@ begin
       'intern_projekt, intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
       'kopftext_an, fusstext_an, mwst_satz, datensatz_suchen, datensatz_speichern, ' +
-      'datensatz_ausgabe, artikel_ueberschrift, textzeilen, fenster_logo_an ' +
+      'datensatz_ausgabe, artikel_ueberschrift, textzeilen, fenster_logo_an, ' +
+      'fenster_brief_an ' +
       'FROM modulart WHERE kuerzel = :kuerzel', Parameter, Zeile);
     if Zeile.Values['id'] = '' then
       Exit;
@@ -721,6 +724,8 @@ begin
     if Art.Textzeilen < 1 then
       Art.Textzeilen := 3;
     Art.LogoAn := Wahr(Zeile.Values['fenster_logo_an']);
+    if Zeile.IndexOfName('fenster_brief_an') >= 0 then
+      Art.BriefAn := Wahr(Zeile.Values['fenster_brief_an']);
     Result := Art.Id > 0;
   finally
     Zeile.Free;
@@ -745,6 +750,8 @@ begin
     Spalte := 'fenster_summe_an'
   else if Bereich = 'fuss' then
     Spalte := 'fenster_fuss_an'
+  else if Bereich = 'brief' then
+    Spalte := 'fenster_brief_an'
   else
     Exit;
   if Offen then

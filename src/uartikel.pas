@@ -100,7 +100,7 @@ function StammBezeichnung(const Kuerzel: string; Id: Int64): string;
 implementation
 
 uses
-  udatenbank, unachschlage;
+  udatenbank, unachschlage, ustueckliste;
 
 function DatenbankBereit: Boolean;
 begin
@@ -110,6 +110,7 @@ end;
 function Stammliste(const Kuerzel: string): Boolean;
 begin
   Result := (Kuerzel = 'artikel') or (Kuerzel = 'artikelgruppe') or
+    (Kuerzel = 'stuecklistengruppe') or
     (Kuerzel = 'berechnungsart') or (Kuerzel = 'projekt') or
     (Kuerzel = 'textbaustein') or (Kuerzel = 'modulart') or
     (Kuerzel = 'benutzer') or NachschlageArt(Kuerzel);
@@ -651,6 +652,11 @@ var
 begin
   Spalten.Clear;
   Zeilen.Clear;
+  if Kuerzel = 'stuecklistengruppe' then
+  begin
+    StueckgruppeListe(Suchtext, Spalten, Zeilen);
+    Exit;
+  end;
   if NachschlageArt(Kuerzel) then
   begin
     NachschlageLesen(Kuerzel, Suchtext, Spalten, Zeilen);

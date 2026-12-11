@@ -48,6 +48,7 @@ var
   Schreiber: TFPWriterPNG;
   Strom: TStringStream;
   Stueck, StueckGelesen: TStueckliste;
+  GruppeProbe, GruppeDoppelt: TStueckGruppe;
   ProbePos: array[0..1] of TBelegPosition;
   LayoutHinweis: string;
   SeitenZahl, iPos: Integer;
@@ -147,7 +148,7 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 27 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 28 then
         Fehlschlag('Das Schema soll auf Version 26 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
@@ -984,13 +985,55 @@ begin
         Fehlschlag('unsichtbar blendet Gruppen nicht aus.');
       if not KnopfAn(QArtikelAussuchen, 'angebot', BenutzerAdmin, 'neu') then
         Fehlschlag('Ein nicht genannter Knopf soll sichtbar bleiben.');
+      GruppeProbe := Default(TStueckGruppe);
+      GruppeProbe.Bezeichnung := 'Probegruppe';
+      GruppeProbe.GewichtSumme := True;
+      GruppeProbe.ZeilenDruck := True;
+      if StueckgruppeSpeichern(GruppeProbe, FolgeFehler) = 0 then
+        Fehlschlag(FolgeFehler);
+      SpaltenX := TStringList.Create;
+      ZeilenX := TStringList.Create;
+      StueckgruppeListe('', SpaltenX, ZeilenX);
+      if Pos('Probegruppe', ZeilenX.Text) = 0 then
+        Fehlschlag('Die neue Stücklistengruppe erscheint nicht in der Liste.');
+      GruppeProbe.Bezeichnung := 'Probegruppe neu';
+      if StueckgruppeSpeichern(GruppeProbe, FolgeFehler) = 0 then
+        Fehlschlag(FolgeFehler);
+      StueckgruppeListe('', SpaltenX, ZeilenX);
+      if (Pos('Probegruppe neu', ZeilenX.Text) = 0) or
+         (Pos(#9 + 'Probegruppe' + LineEnding, ZeilenX.Text + LineEnding) > 0) then
+        Fehlschlag('Die umbenannte Stücklistengruppe steht nicht in der Liste.');
+      GruppeDoppelt := GruppeProbe;
+      GruppeDoppelt.Id := 0;
+      GruppeDoppelt.Bezeichnung := 'Probegruppe neu';
+      if StueckgruppeSpeichern(GruppeDoppelt, FolgeFehler) <> 0 then
+        Fehlschlag('Ein doppelter Gruppenname hätte scheitern müssen.');
+      if FolgeFehler <> 'Diesen Namen gibt es schon.' then
+        Fehlschlag('Der doppelte Name meldet: ' + FolgeFehler);
+      if not StueckgruppeLoeschen(GruppeProbe.Id, FolgeFehler) then
+        Fehlschlag(FolgeFehler);
+      StueckgruppeListe('', SpaltenX, ZeilenX);
+      if Pos('Probegruppe', ZeilenX.Text) > 0 then
+        Fehlschlag('Die gelöschte Stücklistengruppe ist noch in der Liste.');
+      SpaltenX.Free;
+      ZeilenX.Free;
+      DB.Ausfuehren(
+        'INSERT INTO nachschlage (art, bezeichnung, nur_lesen) VALUES ' +
+        '(''stuecklistengruppe'', ''NurLookup'', 0)', nil);
+      DB.ParameterSetzen('stueckgruppe_v28', '');
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 27 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 28 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM stuecklistengruppe WHERE bezeichnung = ''NurLookup''') <> 1 then
+        Fehlschlag('Die Stücklistengruppe aus der alten Liste wurde nicht übernommen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM nachschlage WHERE art = ''stuecklistengruppe''') <> 0 then
+        Fehlschlag('Stücklistengruppen liegen noch in der alten Liste.');
       if DB.Ganzzahl(
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
