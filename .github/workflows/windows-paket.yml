@@ -76,6 +76,14 @@ jobs:
           $mailCode = $LASTEXITCODE
           if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
           if ($mailCode -ne 0) { throw "Die E-Mail-Prüfung ist fehlgeschlagen." }
+          fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/tls_gruss.exe" "src/tls_gruss.lpr"
+          if (-not (Test-Path "bin\tls_gruss.exe")) { throw "tls_gruss.exe fehlt." }
+          & "bin\tls_gruss.exe" "smtp.ionos.de" "465" "ssl"
+          if ($LASTEXITCODE -ne 0) { throw "TLS-Gruß smtp.ionos.de:465 fehlgeschlagen." }
+          & "bin\tls_gruss.exe" "smtp.ionos.de" "587" "starttls"
+          if ($LASTEXITCODE -ne 0) { throw "TLS-Gruß smtp.ionos.de:587 fehlgeschlagen." }
+          & "bin\tls_gruss.exe" "imap.ionos.de" "993" "ssl"
+          if ($LASTEXITCODE -ne 0) { throw "TLS-Gruß imap.ionos.de:993 fehlgeschlagen." }
           fpc -Mobjfpc -FcUTF8 "-Fusrc" "-obin/eingang_pruefen.exe" "src/eingang_pruefen.lpr"
           if (-not (Test-Path "bin\eingang_pruefen.exe")) { throw "eingang_pruefen.exe fehlt." }
           & "bin\eingang_pruefen.exe" "tests"
