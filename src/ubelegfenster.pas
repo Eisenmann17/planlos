@@ -196,6 +196,7 @@ type
     procedure RunterKlick(Sender: TObject);
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
+    procedure ZeilenHoeheNeu;
     function SpeichernStill(out Fehler: string): Int64;
     procedure Folge(const ZielKuerzel: string);
   public
@@ -206,6 +207,7 @@ type
 function BelegBearbeiten(const Kuerzel: string; Id: Int64): Int64;
 
 procedure BelegNeu(Formular: TCustomForm);
+procedure BelegeNachEinstellung(const Kuerzel: string);
 
 implementation
 
@@ -213,7 +215,7 @@ implementation
 
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
-  udatenbank,
+  udatenbank, udialog,
   uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ustuecklistefenster,
   ueinstellung, ugrafik, umodulart;
 
@@ -1419,7 +1421,7 @@ end;
 procedure TBelegfenster.UebernahmeWahl(Sender: TObject);
 var
   Index: Integer;
-  Kuerzel: string;
+  Kuerzel, Bezeichnung: string;
 begin
   if FUeberSperre or (ComboUebernahme = nil) then
     Exit;
@@ -1427,14 +1429,16 @@ begin
   if (Index < 0) or (Index > FUeberKuerzel.Count - 1) then
     Exit;
   Kuerzel := FUeberKuerzel[Index];
+  Bezeichnung := Trim(ComboUebernahme.Items[Index]);
+  if Bezeichnung = '' then
+    Bezeichnung := Kuerzel;
   FUeberSperre := True;
   try
     ComboUebernahme.ItemIndex := -1;
   finally
     FUeberSperre := False;
   end;
-  if MessageDlg('Bezeichnung aus diesem Beleg erstellen?',
-    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+  if not Bestaetigen(Bezeichnung + ' aus diesem Beleg erstellen?') then
     Exit;
   Folge(Kuerzel);
 end;
@@ -1536,6 +1540,33 @@ begin
   FreeAndNil(FUeberKuerzel);
 end;
 
+procedure TBelegfenster.ZeilenHoeheNeu;
+var
+  i, TextZeile: Integer;
+  Links, Rechts: TRect;
+begin
+  if FArt.Textzeilen > 0 then
+    FMindestZeilen := FArt.Textzeilen;
+  if GridPos = nil then
+    Exit;
+  for i := 0 to High(FZeilen) do
+  begin
+    TextZeile := i * 2 + 2;
+    if (TextZeile > 0) and (TextZeile < GridPos.RowCount) then
+      GridPos.RowHeights[TextZeile] := TextzeilenHoehe(
+        GridPos.Cells[CGruppe, TextZeile], FMindestZeilen);
+  end;
+  if (EditPosText <> nil) and EditPosText.Visible and IstTextzeile(GridPos.Row) then
+  begin
+    Links := GridPos.CellRect(CGruppe, GridPos.Row);
+    Rechts := GridPos.CellRect(CSatz, GridPos.Row);
+    if (Links.Bottom > Links.Top) and (Rechts.Right > Links.Left) then
+      EditPosText.SetBounds(Links.Left + 1, Links.Top + 1,
+        Rechts.Right - Links.Left - 2, Links.Bottom - Links.Top - 2);
+  end;
+  GridPos.Invalidate;
+end;
+
 procedure BelegNeu(Formular: TCustomForm);
 var
   Fenster: TBelegfenster;
@@ -1547,11 +1578,33 @@ begin
   if BelegartLaden(Fenster.FArt.Kuerzel, Art) then
     Fenster.FArt := Art;
   Fenster.FBriefStand := '';
+  Fenster.ZeilenHoeheNeu;
   Fenster.Anordnen;
+  if (Fenster.PaintBrief <> nil) and Fenster.FBriefOffen then
+  begin
+    Fenster.PaintBrief.Invalidate;
+    Fenster.PaintBrief.Repaint;
+  end;
   Fenster.Knoepfe;
   Fenster.UebernahmeLaden;
   Fenster.LageSetzen;
   Fenster.LeisteOrdnen(nil);
+end;
+
+procedure BelegeNachEinstellung(const Kuerzel: string);
+var
+  i: Integer;
+  Formular: TCustomForm;
+begin
+  if Kuerzel = '' then
+    Exit;
+  for i := 0 to Screen.CustomFormCount - 1 do
+  begin
+    Formular := Screen.CustomForms[i];
+    if (Formular is TBelegfenster) and
+       (TBelegfenster(Formular).FArt.Kuerzel = Kuerzel) then
+      BelegNeu(Formular);
+  end;
 end;
 
 procedure TBelegfenster.FormZeigen(Sender: TObject);

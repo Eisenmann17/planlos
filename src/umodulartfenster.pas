@@ -171,7 +171,7 @@ implementation
 {$R *.lfm}
 
 uses
-  udatenbank, udrucklayoutfenster, ubeleg, ufenster, ugrafik;
+  udatenbank, udrucklayoutfenster, ubeleg, ubelegfenster, ufenster, ugrafik;
 
 function BelegartOeffnen(const Kuerzel: string): Boolean;
 var
@@ -602,6 +602,7 @@ begin
   else
   begin
     UebernahmeSchreiben(FId);
+    BelegeNachEinstellung(Art.Kuerzel);
     ModalResult := mrOk;
   end;
 end;
