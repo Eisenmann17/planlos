@@ -80,6 +80,7 @@ type
     ButtonFirma: TButton;
     ButtonRollen: TButton;
     ButtonBelegart: TButton;
+    ButtonPostfach: TButton;
     ButtonFensterliste: TButton;
     PanelTestdaten: TPanel;
     ButtonTestdaten: TButton;
@@ -157,6 +158,7 @@ type
     procedure MenueTextbaustein(Sender: TObject);
     procedure MenueGrafik(Sender: TObject);
     procedure MenueFirma(Sender: TObject);
+    procedure MenuePostfach(Sender: TObject);
     procedure MenueBelegart(Sender: TObject);
     procedure MenueFensterliste(Sender: TObject);
     procedure MenueDbPflege(Sender: TObject);
@@ -234,7 +236,7 @@ implementation
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
-  urollenfenster;
+  urollenfenster, upostfachfenster;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -1221,6 +1223,11 @@ begin
   EigeneFirmaZeigen;
 end;
 
+procedure THauptfenster.MenuePostfach(Sender: TObject);
+begin
+  PostfachZeigen;
+end;
+
 procedure THauptfenster.BelegartenSchluss(Sender: TObject);
 begin
   ModulListe;
@@ -1328,6 +1335,8 @@ procedure THauptfenster.FormShow(Sender: TObject);
 begin
   ButtonRollen.Enabled := DarfRollenPflegen;
   ButtonFirma.Enabled := DarfRollenPflegen;
+  if ButtonPostfach <> nil then
+    ButtonPostfach.Enabled := DarfRollenPflegen;
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;

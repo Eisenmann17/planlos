@@ -45,6 +45,11 @@ type
     CheckSpeichern: TCheckBox;
     CheckAusgabe: TCheckBox;
     CheckERechnung: TCheckBox;
+    LabelMailBetreff: TLabel;
+    EditMailBetreff: TEdit;
+    LabelMailText: TLabel;
+    MemoMailText: TMemo;
+    LabelMailHinweis: TLabel;
     LabelLinks: TLabel;
     EditLinks: TEdit;
     LabelOben: TLabel;
@@ -308,6 +313,10 @@ begin
   CheckSpeichern.Checked := Art.Speichern;
   CheckAusgabe.Checked := Art.Ausgabe;
   CheckERechnung.Checked := Art.ERechnung;
+  if EditMailBetreff <> nil then
+    EditMailBetreff.Text := Art.MailBetreff;
+  if MemoMailText <> nil then
+    MemoMailText.Text := Art.MailText;
   FKuerzel := Art.Kuerzel;
   EditLinks.Text := IntToStr(Art.Links);
   EditOben.Text := IntToStr(Art.Oben);
@@ -379,6 +388,10 @@ begin
   Art.Speichern := CheckSpeichern.Checked;
   Art.Ausgabe := CheckAusgabe.Checked;
   Art.ERechnung := CheckERechnung.Checked;
+  if EditMailBetreff <> nil then
+    Art.MailBetreff := EditMailBetreff.Text;
+  if MemoMailText <> nil then
+    Art.MailText := MemoMailText.Text;
   Art.Links := Ganz(EditLinks.Text, 50);
   Art.Oben := Ganz(EditOben.Text, 50);
   Art.Breite := Ganz(EditBreite.Text, 793);
@@ -531,6 +544,29 @@ procedure TModulartFenster.FormZeigen(Sender: TObject);
 var
   Art: TBelegartEinstellung;
 begin
+  if EditMailBetreff = nil then
+  begin
+    LabelMailBetreff := TLabel.Create(Self);
+    LabelMailBetreff.Parent := TabFunktion;
+    LabelMailBetreff.Caption := 'E-Mail-Betreff';
+    LabelMailBetreff.SetBounds(16, 288, 200, 16);
+    EditMailBetreff := TEdit.Create(Self);
+    EditMailBetreff.Parent := TabFunktion;
+    EditMailBetreff.SetBounds(16, 306, 520, 23);
+    LabelMailText := TLabel.Create(Self);
+    LabelMailText.Parent := TabFunktion;
+    LabelMailText.Caption := 'E-Mail-Text';
+    LabelMailText.SetBounds(16, 336, 200, 16);
+    MemoMailText := TMemo.Create(Self);
+    MemoMailText.Parent := TabFunktion;
+    MemoMailText.ScrollBars := ssVertical;
+    MemoMailText.SetBounds(16, 354, 520, 80);
+    LabelMailHinweis := TLabel.Create(Self);
+    LabelMailHinweis.Parent := TabFunktion;
+    LabelMailHinweis.Caption :=
+      'Platzhalter: {Belegart} {Nummer} {Datum} {Kunde} {Betrag} {Firma}';
+    LabelMailHinweis.SetBounds(16, 440, 520, 16);
+  end;
   BriefBauen;
   UebernahmeLaden;
   VorlagenLaden;

@@ -30,7 +30,7 @@
         <PackageName Value="LCL"/>
       </Item1>
     </RequiredPackages>
-      <Units Count="51">
+      <Units Count="54">
       <Unit0>
         <Filename Value="planlos.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -290,6 +290,21 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="uerechnung"/>
       </Unit50>
+      <Unit51>
+        <Filename Value="umail.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="umail"/>
+      </Unit51>
+      <Unit52>
+        <Filename Value="upostfach.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="upostfach"/>
+      </Unit52>
+      <Unit53>
+        <Filename Value="upostfachfenster.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="upostfachfenster"/>
+      </Unit53>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
