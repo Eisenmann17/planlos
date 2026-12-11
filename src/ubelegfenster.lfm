@@ -149,6 +149,41 @@ object Belegfenster: TBelegfenster
       Anchors = [akTop, akRight]
       TabOrder = 4
     end
+    object LabelFremdNr: TLabel
+      Left = 8
+      Height = 21
+      Top = 188
+      Width = 210
+      AutoSize = False
+      Caption = 'Fremdbeleg-Nr.'
+      Layout = tlCenter
+    end
+    object EditFremdNr: TEdit
+      Left = 220
+      Height = 21
+      Top = 188
+      Width = 200
+      TabOrder = 5
+    end
+    object LabelFremdDatum: TLabel
+      Left = 440
+      Height = 21
+      Top = 188
+      Width = 140
+      Alignment = taRightJustify
+      AutoSize = False
+      Caption = 'Fremdbeleg-Datum >'
+      Layout = tlCenter
+      OnClick = FremdDatumHeute
+    end
+    object EditFremdDatum: TEdit
+      Left = 588
+      Height = 21
+      Top = 188
+      Width = 164
+      Anchors = [akTop, akRight]
+      TabOrder = 6
+    end
   end
   object PanelIntern: TPanel
     Left = 0

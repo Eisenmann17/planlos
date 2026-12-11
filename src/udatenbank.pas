@@ -67,6 +67,7 @@ type
     property Art: TDatenbankArt read FArt;
   end;
 
+function NeueUuid: string;
 function PlanlosDatenDatei: string;
 function KaskadeAktiv: Boolean;
 procedure KaskadeUmschalten;
@@ -100,6 +101,20 @@ end;
 function PlanlosAnwendungsname: string;
 begin
   Result := 'planlos';
+end;
+
+function NeueUuid: string;
+var
+  G: TGUID;
+begin
+  if CreateGUID(G) <> 0 then
+    Result := 'ohne-kennung'
+  else
+  begin
+    Result := GUIDToString(G);
+    if (Length(Result) >= 2) and (Result[1] = '{') then
+      Result := Copy(Result, 2, Length(Result) - 2);
+  end;
 end;
 
 function OrdnerIstBeschreibbar(const Ordner: string): Boolean;
@@ -421,7 +436,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 28) then
+  if (Version <= 0) or (Version >= 29) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -1227,10 +1242,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 28, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 29, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 28 then
-    Direkt('UPDATE schema_info SET version = 28 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 29 then
+    Direkt('UPDATE schema_info SET version = 29 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -2327,6 +2342,33 @@ var
     Taste(ModulartId, 1, 12, 1, 'beleg', 'Schließen', 'schliessen');
   end;
 
+  procedure KennungenFuellen(const Tabelle: string);
+  var
+    Ids, Spalten, Parameter: TStringList;
+    i: Integer;
+  begin
+    Ids := TStringList.Create;
+    Spalten := TStringList.Create;
+    Parameter := TStringList.Create;
+    try
+      AlleZeilen(
+        'SELECT id FROM ' + Tabelle +
+        ' WHERE uuid IS NULL OR TRIM(uuid) = ''''', nil, Spalten, Ids);
+      for i := 0 to Ids.Count - 1 do
+      begin
+        Parameter.Values['id'] := Ids[i];
+        Parameter.Values['uuid'] := NeueUuid;
+        Ausfuehren(
+          'UPDATE ' + Tabelle + ' SET uuid = :uuid WHERE id = :id AND ' +
+          '(uuid IS NULL OR TRIM(uuid) = '''')', Parameter);
+      end;
+    finally
+      Parameter.Free;
+      Spalten.Free;
+      Ids.Free;
+    end;
+  end;
+
 begin
   Spalte('modulart', 'bereich_positionen', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'mwst', 'INTEGER NOT NULL DEFAULT 1');
@@ -2535,6 +2577,19 @@ begin
   Spalte('modulart', 'brief_z2_x', 'INTEGER NOT NULL DEFAULT 120');
   Spalte('modulart', 'brief_z2_y', 'INTEGER NOT NULL DEFAULT 8');
   Spalte('modulart', 'brief_z2_schrift', 'TEXT NOT NULL DEFAULT ''Helvetica|11|0|000000''');
+  Spalte('modulart', 'uuid', 'TEXT');
+  Spalte('modulart', 'fremdbeleg_an', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('modulart', 'fremd_nr_text', 'TEXT NOT NULL DEFAULT ''Fremdbeleg-Nr.''');
+  Spalte('modulart', 'fremd_datum_text', 'TEXT NOT NULL DEFAULT ''Fremdbeleg-Datum''');
+  Spalte('modulart', 'fremd_druck', 'INTEGER NOT NULL DEFAULT 0');
+  Spalte('beleg', 'uuid', 'TEXT');
+  Spalte('beleg', 'fremd_nr', 'TEXT');
+  Spalte('beleg', 'fremd_datum', 'TEXT');
+  Spalte('beleg', 'fremd_installation', 'TEXT');
+  KennungenFuellen('modulart');
+  KennungenFuellen('beleg');
+  Direkt('CREATE UNIQUE INDEX IF NOT EXISTS idx_modulart_uuid ON modulart(uuid)');
+  Direkt('CREATE UNIQUE INDEX IF NOT EXISTS idx_beleg_uuid ON beleg(uuid)');
 end;
 
 function TPlanlosDatenbank.Bericht: string;

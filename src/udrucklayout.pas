@@ -86,11 +86,12 @@ const
     'firmenkopf', 'anschrift', 'belegkopf', 'kopftext',
     'positionen', 'summen', 'fusstext', 'fusszeile'
   );
-  QuellenBekannt: array[0..23] of string = (
+  QuellenBekannt: array[0..25] of string = (
     'text', 'firma.absender', 'firma.fusszeile',
     'beleg.art', 'beleg.nummer', 'beleg.datum', 'beleg.bearbeiter',
     'beleg.ihr_zeichen', 'beleg.bezeichnung', 'beleg.adresse',
     'beleg.kopftext', 'beleg.fusstext', 'beleg.titel', 'beleg.seite',
+    'beleg.fremd_nr', 'beleg.fremd_datum',
     'summe.netto', 'summe.mwst', 'summe.brutto',
     'position.pos', 'position.text', 'position.menge',
     'position.einheit', 'position.einzel', 'position.mwst',

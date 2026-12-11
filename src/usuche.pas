@@ -34,12 +34,16 @@ type
     FAendern: TButton;
     FSortieren: TButton;
     FLoeschen: TButton;
+    FExport: TButton;
+    FImport: TButton;
     FEnde: TButton;
     FLabelNeu: TLabel;
     FLabelKopieren: TLabel;
     FLabelAendern: TLabel;
     FLabelSortieren: TLabel;
     FLabelLoeschen: TLabel;
+    FLabelExport: TLabel;
+    FLabelImport: TLabel;
     FLabelEnde: TLabel;
     FSortierung: Integer;
     FSortManuell: Boolean;
@@ -75,6 +79,8 @@ type
     procedure TasteGedrueckt(Sender: TObject; Ebene, Taste: Integer);
     procedure TastenAusDaten;
     procedure AktionAusfuehren(const Aktionsname: string);
+    procedure BelegartExportKlick;
+    procedure BelegartImportKlick;
     function StammAktion(const Aktionsname: string): Boolean;
     procedure ListeLaden;
   public
@@ -109,7 +115,7 @@ uses
   ubenutzer, uartikel, uartikelfenster, uartikelgruppe, unachschlage,
   ustueckgruppe, ustueckliste,
   unachschlagefenster, uprojekt, uprojektfenster, utextbaustein,
-  utextbausteinfenster, umodulart, umodulartfenster, udatenbank, ufenster,
+  utextbausteinfenster, umodulart, umodulartfenster, ubelegarttausch, udatenbank, ufenster,
   ufensterdaten, ueinstellung, ueinstellfenster;
 
 procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent;
@@ -296,6 +302,14 @@ begin
   FSortieren := Knopf('sortieren', 'sortieren');
   FLabelLoeschen := Schild('F8');
   FLoeschen := Knopf('löschen', 'loeschen');
+  FLabelExport := Schild('F3');
+  FExport := Knopf('exportieren', 'exportieren');
+  FLabelImport := Schild('F4');
+  FImport := Knopf('importieren', 'importieren');
+  FExport.Visible := False;
+  FImport.Visible := False;
+  FLabelExport.Visible := False;
+  FLabelImport.Visible := False;
   FLabelEnde := Schild('F10');
   FEnde := Knopf('Ende', 'schliessen');
   FEnde.Width := 92;
@@ -350,6 +364,8 @@ begin
   FAendern.TabStop := False;
   FSortieren.TabStop := False;
   FLoeschen.TabStop := False;
+  FExport.TabStop := False;
+  FImport.TabStop := False;
   FEnde.TabStop := False;
   LeisteRichten(nil);
 end;
@@ -710,9 +726,21 @@ end;
 
 procedure TSuchfenster.LeisteRichten(Sender: TObject);
 var
-  Knoepfe: array[0..4] of TButton;
-  Schilder: array[0..4] of TLabel;
-  i, Rest, Slot, Links, Breite, EndeBreite: Integer;
+  Knoepfe: array of TButton;
+  Schilder: array of TLabel;
+  i, Rest, Links, Breite, EndeBreite, Anzahl, Summe, Luecke: Integer;
+  Bedarf: array of Integer;
+
+  procedure Dazu(Knopf: TButton; Schild: TLabel);
+  begin
+    if (Knopf = nil) or not Knopf.Visible then
+      Exit;
+    Anzahl := Length(Knoepfe);
+    SetLength(Knoepfe, Anzahl + 1);
+    SetLength(Schilder, Anzahl + 1);
+    Knoepfe[Anzahl] := Knopf;
+    Schilder[Anzahl] := Schild;
+  end;
 begin
   if (FLeiste = nil) or (FEnde = nil) then
     Exit;
@@ -721,29 +749,41 @@ begin
     EndeBreite := 92;
   TastenknopfPlatz(FEnde, FLabelEnde,
     FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(5), EndeBreite);
-  Knoepfe[0] := FNeu;
-  Knoepfe[1] := FKopieren;
-  Knoepfe[2] := FAendern;
-  Knoepfe[3] := FSortieren;
-  Knoepfe[4] := FLoeschen;
-  Schilder[0] := FLabelNeu;
-  Schilder[1] := FLabelKopieren;
-  Schilder[2] := FLabelAendern;
-  Schilder[3] := FLabelSortieren;
-  Schilder[4] := FLabelLoeschen;
+  Dazu(FNeu, FLabelNeu);
+  Dazu(FKopieren, FLabelKopieren);
+  Dazu(FAendern, FLabelAendern);
+  Dazu(FSortieren, FLabelSortieren);
+  Dazu(FLoeschen, FLabelLoeschen);
+  Dazu(FExport, FLabelExport);
+  Dazu(FImport, FLabelImport);
   Rest := FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(10);
-  if Rest < 40 then
+  if (Rest < 40) or (Length(Knoepfe) < 1) then
     Exit;
-  Slot := Rest div 5;
-  Breite := 77;
-  if Slot < Breite then
-    Breite := Slot;
-  for i := 0 to 4 do
+  SetLength(Bedarf, Length(Knoepfe));
+  Summe := 0;
+  for i := 0 to High(Knoepfe) do
   begin
-    Links := i * Slot + (Slot - Breite) div 2;
-    if Links < i * Slot then
-      Links := i * Slot;
+    if (Knoepfe[i] = FExport) or (Knoepfe[i] = FImport) then
+      Bedarf[i] := 96
+    else
+      Bedarf[i] := 77;
+    Summe := Summe + Bedarf[i];
+  end;
+  if Summe > Rest then
+    for i := 0 to High(Bedarf) do
+      Bedarf[i] := Bedarf[i] * Rest div Summe;
+  if Summe < Rest then
+    Luecke := (Rest - Summe) div Length(Knoepfe)
+  else
+    Luecke := 0;
+  Links := Luecke div 2;
+  for i := 0 to High(Knoepfe) do
+  begin
+    Breite := Bedarf[i];
+    if Breite < 36 then
+      Breite := 36;
     TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite);
+    Links := Knoepfe[i].Left + Knoepfe[i].Width + Luecke;
   end;
   KnopfgruppenRichten(FLeiste);
 end;
@@ -947,6 +987,16 @@ begin
     AktionZulaessig('maske', FKuerzel, 'aendern', Meldung);
   FLoeschen.Enabled := ZeileDa and VorgabeErlaubt('loeschen') and
     AktionZulaessig('maske', FKuerzel, 'loeschen', Meldung);
+  if FExport <> nil then
+  begin
+    FExport.Visible := FKuerzel = 'modulart';
+    FImport.Visible := FKuerzel = 'modulart';
+    FLabelExport.Visible := FExport.Visible;
+    FLabelImport.Visible := FImport.Visible;
+    FExport.Enabled := ZeileDa and AktionZulaessig('maske', FKuerzel, 'sehen', Meldung);
+    FImport.Enabled := AktionZulaessig('maske', FKuerzel, 'neu', Meldung) or
+      AktionZulaessig('maske', FKuerzel, 'aendern', Meldung);
+  end;
 end;
 
 function BerechnungsartMaske(Id: Int64): Int64;
@@ -1380,6 +1430,148 @@ begin
   end;
 end;
 
+function BelegartFrageZeigen(const Zusammenfassung, Bezeichnung, Kuerzel: string;
+  Konflikt: Boolean; var NeuerName, NeuesKuerzel: string): TBelegartWahl;
+var
+  Form: TForm;
+  Text: TLabel;
+  NameFeld, KuerzelFeld: TEdit;
+  Ersetzen, Kopie, Weiter, Abbruch: TButton;
+begin
+  Result := bwAbbrechen;
+  Form := TForm.CreateNew(nil);
+  try
+    Form.Caption := 'Belegart importieren';
+    Form.Position := poScreenCenter;
+    Form.Width := 460;
+    Form.Height := 280;
+    Form.BorderStyle := bsDialog;
+    Text := TLabel.Create(Form);
+    Text.Parent := Form;
+    Text.Left := 16;
+    Text.Top := 16;
+    Text.Width := 420;
+    Text.Height := 80;
+    Text.AutoSize := False;
+    Text.WordWrap := True;
+    Text.Caption := Zusammenfassung;
+    if not Konflikt then
+    begin
+      Weiter := TButton.Create(Form);
+      Weiter.Parent := Form;
+      Weiter.Caption := 'importieren';
+      Weiter.SetBounds(16, 200, 120, 25);
+      Weiter.ModalResult := mrOk;
+      Abbruch := TButton.Create(Form);
+      Abbruch.Parent := Form;
+      Abbruch.Caption := 'abbrechen';
+      Abbruch.SetBounds(148, 200, 120, 25);
+      Abbruch.ModalResult := mrCancel;
+      Form.ActiveControl := Weiter;
+      if Form.ShowModal = mrOk then
+        Result := bwNeu;
+    end
+    else
+    begin
+      Text.Caption := Zusammenfassung + LineEnding + LineEnding +
+        'Diese Belegart gibt es schon. Ersetzen behält die nächste Nummer.';
+      NameFeld := TEdit.Create(Form);
+      NameFeld.Parent := Form;
+      NameFeld.Text := NeuerName;
+      NameFeld.SetBounds(16, 120, 200, 23);
+      KuerzelFeld := TEdit.Create(Form);
+      KuerzelFeld.Parent := Form;
+      KuerzelFeld.Text := NeuesKuerzel;
+      KuerzelFeld.SetBounds(228, 120, 200, 23);
+      Ersetzen := TButton.Create(Form);
+      Ersetzen.Parent := Form;
+      Ersetzen.Caption := 'ersetzen';
+      Ersetzen.SetBounds(16, 200, 120, 25);
+      Ersetzen.ModalResult := mrOk;
+      Kopie := TButton.Create(Form);
+      Kopie.Parent := Form;
+      Kopie.Caption := 'als Kopie anlegen';
+      Kopie.SetBounds(148, 200, 150, 25);
+      Kopie.ModalResult := mrYes;
+      Abbruch := TButton.Create(Form);
+      Abbruch.Parent := Form;
+      Abbruch.Caption := 'abbrechen';
+      Abbruch.SetBounds(310, 200, 120, 25);
+      Abbruch.ModalResult := mrCancel;
+      Form.ActiveControl := Ersetzen;
+      case Form.ShowModal of
+        mrOk: Result := bwErsetzen;
+        mrYes:
+          begin
+            NeuerName := Trim(NameFeld.Text);
+            NeuesKuerzel := Trim(KuerzelFeld.Text);
+            Result := bwKopie;
+          end;
+      end;
+    end;
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure TSuchfenster.BelegartExportKlick;
+var
+  Dialog: TSaveDialog;
+  Parameter: TStringList;
+  Fehler, Kuerzel: string;
+begin
+  if GewaehlteId <= 0 then
+  begin
+    ShowMessage('Bitte zuerst eine Belegart auswählen.');
+    Exit;
+  end;
+  Parameter := TStringList.Create;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Parameter.Values['id'] := IntToStr(GewaehlteId);
+    Kuerzel := PlanlosDB.SkalarMit('SELECT kuerzel FROM modulart WHERE id = :id', Parameter);
+    Dialog.Title := 'Belegart exportieren';
+    Dialog.Filter := 'Belegart (*.planlos-belegart)|*.planlos-belegart|Alle Dateien|*.*';
+    Dialog.FileName := Kuerzel + '.planlos-belegart';
+    Dialog.DefaultExt := 'planlos-belegart';
+    Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+    if not Dialog.Execute then
+      Exit;
+    if BelegartExportieren(GewaehlteId, Dialog.FileName, Fehler) then
+      ShowMessage('Die Belegart liegt in der Datei ' + ExtractFileName(Dialog.FileName) + '.')
+    else
+      ShowMessage(Fehler);
+  finally
+    Dialog.Free;
+    Parameter.Free;
+  end;
+end;
+
+procedure TSuchfenster.BelegartImportKlick;
+var
+  Dialog: TOpenDialog;
+  Fehler: string;
+begin
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := 'Belegart importieren';
+    Dialog.Filter := 'Belegart (*.planlos-belegart)|*.planlos-belegart|Alle Dateien|*.*';
+    if not Dialog.Execute then
+      Exit;
+    if BelegartImportieren(Dialog.FileName, @BelegartFrageZeigen, Fehler) then
+    begin
+      ListeLaden;
+      if Assigned(NachSchluss) then
+        NachSchluss(Self);
+      ShowMessage('Die Belegart wurde übernommen.');
+    end
+    else if Fehler <> 'Der Import wurde abgebrochen.' then
+      ShowMessage(Fehler);
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TSuchfenster.AktionAusfuehren(const Aktionsname: string);
 var
   Id: Int64;
@@ -1498,7 +1690,11 @@ begin
       ModalResult := mrCancel
     else
       Close;
-  end;
+  end
+  else if Aktionsname = 'exportieren' then
+    BelegartExportKlick
+  else if Aktionsname = 'importieren' then
+    BelegartImportKlick;
 end;
 
 procedure TSuchfenster.TasteGedrueckt(Sender: TObject; Ebene, Taste: Integer);
@@ -1536,6 +1732,18 @@ begin
   if (Key = VK_RETURN) and FModal then
   begin
     AktionAusfuehren('uebernehmen');
+    Key := 0;
+    Exit;
+  end;
+  if (Key = VK_F3) and (FExport <> nil) and FExport.Visible then
+  begin
+    AktionAusfuehren('exportieren');
+    Key := 0;
+    Exit;
+  end;
+  if (Key = VK_F4) and (FImport <> nil) and FImport.Visible then
+  begin
+    AktionAusfuehren('importieren');
     Key := 0;
     Exit;
   end;
