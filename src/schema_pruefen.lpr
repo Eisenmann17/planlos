@@ -176,6 +176,17 @@ begin
         'WHERE m.kuerzel = ''rechnung''');
       if Eltern <> 'auftragsbestaetigung' then
         Fehlschlag('Die Rechnung soll auf die Auftragsbestätigung folgen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM belegtaste WHERE aktion LIKE ''folge:%''') <> 0 then
+        Fehlschlag('Die festen Übernahme-Knöpfe sollen weg sein.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM folgebeleg f ' +
+        'JOIN modulart v ON v.id = f.von_modulart_id ' +
+        'JOIN modulart n ON n.id = f.nach_modulart_id ' +
+        'WHERE (v.kuerzel = ''angebot'' AND n.kuerzel = ''auftragsbestaetigung'') ' +
+        'OR (v.kuerzel = ''angebot'' AND n.kuerzel = ''rechnung'') ' +
+        'OR (v.kuerzel = ''auftragsbestaetigung'' AND n.kuerzel = ''rechnung'')') <> 3 then
+        Fehlschlag('Die vorgegebenen Übernahmen fehlen.');
       Id1 := DB.ParameterLesen('installation_id', '');
       if Length(Id1) < 30 then
         Fehlschlag('Die Installationskennung fehlt.');
@@ -1234,6 +1245,31 @@ begin
       Fehlschlag('Der Export enthält ein Passwort.');
     if Pos('6f0e2b14-9c3a-4d77-a1e8-0b5c7d9e1a01', Inhalt) > 0 then
       Fehlschlag('Der Export der Angebotsart enthält eine fremde Kennung.');
+    if (Pos('uebernahme', Inhalt) = 0) or
+       (Pos('auftragsbestaetigung', Inhalt) = 0) or
+       (Pos('rechnung', Inhalt) = 0) then
+      Fehlschlag('Der Export soll die möglichen Übernahmen nennen.');
+    Name := GetTempDir + 'planlos-uebernahme.planlos-belegart';
+    with TStringList.Create do
+    try
+      Text := '{"format":1,"spalten":{"kuerzel":"probeueber","bezeichnung":"Probe Über",' +
+        '"nummernkreis":"PX-"},"uebernahme":["rechnung","gibt-es-nicht"]}';
+      SaveToFile(Name);
+    finally
+      Free;
+    end;
+    ImportModus := bwNeu;
+    if not BelegartImportieren(Name, @ImportWahl, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
+    if DB.Ganzzahl(
+      'SELECT COUNT(*) FROM folgebeleg f JOIN modulart v ON v.id = f.von_modulart_id ' +
+      'JOIN modulart n ON n.id = f.nach_modulart_id ' +
+      'WHERE v.kuerzel = ''probeueber'' AND n.kuerzel = ''rechnung''') <> 1 then
+      Fehlschlag('Die vorhandene Zielart soll übernommen werden.');
+    if DB.Ganzzahl(
+      'SELECT COUNT(*) FROM folgebeleg f JOIN modulart v ON v.id = f.von_modulart_id ' +
+      'WHERE v.kuerzel = ''probeueber''') <> 1 then
+      Fehlschlag('Eine unbekannte Zielart darf nicht angelegt werden.');
     if DB.Skalar(
       'SELECT uuid FROM beleg WHERE nummer = ''GEHEIM-77''') = '' then
       Fehlschlag('Der Beleg hat keine Kennung.');

@@ -236,6 +236,8 @@ begin
     Dazu('Felder');
   if Liste(Wurzel, 'fenster') <> nil then
     Dazu('Fenster');
+  if Liste(Wurzel, 'uebernahme') <> nil then
+    Dazu('Übernahme');
   if Objekt(Wurzel, 'druckvorlage') <> nil then
     Dazu('Druckvorlage');
   Dazu('Briefkopf');
@@ -359,7 +361,7 @@ end;
 function BelegartExportieren(Id: Int64; const Datei: string; out Fehler: string): Boolean;
 var
   Wurzel, Spalten, Vorlage, Logo, Fenster, Element: TJSONObject;
-  Rechte, Felder, FensterListe, Elemente: TJSONArray;
+  Rechte, Felder, FensterListe, Elemente, Ziele: TJSONArray;
   Parameter, Zeile, SpaltenNamen, Zeilen, Innen: TStringList;
   i, k: Integer;
   Kuerzel, LogoId, Daten, Art: string;
@@ -495,6 +497,16 @@ begin
         Wurzel.Add('druckvorlage', Vorlage);
       if Vorlage.Count = 0 then
         Vorlage.Free;
+      Ziele := TJSONArray.Create;
+      Zeilen.Clear;
+      PlanlosDB.AlleZeilen(
+        'SELECT m.kuerzel FROM folgebeleg f ' +
+        'JOIN modulart m ON m.id = f.nach_modulart_id ' +
+        'WHERE f.von_modulart_id = :id ORDER BY m.sortierung, m.kuerzel',
+        Parameter, SpaltenNamen, Zeilen);
+      for i := 0 to Zeilen.Count - 1 do
+        Ziele.Add(Zeilen[i]);
+      Wurzel.Add('uebernahme', Ziele);
       LogoId := Trim(PlanlosDB.SkalarMit(
         'SELECT COALESCE(brief_logo_id, 0) FROM modulart WHERE id = :id', Parameter));
       if (LogoId <> '') and (LogoId <> '0') and
@@ -970,6 +982,7 @@ var
   IdNachUuid, IdNachKuerzel, Ziel, Neu, LogoId, VorlageId: Int64;
   Daten: TJSONData;
   Ersetzen: Boolean;
+  i: Integer;
 begin
   Result := False;
   Fehler := '';
@@ -1134,6 +1147,24 @@ begin
         else if Daten.JSONType = jtNull then
           PlanlosDB.Ausfuehren(
             'UPDATE modulart SET brief_logo_id = NULL WHERE id = :id', Parameter);
+      end;
+      if Wurzel.Find('uebernahme', Daten) and (Daten.JSONType = jtArray) then
+      begin
+        PlanlosDB.Ausfuehren(
+          'DELETE FROM folgebeleg WHERE von_modulart_id = :id', Parameter);
+        Fenster := TJSONArray(Daten);
+        for i := 0 to Fenster.Count - 1 do
+        begin
+          Parameter.Values['ziel'] := Trim(JsonText(Fenster.Items[i]));
+          if (Parameter.Values['ziel'] = '') or
+             (Parameter.Values['ziel'] = Kuerzel) then
+            Continue;
+          PlanlosDB.Ausfuehren(
+            'INSERT INTO folgebeleg (von_modulart_id, nach_modulart_id) ' +
+            'SELECT :id, m.id FROM modulart m WHERE m.kuerzel = :ziel AND m.id <> :id ' +
+            'AND NOT EXISTS (SELECT 1 FROM folgebeleg f WHERE f.von_modulart_id = :id ' +
+            'AND f.nach_modulart_id = m.id)', Parameter);
+        end;
       end;
       Result := True;
       Fehler := '';
