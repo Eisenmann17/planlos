@@ -142,6 +142,10 @@ function CentAusText(const Text: string; out Cent: Int64): Boolean;
 function MilliAusText(const Text: string; out Milli: Int64): Boolean;
 function CentAlsText(Cent: Int64): string;
 function MilliAlsText(Milli: Int64): string;
+{ Artikelzeile einer Position im Beleg: Zeile 1, 3, 5, … }
+function PositionsDatenzeile(Index: Integer): Integer;
+{ 1000,5 wird zu 1.000,5. Kleine Zahlen bleiben, wie sie sind. }
+function Tausenderpunkte(const Text: string): string;
 function PositionNetto(const Position: TBelegPosition): Int64;
 function PositionEk(const Position: TBelegPosition): Int64;
 function VkCent(EkCent: Int64; AufschlagBp, RabattBp: Integer): Int64;
@@ -239,74 +243,125 @@ begin
       Exit(False);
 end;
 
-function CentAusText(const Text: string; out Cent: Int64): Boolean;
+function IstTausenderform(const Text: string): Boolean;
+var
+  Punkt: Integer;
+  Rest: string;
+begin
+  Result := False;
+  Punkt := Pos('.', Text);
+  if Punkt <= 1 then
+    Exit;
+  if not NurZiffern(Copy(Text, 1, Punkt - 1)) then
+    Exit;
+  Rest := Copy(Text, Punkt + 1, MaxInt);
+  while Rest <> '' do
+  begin
+    Punkt := Pos('.', Rest);
+    if Punkt = 0 then
+      Exit(Length(Rest) = 3);
+    if (Punkt <> 4) or not NurZiffern(Copy(Rest, 1, 3)) then
+      Exit;
+    Delete(Rest, 1, 4);
+  end;
+end;
+
+function DezimalLesen(const Text: string; Stellen: Integer; out Wert: Int64): Boolean;
 var
   Normal, Ganz, Bruch: string;
-  Trenner: Integer;
+  Trenner, Faktor, i: Integer;
 begin
-  Cent := 0;
+  Wert := 0;
+  Result := False;
   Normal := Trim(Text);
   if Normal = '' then
-    Exit(False);
-  Normal := StringReplace(Normal, '.', ',', [rfReplaceAll]);
+    Exit;
+  Normal := StringReplace(Normal, ' ', '', [rfReplaceAll]);
+  if (Pos(',', Normal) > 0) and (Pos('.', Normal) > 0) then
+    Normal := StringReplace(Normal, '.', '', [rfReplaceAll])
+  else if Pos(',', Normal) = 0 then
+  begin
+    if IstTausenderform(Normal) then
+      Normal := StringReplace(Normal, '.', '', [rfReplaceAll])
+    else
+      Normal := StringReplace(Normal, '.', ',', [rfReplaceAll]);
+  end;
   Trenner := Pos(',', Normal);
   if Trenner = 0 then
   begin
     Ganz := Normal;
-    Bruch := '00';
+    Bruch := '';
   end
   else
   begin
     Ganz := Copy(Normal, 1, Trenner - 1);
-    Bruch := Copy(Normal, Trenner + 1, 8);
+    Bruch := Copy(Normal, Trenner + 1, Stellen + 1);
   end;
   if Ganz = '' then
     Ganz := '0';
   if not NurZiffern(Ganz) then
-    Exit(False);
-  if Length(Bruch) > 2 then
-    Exit(False);
-  while Length(Bruch) < 2 do
+    Exit;
+  if Length(Bruch) > Stellen then
+    Exit;
+  while Length(Bruch) < Stellen do
     Bruch := Bruch + '0';
-  if not NurZiffern(Bruch) then
-    Exit(False);
-  Cent := StrToInt64(Ganz) * 100 + StrToInt64(Bruch);
+  if (Bruch <> '') and not NurZiffern(Bruch) then
+    Exit;
+  Faktor := 1;
+  for i := 1 to Stellen do
+    Faktor := Faktor * 10;
+  if Bruch = '' then
+    Wert := StrToInt64(Ganz) * Faktor
+  else
+    Wert := StrToInt64(Ganz) * Faktor + StrToInt64(Bruch);
   Result := True;
 end;
 
-function MilliAusText(const Text: string; out Milli: Int64): Boolean;
-var
-  Normal, Ganz, Bruch: string;
-  Trenner: Integer;
+function CentAusText(const Text: string; out Cent: Int64): Boolean;
 begin
-  Milli := 0;
-  Normal := Trim(Text);
-  if Normal = '' then
-    Exit(False);
-  Normal := StringReplace(Normal, '.', ',', [rfReplaceAll]);
-  Trenner := Pos(',', Normal);
-  if Trenner = 0 then
+  Result := DezimalLesen(Text, 2, Cent);
+end;
+
+function MilliAusText(const Text: string; out Milli: Int64): Boolean;
+begin
+  Result := DezimalLesen(Text, 3, Milli);
+end;
+
+function PositionsDatenzeile(Index: Integer): Integer;
+begin
+  Result := Index * 2 + 1;
+end;
+
+function Tausenderpunkte(const Text: string): string;
+var
+  Komma, i, Zaehl: Integer;
+  Ganz, Bruch, Gebaut: string;
+begin
+  Komma := Pos(',', Text);
+  if Komma = 0 then
   begin
-    Ganz := Normal;
-    Bruch := '000';
+    Ganz := Text;
+    Bruch := '';
   end
   else
   begin
-    Ganz := Copy(Normal, 1, Trenner - 1);
-    Bruch := Copy(Normal, Trenner + 1, 8);
+    Ganz := Copy(Text, 1, Komma - 1);
+    Bruch := Copy(Text, Komma, MaxInt);
   end;
-  if Ganz = '' then
-    Ganz := '0';
-  if not NurZiffern(Ganz) then
-    Exit(False);
-  if Length(Bruch) > 3 then
-    Exit(False);
-  while Length(Bruch) < 3 do
-    Bruch := Bruch + '0';
-  if not NurZiffern(Bruch) then
-    Exit(False);
-  Milli := StrToInt64(Ganz) * 1000 + StrToInt64(Bruch);
-  Result := True;
+  Gebaut := '';
+  Zaehl := 0;
+  for i := Length(Ganz) downto 1 do
+  begin
+    if (Zaehl = 3) and (Ganz[i] in ['0'..'9']) then
+    begin
+      Gebaut := '.' + Gebaut;
+      Zaehl := 0;
+    end;
+    Gebaut := Ganz[i] + Gebaut;
+    if Ganz[i] in ['0'..'9'] then
+      Inc(Zaehl);
+  end;
+  Result := Gebaut + Bruch;
 end;
 
 function CentAlsText(Cent: Int64): string;

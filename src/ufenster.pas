@@ -30,9 +30,18 @@ procedure SicherFokus(Control: TWinControl);
 const
   TastenleistenTag = 2410;
 procedure TastenleisteKennzeichnen(Leiste: TWinControl);
-{ Legt Beschriftung und Knopf in eine gemeinsame Gruppe und setzt sie. }
-procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
+{ Legt Beschriftung und Knopf in eine gemeinsame Gruppe und setzt sie.
+  LinksFest lässt auch einen rechts verankerten Knopf an der genannten Stelle. }
+procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer;
+  LinksFest: Boolean = False);
 procedure KnopfgruppenRichten(Leiste: TWinControl);
+{ Untere Zeile: erster Knopf links, letzter rechts, gleiche Ränder.
+  Obere Zeile außen bündig darüber, die übrigen gleichmäßig dazwischen.
+  PfeilA und PfeilB liegen unter AnkerA und AnkerB, sonst als Paar in der Mitte. }
+procedure ZweiZeilenLegen(Oben, Unten: TWinControl;
+  const ObenKnopf: array of TButton; const ObenSchild: array of TLabel;
+  const UntenKnopf: array of TButton; const UntenSchild: array of TLabel;
+  PfeilA, PfeilB, AnkerA, AnkerB: TButton);
 { Weißes Schild „Strg“ mit einem gezeichneten Pfeil, wie in der Stückliste. }
 function PfeilSchildErzeugen(Owner: TComponent; Hoch: Boolean): TLabel;
 { Wahr, wenn jede Beschriftung und ihr Knopf den Spalt wirklich haben. }
@@ -1319,7 +1328,8 @@ begin
     Result := 1;
 end;
 
-procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer);
+procedure TastenknopfPlatz(Knopf: TButton; Schild: TLabel; Links, Breite: Integer;
+  LinksFest: Boolean);
 var
   Leiste: TWinControl;
   Rand, SchildH, Spalt, KnopfH, Seite: Integer;
@@ -1328,7 +1338,7 @@ begin
   if Knopf = nil then
     Exit;
   Rechts := IstRechts(Knopf);
-  if Rechts then
+  if Rechts and not LinksFest then
     RechtsMerken(Knopf);
   Leiste := LeisteVonKnopf(Knopf);
   if not IstTastenleiste(Leiste) then
@@ -1347,9 +1357,14 @@ begin
     Breite := LeistenPx(Leiste, 36);
   Breite := GruppenMass(Leiste, Knopf, Schild, Breite);
   Seite := LeistenPx(Leiste, 4);
-  if Rechts and (Leiste.ClientWidth > Breite + Seite) then
-    Links := Leiste.ClientWidth - Breite - Seite;
-  SeiteHalten(Leiste, Links, Breite, Rechts);
+  if not LinksFest then
+  begin
+    if Rechts and (Leiste.ClientWidth > Breite + Seite) then
+      Links := Leiste.ClientWidth - Breite - Seite;
+    SeiteHalten(Leiste, Links, Breite, Rechts);
+  end
+  else
+    SeiteHalten(Leiste, Links, Breite, False);
   PaarFest(Leiste, Knopf, Schild, Links, Breite);
   Rand := LeistenPx(Leiste, 5);
   SchildH := LeistenPx(Leiste, 14);
@@ -1454,6 +1469,107 @@ begin
     LeistenStapel(GetParentForm(Leiste));
   finally
     LeisteRueckt := False;
+  end;
+end;
+
+procedure ZweiZeilenLegen(Oben, Unten: TWinControl;
+  const ObenKnopf: array of TButton; const ObenSchild: array of TLabel;
+  const UntenKnopf: array of TButton; const UntenSchild: array of TLabel;
+  PfeilA, PfeilB, AnkerA, AnkerB: TButton);
+var
+  i, n, Rand, Wunsch, Links, Letzt, Luecke, Paar, Mitte: Integer;
+
+  function Schild(const Liste: array of TLabel; Index: Integer): TLabel;
+  begin
+    if (Index >= 0) and (Index <= High(Liste)) then
+      Result := Liste[Index]
+    else
+      Result := nil;
+  end;
+
+  function SchildVon(Knopf: TButton): TLabel;
+  var
+    k: Integer;
+  begin
+    Result := nil;
+    for k := 0 to High(UntenKnopf) do
+      if UntenKnopf[k] = Knopf then
+        Exit(Schild(UntenSchild, k));
+  end;
+
+  procedure Setzen(Leiste: TWinControl; Knopf: TButton; Beschriftung: TLabel;
+    Links, Breite: Integer);
+  begin
+    if (Knopf = nil) or (Leiste = nil) then
+      Exit;
+    if Knopf.Parent <> Leiste then
+      Knopf.Parent := Leiste;
+    if (Beschriftung <> nil) and (Beschriftung.Parent <> Leiste) then
+      Beschriftung.Parent := Leiste;
+    TastenknopfPlatz(Knopf, Beschriftung, Links, Breite, True);
+  end;
+
+begin
+  if (Oben = nil) or (Unten = nil) or (Length(UntenKnopf) < 2) or
+     (Length(ObenKnopf) < 1) then
+    Exit;
+  if Unten.ClientWidth < 40 then
+    Exit;
+  Rand := LeistenPx(Unten, 8);
+  Wunsch := LeistenPx(Unten, 77);
+  Luecke := LeistenPx(Unten, 8);
+  for i := 0 to High(UntenKnopf) do
+    Setzen(Unten, UntenKnopf[i], Schild(UntenSchild, i), Rand, Wunsch);
+  for i := 0 to High(ObenKnopf) do
+    Setzen(Oben, ObenKnopf[i], Schild(ObenSchild, i), Rand, Wunsch);
+  Setzen(Unten, UntenKnopf[0], Schild(UntenSchild, 0), Rand, UntenKnopf[0].Width);
+  Letzt := High(UntenKnopf);
+  Links := Unten.ClientWidth - Rand - UntenKnopf[Letzt].Width;
+  if Links < Rand then
+    Links := Rand;
+  Setzen(Unten, UntenKnopf[Letzt], Schild(UntenSchild, Letzt), Links,
+    UntenKnopf[Letzt].Width);
+  n := Length(ObenKnopf);
+  Setzen(Oben, ObenKnopf[0], Schild(ObenSchild, 0), UntenKnopf[0].Left,
+    ObenKnopf[0].Width);
+  if n > 1 then
+  begin
+    Links := UntenKnopf[Letzt].Left + UntenKnopf[Letzt].Width - ObenKnopf[n - 1].Width;
+    if Links < ObenKnopf[0].Left then
+      Links := ObenKnopf[0].Left;
+    Setzen(Oben, ObenKnopf[n - 1], Schild(ObenSchild, n - 1), Links,
+      ObenKnopf[n - 1].Width);
+    for i := 1 to n - 2 do
+    begin
+      Links := ObenKnopf[0].Left +
+        (ObenKnopf[n - 1].Left - ObenKnopf[0].Left) * i div (n - 1);
+      Setzen(Oben, ObenKnopf[i], Schild(ObenSchild, i), Links, ObenKnopf[i].Width);
+    end;
+  end;
+  if (PfeilA = nil) or (PfeilB = nil) then
+    Exit;
+  if (AnkerA <> nil) and (AnkerB <> nil) then
+  begin
+    Setzen(Unten, PfeilA, SchildVon(PfeilA), AnkerA.Left, PfeilA.Width);
+    Setzen(Unten, PfeilB, SchildVon(PfeilB), AnkerB.Left, PfeilB.Width);
+  end
+  else
+  begin
+    if n >= 3 then
+      Mitte := ObenKnopf[n div 2].Left + ObenKnopf[n div 2].Width div 2
+    else if n = 2 then
+      Mitte := (ObenKnopf[0].Left + ObenKnopf[1].Left + ObenKnopf[1].Width) div 2
+    else
+      Mitte := Unten.ClientWidth div 2;
+    Paar := PfeilA.Width + Luecke + PfeilB.Width;
+    Links := Mitte - Paar div 2;
+    if Links < UntenKnopf[0].Left + UntenKnopf[0].Width + Luecke then
+      Links := UntenKnopf[0].Left + UntenKnopf[0].Width + Luecke;
+    if Links + Paar > UntenKnopf[Letzt].Left - Luecke then
+      Links := UntenKnopf[Letzt].Left - Luecke - Paar;
+    Setzen(Unten, PfeilA, SchildVon(PfeilA), Links, PfeilA.Width);
+    Setzen(Unten, PfeilB, SchildVon(PfeilB), PfeilA.Left + PfeilA.Width + Luecke,
+      PfeilB.Width);
   end;
 end;
 

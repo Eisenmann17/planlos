@@ -265,41 +265,15 @@ begin
 end;
 
 procedure TStuecklisteFenster.LeistenOrdnen(Sender: TObject);
-
-  procedure Reihe(Eltern: TPanel; const Knoepfe: array of TButton;
-    const Schilder: array of TLabel);
-  var
-    i, Zahl, Luecke, Breite, Links: Integer;
-  begin
-    if Eltern = nil then
-      Exit;
-    Zahl := Length(Knoepfe);
-    if Zahl = 0 then
-      Exit;
-    Luecke := 8;
-    Breite := (Eltern.ClientWidth - Luecke * (Zahl + 1)) div Zahl;
-    if Breite < 72 then
-      Breite := 72;
-    Links := Luecke;
-    for i := 0 to Zahl - 1 do
-    begin
-      if Knoepfe[i] = nil then
-        Continue;
-      if (i <= High(Schilder)) and (Schilder[i] <> nil) then
-        TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite)
-      else
-        TastenknopfPlatz(Knoepfe[i], nil, Links, Breite);
-      Links := Links + Breite + Luecke;
-    end;
-  end;
-
 begin
-  Reihe(PanelZeile, [ButtonNeu, ButtonAendern, ButtonLoeschen],
-    [LabelF2, LabelF6, LabelF8]);
-  Reihe(PanelKnopf, [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
-    [LabelEsc, FSchildHoch, FSchildRunter, LabelF10]);
   KnopfgruppenRichten(PanelZeile);
   KnopfgruppenRichten(PanelKnopf);
+  ZweiZeilenLegen(PanelZeile, PanelKnopf,
+    [ButtonNeu, ButtonAendern, ButtonLoeschen],
+    [LabelF2, LabelF6, LabelF8],
+    [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
+    [LabelEsc, FSchildHoch, FSchildRunter, LabelF10],
+    ButtonHoch, ButtonRunter, nil, nil);
 end;
 
 procedure TStuecklisteFenster.Gitter;
