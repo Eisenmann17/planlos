@@ -594,6 +594,19 @@ var
   function Zugangsdaten: Boolean;
   begin
     FillChar(FCred, SizeOf(FCred), 0);
+    if not ZertifikatPruefen then
+    begin
+      { Ohne Zertifikatsprüfung nur TLS 1.2. TLS 1.3 bietet die alte
+        Struktur unvollständig an und der Handshake bleibt stehen. }
+      FillChar(Alt, SizeOf(Alt), 0);
+      Alt.dwVersion := 4;
+      Alt.dwFlags := CredFlags;
+      Alt.grbitEnabledProtocols := SP_PROT_TLS1_2_CLIENT;
+      Status := AcquireCredentialsHandleA(nil, PAnsiChar(Paket), 2, nil, @Alt, nil, nil,
+        @FCred, @Ablauf);
+      Result := Status = SEC_E_OK;
+      Exit;
+    end;
     FillChar(Neu, SizeOf(Neu), 0);
     FillChar(Tls, SizeOf(Tls), 0);
     Neu.dwVersion := 5;
