@@ -27,6 +27,7 @@ var
   Summe: TBelegSumme;
   Kopf: TBelegKopf;
   Art: TBelegart;
+  ArtEinstellung: TBelegartEinstellung;
   FolgeFehler, Meldung, Hash, Salz: string;
   FS: TFormatSettings;
   Rabatt: Double;
@@ -41,12 +42,11 @@ var
   ESatz, ESatz2: TEinstellung;
   FensterZeilen: TStringList;
   Sicherung: TSearchRec;
-  GrafikId, KopfBrief, BildId: Int64;
+  BildId: Int64;
   Roh: RawByteString;
   Bild: TFPMemoryImage;
   Schreiber: TFPWriterPNG;
   Strom: TStringStream;
-  StandardAn: Boolean;
   Stueck, StueckGelesen: TStueckliste;
   ProbePos: array[0..1] of TBelegPosition;
   LayoutHinweis: string;
@@ -147,7 +147,7 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 26 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 27 then
         Fehlschlag('Das Schema soll auf Version 26 stehen.');
       if DB.Ganzzahl(
         'SELECT textzeilen FROM modulart WHERE kuerzel = ''angebot''') <> 3 then
@@ -918,14 +918,37 @@ begin
         Fehlschlag(FolgeFehler);
       if not GrafikInhalt(BildId, Meldung, Roh) or (Meldung <> 'png') or (Roh = '') then
         Fehlschlag('Die Grafik kommt nicht wieder aus der Datenbank.');
-      KopfBrief := 1;
-      if not BriefkopfDaten(KopfBrief, Name, Fehler, Meldung, GrafikId, StandardAn) then
-        Fehlschlag('Der Briefkopf lässt sich nicht lesen.');
-      if not BriefkopfSpeichern(KopfBrief, Name, Fehler, Meldung, BildId,
-        StandardAn, FolgeFehler) then
+      if DB.Skalar('SELECT brief_z1 FROM modulart WHERE kuerzel = ''angebot''') <>
+        'Planlos · Musterweg 1 · 12345 Musterstadt' then
+        Fehlschlag('Der bisherige Briefkopftext fehlt in der Belegart.');
+      if (DB.Skalar('SELECT brief_z1_y FROM modulart WHERE kuerzel = ''angebot''') <> '43') or
+         (DB.Skalar('SELECT brief_logo_y FROM modulart WHERE kuerzel = ''angebot''') <> '8') or
+         (DB.Skalar('SELECT brief_logo_x FROM modulart WHERE kuerzel = ''angebot''') <> '25') then
+        Fehlschlag('Logo und Schriftzug sitzen nicht an der bisherigen Stelle.');
+      if not BelegartEinstellungLaden(
+        DB.Ganzzahl('SELECT id FROM modulart WHERE kuerzel = ''angebot'''),
+        ArtEinstellung) then
+        Fehlschlag('Die Belegart für den Briefkopf lässt sich nicht laden.');
+      ArtEinstellung.Brief.LogoId := BildId;
+      ArtEinstellung.Brief.LogoX := 30;
+      ArtEinstellung.Brief.LogoY := 6;
+      ArtEinstellung.Brief.Zug1.Text := 'Briefprobe';
+      ArtEinstellung.Brief.Zug1.X := 40;
+      ArtEinstellung.Brief.Zug1.Y := 20;
+      ArtEinstellung.Brief.Zug1.Schrift := 'Helvetica|14|1|CC0000';
+      ArtEinstellung.Brief.Zug2.Text := 'Zweite Zeile';
+      ArtEinstellung.Brief.Zug2.X := 18;
+      ArtEinstellung.Brief.Zug2.Y := 12;
+      ArtEinstellung.Brief.Zug2.Schrift := 'Times-Roman|11|2|0000AA';
+      if BelegartEinstellungSpeichern(ArtEinstellung, FolgeFehler) = 0 then
         Fehlschlag(FolgeFehler);
-      if not GrafikVonBriefkopf(KopfBrief, Vorlage.GrafikArt, Vorlage.GrafikDaten) then
-        Fehlschlag('Die Grafik hängt nicht am Briefkopf.');
+      if not BelegartEinstellungLaden(ArtEinstellung.Id, ArtEinstellung) or
+         (ArtEinstellung.Brief.LogoId <> BildId) or
+         (ArtEinstellung.Brief.Zug1.Text <> 'Briefprobe') or
+         (ArtEinstellung.Brief.Zug1.X <> 40) or
+         (ArtEinstellung.Brief.Zug2.Text <> 'Zweite Zeile') or
+         (ArtEinstellung.Brief.Zug2.Y <> 12) then
+        Fehlschlag('Der Briefkopf der Belegart bleibt nicht gespeichert.');
       if not BelegPdfSchreiben(Kopf, Positionen, Vorlage, 'Angebot', 'Klaus Berger',
         GetTempDir + 'planlos-grafik.pdf', SeitenZahl, FolgeFehler) then
         Fehlschlag(FolgeFehler);
@@ -938,8 +961,9 @@ begin
       finally
         Free;
       end;
-      if Pos('/Image', Inhalt) = 0 then
-        Fehlschlag('Der Druck enthält die Briefkopf-Grafik nicht.');
+      if (Pos('/Image', Inhalt) = 0) or (Pos('Briefprobe', Inhalt) = 0) or
+         (Pos('Zweite Zeile', Inhalt) = 0) then
+        Fehlschlag('Der Druck enthält Logo oder Schriftzug nicht.');
       if not EinstellungLesen(QKundeHaupt, BelegartHaupt, BenutzerAdmin, ESatz) then
         Fehlschlag('Der Admin-Satz für Kunde fehlt.');
       ESatz.Filter := 'Meier';
@@ -963,7 +987,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 26 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 27 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');

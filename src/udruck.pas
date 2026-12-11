@@ -52,58 +52,8 @@ function BelegPdfSchreiben(const Kopf: TBelegKopf;
 implementation
 
 uses
-  Math, fppdf, FPImage, FPReadJPEG, FPReadPNG, udatenbank, udrucklayout, ustueckliste;
-
-procedure GrafikAufSeite(Doc: TPDFDocument; Seite: TPDFPage;
-  const Vorlage: TDruckvorlage; Links, LogoX, LogoY: Single);
-var
-  Strom: TStringStream;
-  Leser: TFPCustomImageReaderClass;
-  Bild: TFPMemoryImage;
-  LeserObjekt: TFPCustomImageReader;
-  Nr: Integer;
-  Breite, Hoehe: Single;
-begin
-  if (Seite = nil) or (Vorlage.GrafikDaten = '') then
-    Exit;
-  if Vorlage.GrafikArt = 'jpg' then
-    Leser := TFPReaderJPEG
-  else if Vorlage.GrafikArt = 'png' then
-    Leser := TFPReaderPNG
-  else
-    Exit;
-  Strom := TStringStream.Create(Vorlage.GrafikDaten);
-  Bild := TFPMemoryImage.Create(0, 0);
-  LeserObjekt := Leser.Create;
-  try
-    try
-      Strom.Position := 0;
-      Bild.LoadFromStream(Strom, LeserObjekt);
-      Hoehe := 18;
-      if Bild.Height > 0 then
-        Breite := Hoehe * Bild.Width / Bild.Height
-      else
-        Breite := Hoehe;
-      if Breite > 70 then
-      begin
-        Hoehe := Hoehe * 70 / Breite;
-        Breite := 70;
-      end;
-      Strom.Position := 0;
-      Nr := Doc.Images.AddFromStream(Strom, Leser, False);
-      if LogoX < 0 then
-        Seite.DrawImage(Links, 297 - 8 - Hoehe, Breite, Hoehe, Nr)
-      else
-        Seite.DrawImage(LogoX, 297 - LogoY - Hoehe, Breite, Hoehe, Nr);
-    except
-      { Eine defekte Grafik lässt den übrigen Beleg trotzdem entstehen. }
-    end;
-  finally
-    LeserObjekt.Free;
-    Bild.Free;
-    Strom.Free;
-  end;
-end;
+  Math, fppdf, FPImage, FPReadJPEG, FPReadPNG, udatenbank, udrucklayout, ustueckliste,
+  ubrief, umodulart, ugrafik;
 
 var
   HinweisZuletzt: string;
@@ -111,6 +61,97 @@ var
 const
   SeiteHoch = 297;
   ZeileMm = 5;
+
+procedure BriefkopfZeichnen(Doc: TPDFDocument; Seite: TPDFPage; const Modul: string);
+
+  procedure ZugZeichnen(const Zug: TSchriftzug);
+  var
+    Name, Rest, Teil: string;
+    Groesse, Stil, Rot, Gruen, Blau, Schnitt, Nummer, SchriftNr: Integer;
+    Y: Single;
+  begin
+    if Trim(Zug.Text) = '' then
+      Exit;
+    SchriftTeile(Zug.Schrift, Name, Groesse, Stil, Rot, Gruen, Blau);
+    SchriftNr := Doc.AddFont(PdfSchriftname(Name, Stil));
+    Seite.SetFont(SchriftNr, Groesse);
+    Seite.SetColor($FF000000 or (Cardinal(Rot) shl 16) or (Cardinal(Gruen) shl 8) or
+      Cardinal(Blau), False);
+    Rest := Zug.Text;
+    Nummer := 0;
+    while Rest <> '' do
+    begin
+      Schnitt := Pos(#10, Rest);
+      if Schnitt = 0 then
+      begin
+        Teil := Rest;
+        Rest := '';
+      end
+      else
+      begin
+        Teil := Copy(Rest, 1, Schnitt - 1);
+        Delete(Rest, 1, Schnitt);
+        if (Teil <> '') and (Teil[Length(Teil)] = #13) then
+          Delete(Teil, Length(Teil), 1);
+      end;
+      Y := Zug.Y + Nummer * ZeilenAbstandMm(Groesse) + 0.8 * Groesse * 25.4 / 72;
+      if Teil <> '' then
+        Seite.WriteText(Zug.X, SeiteHoch - Y, Teil, 0, (Stil and 4) <> 0, False);
+      Inc(Nummer);
+    end;
+  end;
+
+  procedure LogoZeichnen(const Brief: TBriefkopf);
+  var
+    Art: string;
+    Daten: RawByteString;
+    Strom: TStringStream;
+    Leser: TFPCustomImageReaderClass;
+    Bild: TFPMemoryImage;
+    LeserObjekt: TFPCustomImageReader;
+    Nr: Integer;
+    Breite, Hoehe: Single;
+  begin
+    if (Brief.LogoId <= 0) or not GrafikInhalt(Brief.LogoId, Art, Daten) or (Daten = '') then
+      Exit;
+    if Art = 'jpg' then
+      Leser := TFPReaderJPEG
+    else if Art = 'png' then
+      Leser := TFPReaderPNG
+    else
+      Exit;
+    Strom := TStringStream.Create(Daten);
+    Bild := TFPMemoryImage.Create(0, 0);
+    LeserObjekt := Leser.Create;
+    try
+      try
+        Strom.Position := 0;
+        Bild.LoadFromStream(Strom, LeserObjekt);
+        LogoMass(Bild.Width, Bild.Height, Breite, Hoehe);
+        Strom.Position := 0;
+        Nr := Doc.Images.AddFromStream(Strom, Leser, False);
+        Seite.DrawImage(Brief.LogoX, SeiteHoch - Brief.LogoY - Hoehe, Breite, Hoehe, Nr);
+      except
+        { Eine defekte Grafik lässt den übrigen Beleg trotzdem entstehen. }
+      end;
+    finally
+      LeserObjekt.Free;
+      Bild.Free;
+      Strom.Free;
+    end;
+  end;
+
+var
+  Brief: TBriefkopf;
+begin
+  if (Doc = nil) or (Seite = nil) or not BriefkopfVonKuerzel(Modul, Brief) then
+    Exit;
+  LogoZeichnen(Brief);
+  ZugZeichnen(Brief.Zug1);
+  ZugZeichnen(Brief.Zug2);
+  Seite.SetColor($FF000000, False);
+  Seite.SetColor($FF000000, True);
+end;
 
 function Bereit: Boolean;
 begin
@@ -634,19 +675,7 @@ begin
           SpalteX := SpalteX + Layout.Spalten[s].BreiteMm;
       end;
       NeueSeite;
-      GrafikAufSeite(Doc, Blatt[High(Blatt)], Vorlage, Links,
-        Vorlage.LogoLinksMm, Vorlage.LogoObenMm);
-      b := BereichBei('firmenkopf');
-      s := FeldBei(b, 'absender');
-      if s >= 0 then
-      begin
-        TextAn(Layout.Bereiche[b].Felder[s], Vorlage.Absender);
-        if Layout.Bereiche[b].Felder[s].Sichtbar and (Vorlage.Absender <> '') then
-          Strich(Layout.Bereiche[b].Felder[s].XMm,
-            Layout.Bereiche[b].Felder[s].YMm + 2,
-            Layout.Bereiche[b].Felder[s].XMm + Layout.Bereiche[b].Felder[s].BreiteMm,
-            Layout.Bereiche[b].Felder[s].YMm + 2);
-      end;
+      BriefkopfZeichnen(Doc, Blatt[High(Blatt)], Kopf.Modulart);
       b := BereichBei('anschrift');
       s := FeldBei(b, 'adresse');
       if s >= 0 then
@@ -980,11 +1009,7 @@ begin
       Rechts := 210 - Vorlage.RandRechtsMm;
       Grenze := SeiteHoch - Vorlage.RandUntenMm - 8;
       NeueSeite;
-      GrafikAufSeite(Doc, Blatt[High(Blatt)], Vorlage, Links,
-        Vorlage.LogoLinksMm, Vorlage.LogoObenMm);
-      Text(Links, Vorlage.AnschriftObenMm, 7, Vorlage.Absender, False);
-      Strich(Links, Vorlage.AnschriftObenMm + 2, Links + 80,
-        Vorlage.AnschriftObenMm + 2);
+      BriefkopfZeichnen(Doc, Blatt[High(Blatt)], Kopf.Modulart);
       Oben := Vorlage.AnschriftObenMm + 6;
       Rest := Kopf.AdresseText;
       while Rest <> '' do

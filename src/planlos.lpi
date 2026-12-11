@@ -215,16 +215,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ugrafik"/>
       </Unit36>
+      <Unit45>
+        <Filename Value="ubrief.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ubrief"/>
+      </Unit45>
       <Unit37>
         <Filename Value="ugrafikfenster.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="ugrafikfenster"/>
       </Unit37>
-      <Unit38>
-        <Filename Value="ubriefkopffenster.pas"/>
-        <IsPartOfProject Value="True"/>
-        <UnitName Value="ubriefkopffenster"/>
-      </Unit38>
       <Unit39>
         <Filename Value="ustueckliste.pas"/>
         <IsPartOfProject Value="True"/>

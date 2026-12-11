@@ -18,9 +18,6 @@ type
   TBelegfenster = class(TForm)
     PanelKopf: TPanel;
     LabelKopf: TLabel;
-    LabelBriefkopf: TLabel;
-    EditBriefkopf: TEdit;
-    CheckBriefkopf: TCheckBox;
     MemoAdresse: TMemo;
     LabelKopftext: TLabel;
     MemoKopf: TMemo;
@@ -82,9 +79,6 @@ type
     procedure FormZerstoeren(Sender: TObject);
     procedure FormGeaendert(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure LogoKlappen(Sender: TObject);
-    procedure BildWaehlen(Sender: TObject);
-    procedure LogoDateiWaehlen(Sender: TObject);
     procedure KopfKlappen(Sender: TObject);
     procedure InternKlappen(Sender: TObject);
     procedure SummeKlappen(Sender: TObject);
@@ -96,12 +90,9 @@ type
     procedure ProjektSuchen(Sender: TObject);
     procedure AdresseSuchen(Sender: TObject);
     procedure GruppeSuchen(Sender: TObject);
-    procedure BriefkopfSuchen(Sender: TObject);
-    procedure GrafikImKopf;
     procedure NeuKlick(Sender: TObject);
     procedure AusgabeKlick(Sender: TObject);
     procedure KopfAusMaske;
-    procedure BriefkoepfeFuellen;
     procedure MenuArtikel(Sender: TObject);
     procedure MenuStueckliste(Sender: TObject);
     procedure MenuNeueStueckliste(Sender: TObject);
@@ -125,7 +116,6 @@ type
     FZeile: Integer;
     FUeberschrift: TLabel;
     FKopfOffen: Boolean;
-    FLogoOffen: Boolean;
     FInternOffen: Boolean;
     FSummeOffen: Boolean;
     FFussOffen: Boolean;
@@ -135,11 +125,6 @@ type
     FMenuF2: TPopupMenu;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
-    PanelLogo: TPanel;
-    LabelLogo: TLabel;
-    ImageKopf: TImage;
-    FLogoVorschau: TImage;
-    ButtonBild: TButton;
     PanelKi: TPanel;
     FFolge: array of TButton;
     FFolgeAngelegt: Boolean;
@@ -207,7 +192,7 @@ implementation
 
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
-  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ugrafik, ustuecklistefenster,
+  uprojekt, uartikelwahl, udruck, ufenster, ufensterdaten, ustuecklistefenster,
   ueinstellung;
 
 const
@@ -423,48 +408,6 @@ begin
   EditPosText.WordWrap := True;
   EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
-  PanelLogo := TPanel.Create(Self);
-  PanelLogo.Parent := Self;
-  PanelLogo.Name := 'PanelLogo';
-  PanelLogo.BevelOuter := bvNone;
-  PanelLogo.Caption := '';
-  PanelLogo.Height := 17;
-  PanelLogo.Align := alTop;
-  PanelLogo.Top := 0;
-  LabelLogo := TLabel.Create(Self);
-  LabelLogo.Parent := PanelLogo;
-  LabelLogo.Name := 'LabelLogo';
-  LabelLogo.Align := alTop;
-  LabelLogo.Height := 17;
-  LabelLogo.AutoSize := False;
-  LabelLogo.Caption := '▸ Briefkopf/Logo';
-  LabelLogo.Font.Color := clNavy;
-  LabelLogo.Font.Style := [fsBold];
-  LabelLogo.OnClick := @LogoKlappen;
-  ImageKopf := TImage.Create(Self);
-  ImageKopf.Parent := PanelLogo;
-  ImageKopf.Name := 'ImageKopf';
-  ImageKopf.SetBounds(8, 22, 240, 68);
-  ImageKopf.Proportional := True;
-  ImageKopf.Stretch := True;
-  ImageKopf.Center := True;
-  LabelBriefkopf.Parent := PanelLogo;
-  LabelBriefkopf.SetBounds(260, 24, 90, 16);
-  LabelBriefkopf.Caption := 'Briefkopf >';
-  LabelBriefkopf.OnClick := @BriefkopfSuchen;
-  EditBriefkopf.Parent := PanelLogo;
-  EditBriefkopf.Anchors := [akLeft, akTop];
-  EditBriefkopf.ReadOnly := True;
-  EditBriefkopf.SetBounds(260, 42, 160, 21);
-  CheckBriefkopf.Parent := PanelLogo;
-  CheckBriefkopf.Anchors := [akLeft, akTop];
-  CheckBriefkopf.SetBounds(432, 42, 90, 19);
-  ButtonBild := TButton.Create(Self);
-  ButtonBild.Parent := PanelLogo;
-  ButtonBild.Name := 'ButtonBild';
-  ButtonBild.SetBounds(260, 70, 90, 22);
-  ButtonBild.Caption := 'Bild…';
-  ButtonBild.OnClick := @BildWaehlen;
   PanelKi := TPanel.Create(Self);
   PanelKi.Parent := PanelKopf;
   PanelKi.Name := 'PanelKi';
@@ -473,7 +416,6 @@ begin
   PanelKi.BevelOuter := bvNone;
   PanelKi.Color := clBtnFace;
   PanelKi.ParentBackground := False;
-  EditBriefkopf.OnClick := @BriefkopfSuchen;
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
@@ -672,25 +614,6 @@ begin
   ZeileAnlegen;
 end;
 
-procedure TBelegfenster.BriefkoepfeFuellen;
-var
-  Namen, Nummern: TStringList;
-  i: Integer;
-begin
-  EditBriefkopf.Text := '';
-  Namen := TStringList.Create;
-  Nummern := TStringList.Create;
-  try
-    BriefkoepfeHolen(Namen, Nummern);
-    for i := 0 to Nummern.Count - 1 do
-      if StrToInt64Def(Nummern[i], 0) = FKopf.BriefkopfId then
-        EditBriefkopf.Text := Namen[i];
-  finally
-    Namen.Free;
-    Nummern.Free;
-  end;
-end;
-
 function TBelegfenster.OeffneNeu(const Kuerzel: string): Boolean;
 begin
   Result := BelegartLaden(Kuerzel, FArt);
@@ -721,7 +644,6 @@ end;
 
 procedure TBelegfenster.KlappenLesen;
 begin
-  FLogoOffen := FArt.LogoAn;
   FKopfOffen := FArt.KopfAn;
   FInternOffen := FArt.InternAn;
   FSummeOffen := FArt.SummeAn;
@@ -732,12 +654,7 @@ procedure TBelegfenster.Klappe(const Bereich: string);
 var
   Offen: Boolean;
 begin
-  if Bereich = 'logo' then
-  begin
-    FLogoOffen := not FLogoOffen;
-    Offen := FLogoOffen;
-  end
-  else if Bereich = 'kopf' then
+  if Bereich = 'kopf' then
   begin
     if not FArt.Kopf then
       Exit;
@@ -766,9 +683,7 @@ begin
     Offen := FFussOffen;
   end;
   BelegartBereichSetzen(FArt.Id, Bereich, Offen);
-  if Bereich = 'logo' then
-    FArt.LogoAn := Offen
-  else if Bereich = 'kopf' then
+  if Bereich = 'kopf' then
     FArt.KopfAn := Offen
   else if Bereich = 'intern' then
     FArt.InternAn := Offen
@@ -777,11 +692,6 @@ begin
   else if Bereich = 'fuss' then
     FArt.FussAn := Offen;
   Anordnen;
-end;
-
-procedure TBelegfenster.LogoKlappen(Sender: TObject);
-begin
-  Klappe('logo');
 end;
 
 procedure TBelegfenster.KopfKlappen(Sender: TObject);
@@ -808,17 +718,6 @@ procedure TBelegfenster.Anordnen;
 var
   Unten, SummeH, FussH: Integer;
 begin
-  if PanelLogo <> nil then
-  begin
-    PanelLogo.Visible := True;
-    if FLogoOffen then
-      PanelLogo.Height := 108
-    else
-      PanelLogo.Height := 17;
-    PanelLogo.Top := 0;
-    if LabelLogo <> nil then
-      LabelLogo.Caption := Pfeil(FLogoOffen) + 'Briefkopf/Logo';
-  end;
   PanelKopf.Visible := FArt.Kopf;
   if FArt.Kopf then
     PanelKopf.Height := BereichHoehe('kopf', FKopfOffen);
@@ -875,29 +774,10 @@ begin
   EditBearbeiter.Visible := KopfAuf and FArt.ZeigeBearbeiter;
   LabelZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
   EditZeichen.Visible := KopfAuf and FArt.ZeigeZeichen;
-  LabelBriefkopf.Visible := FLogoOffen;
-  EditBriefkopf.Visible := FLogoOffen;
-  CheckBriefkopf.Visible := FLogoOffen;
-  if ButtonBild <> nil then
-    ButtonBild.Visible := FLogoOffen;
-  if ImageKopf <> nil then
-    ImageKopf.Visible := FLogoOffen;
   if PanelKi <> nil then
     PanelKi.Visible := KopfAuf;
   if KopfAuf then
     SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
-  if not FLogoOffen then
-  begin
-    LabelBriefkopf.Visible := False;
-    EditBriefkopf.Visible := False;
-    CheckBriefkopf.Visible := False;
-    if ButtonBild <> nil then
-      ButtonBild.Visible := False;
-    if ImageKopf <> nil then
-      ImageKopf.Visible := False;
-  end
-  else if ButtonBild <> nil then
-    ButtonBild.Visible := EditBriefkopf.Visible;
   if FArt.ZeichenText <> '' then
     LabelZeichen.Caption := FArt.ZeichenText;
   LabelProjekt.Visible := InternAuf and FArt.ZeigeProjekt;
@@ -936,11 +816,6 @@ begin
     else
       EditBearbeiter.Text := '';
     EditZeichen.Text := FKopf.IhrZeichen;
-    if FKopf.BriefkopfId = 0 then
-      FKopf.BriefkopfId := BriefkopfStandard;
-    BriefkoepfeFuellen;
-    CheckBriefkopf.Checked := FKopf.BriefkopfAn;
-    GrafikImKopf;
     if FKopf.ProjektStammId > 0 then
     begin
       if ProjektLaden(FKopf.ProjektStammId, Projekt) then
@@ -1346,251 +1221,6 @@ end;
 procedure TBelegfenster.FormZerstoeren(Sender: TObject);
 begin
   Application.RemoveAsyncCalls(Self);
-end;
-
-procedure TBelegfenster.GrafikImKopf;
-var
-  Art: string;
-  Daten: RawByteString;
-  Strom: TMemoryStream;
-  Bild: TGraphic;
-begin
-  if ImageKopf = nil then
-    Exit;
-  ImageKopf.Picture.Clear;
-  Daten := '';
-  if (FKopf.LogoGrafikId <= 0) or
-     not GrafikInhalt(FKopf.LogoGrafikId, Art, Daten) or (Daten = '') then
-  begin
-    Daten := '';
-    GrafikVonBriefkopf(FKopf.BriefkopfId, Art, Daten);
-  end;
-  if Daten = '' then
-    Exit;
-  if Art = 'png' then
-    Bild := TPortableNetworkGraphic.Create
-  else
-    Bild := TJPEGImage.Create;
-  Strom := TMemoryStream.Create;
-  try
-    try
-      Strom.WriteBuffer(Daten[1], Length(Daten));
-      Strom.Position := 0;
-      Bild.LoadFromStream(Strom);
-      ImageKopf.Picture.Assign(Bild);
-    except
-      ImageKopf.Picture.Clear;
-    end;
-  finally
-    Bild.Free;
-    Strom.Free;
-  end;
-end;
-
-procedure TBelegfenster.LogoDateiWaehlen(Sender: TObject);
-var
-  Dialog: TOpenDialog;
-  Strom: TFileStream;
-  Daten: RawByteString;
-  Art, Fehler, Bildname: string;
-  Id: Int64;
-begin
-  Dialog := TOpenDialog.Create(Self);
-  try
-    Dialog.Title := 'Logo';
-    Dialog.Filter := 'Bilder (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg';
-    Dialog.InitialDir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
-      'bilder' + PathDelim + 'logo';
-    if not Dialog.Execute then
-      Exit;
-    Strom := TFileStream.Create(Dialog.FileName, fmOpenRead or fmShareDenyNone);
-    try
-      SetLength(Daten, Strom.Size);
-      if Length(Daten) > 0 then
-        Strom.ReadBuffer(Daten[1], Length(Daten));
-    finally
-      Strom.Free;
-    end;
-  finally
-    Dialog.Free;
-  end;
-  Art := GrafikArtErkennen(Daten);
-  if Art = '' then
-  begin
-    ShowMessage('Erlaubt sind PNG und JPG.');
-    Exit;
-  end;
-  Id := 0;
-  Bildname := 'Logo ' + FormatDateTime('yyyymmddhhnnss', Now);
-  if not GrafikSpeichern(Id, Bildname, Art, Daten, Fehler) then
-  begin
-    ShowMessage(Fehler);
-    Exit;
-  end;
-  FKopf.LogoGrafikId := Id;
-  GrafikImKopf;
-  if FLogoVorschau <> nil then
-    FLogoVorschau.Picture.Assign(ImageKopf.Picture);
-end;
-
-procedure TBelegfenster.BildWaehlen(Sender: TObject);
-var
-  Form: TForm;
-  Vorschau: TImage;
-  Links, Oben: TEdit;
-  DateiKnopf: TButton;
-  Bisher: Int64;
-  LinksMm, ObenMm: Integer;
-begin
-  Bisher := FKopf.LogoGrafikId;
-  LinksMm := FKopf.LogoLinksMm;
-  ObenMm := FKopf.LogoObenMm;
-  Form := TForm.CreateNew(nil);
-  try
-    Form.Caption := 'Logo';
-    Form.Position := poScreenCenter;
-    Form.BorderStyle := bsDialog;
-    Form.Width := 420;
-    Form.Height := 280;
-    Vorschau := TImage.Create(Form);
-    Vorschau.Parent := Form;
-    Vorschau.SetBounds(16, 12, 240, 80);
-    Vorschau.Proportional := True;
-    Vorschau.Stretch := True;
-    Vorschau.Center := True;
-    Vorschau.Picture.Assign(ImageKopf.Picture);
-    DateiKnopf := TButton.Create(Form);
-    DateiKnopf.Parent := Form;
-    DateiKnopf.SetBounds(270, 36, 120, 26);
-    DateiKnopf.Caption := 'Bild…';
-    DateiKnopf.OnClick := @LogoDateiWaehlen;
-    FLogoVorschau := Vorschau;
-    with TLabel.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(16, 112, 160, 16);
-      Caption := 'Links, mm';
-    end;
-    Links := TEdit.Create(Form);
-    Links.Parent := Form;
-    Links.SetBounds(180, 108, 60, 22);
-    if LinksMm >= 0 then
-      Links.Text := IntToStr(LinksMm);
-    with TLabel.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(16, 144, 160, 16);
-      Caption := 'Oben, mm';
-    end;
-    Oben := TEdit.Create(Form);
-    Oben.Parent := Form;
-    Oben.SetBounds(180, 140, 60, 22);
-    if ObenMm >= 0 then
-      Oben.Text := IntToStr(ObenMm);
-    with TLabel.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(16, 172, 380, 28);
-      AutoSize := False;
-      WordWrap := True;
-      Caption := 'Leer lässt das Logo an der bisherigen Stelle.';
-    end;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(16, 210, 110, 26);
-      Caption := 'abbrechen';
-      Cancel := True;
-      ModalResult := mrCancel;
-    end;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(270, 210, 120, 26);
-      Caption := 'übernehmen';
-      Default := True;
-      ModalResult := mrOk;
-    end;
-    if Form.ShowModal <> mrOk then
-    begin
-      FKopf.LogoGrafikId := Bisher;
-      GrafikImKopf;
-      Exit;
-    end;
-    if Trim(Links.Text) = '' then
-      FKopf.LogoLinksMm := -1
-    else
-      FKopf.LogoLinksMm := StrToIntDef(Trim(Links.Text), -1);
-    if Trim(Oben.Text) = '' then
-      FKopf.LogoObenMm := -1
-    else
-      FKopf.LogoObenMm := StrToIntDef(Trim(Oben.Text), -1);
-  finally
-    FLogoVorschau := nil;
-    Form.Free;
-  end;
-end;
-
-procedure TBelegfenster.BriefkopfSuchen(Sender: TObject);
-var
-  Form: TForm;
-  Liste: TListBox;
-  Namen, Nummern: TStringList;
-  i: Integer;
-  Id, GrafikId: Int64;
-  Bezeichnung, Absender, Fuss: string;
-  Standard: Boolean;
-begin
-  if not ZeileNeu then
-    Exit;
-  Namen := TStringList.Create;
-  Nummern := TStringList.Create;
-  Form := TForm.CreateNew(nil);
-  try
-    BriefkoepfeHolen(Namen, Nummern);
-    Form.Caption := 'Briefkopf aussuchen';
-    Form.Position := poScreenCenter;
-    Form.BorderStyle := bsDialog;
-    Form.Width := 360;
-    Form.Height := 320;
-    Liste := TListBox.Create(Form);
-    Liste.Parent := Form;
-    Liste.SetBounds(12, 12, 330, 220);
-    Liste.Items.Assign(Namen);
-    for i := 0 to Nummern.Count - 1 do
-      if StrToInt64Def(Nummern[i], 0) = FKopf.BriefkopfId then
-        Liste.ItemIndex := i;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(12, 246, 110, 26);
-      Caption := 'abbrechen';
-      Cancel := True;
-      ModalResult := mrCancel;
-    end;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(220, 246, 120, 26);
-      Caption := 'übernehmen';
-      Default := True;
-      ModalResult := mrOk;
-    end;
-    if (Form.ShowModal <> mrOk) or (Liste.ItemIndex < 0) or
-       (Liste.ItemIndex > Nummern.Count - 1) then
-      Exit;
-    Id := StrToInt64Def(Nummern[Liste.ItemIndex], 0);
-    FKopf.BriefkopfId := Id;
-    EditBriefkopf.Text := Namen[Liste.ItemIndex];
-    GrafikId := 0;
-    if BriefkopfDaten(Id, Bezeichnung, Absender, Fuss, GrafikId, Standard) then
-      FKopf.LogoGrafikId := GrafikId;
-    GrafikImKopf;
-  finally
-    Form.Free;
-    Nummern.Free;
-    Namen.Free;
-  end;
 end;
 
 procedure BelegNeu(Formular: TCustomForm);
@@ -2023,7 +1653,6 @@ begin
   FKopf.Notiz := MemoNotiz.Text;
   FKopf.IhrZeichen := Trim(EditZeichen.Text);
   FKopf.Erfasst := Trim(EditDatum.Text);
-  FKopf.BriefkopfAn := CheckBriefkopf.Checked;
   if FKopf.Gruppierung = '' then
     FKopf.Gruppierung := Trim(EditGruppe.Text);
 end;
@@ -2031,7 +1660,7 @@ end;
 procedure TBelegfenster.AusgabeKlick(Sender: TObject);
 var
   Vorlage: TDruckvorlage;
-  Datei, Fehler, Meldung, Absender, Fusszeile: string;
+  Datei, Fehler, Meldung: string;
   Seiten: Integer;
 begin
   if not AktionZulaessig('beleg', FArt.Kuerzel, 'drucken', Meldung) then
@@ -2050,24 +1679,6 @@ begin
     Datei := GetTempDir + 'planlos-neu.pdf'
   else
     Datei := GetTempDir + 'planlos-' + FKopf.Nummer + '.pdf';
-  Vorlage.LogoLinksMm := FKopf.LogoLinksMm;
-  Vorlage.LogoObenMm := FKopf.LogoObenMm;
-  if FKopf.BriefkopfAn and BriefkopfLesen(FKopf.BriefkopfId, Absender, Fusszeile) then
-  begin
-    if Absender <> '' then
-      Vorlage.Absender := Absender;
-    if Fusszeile <> '' then
-      Vorlage.Fusszeile := Fusszeile;
-    if (FKopf.LogoGrafikId <= 0) or
-       not GrafikInhalt(FKopf.LogoGrafikId, Vorlage.GrafikArt, Vorlage.GrafikDaten) then
-      GrafikVonBriefkopf(FKopf.BriefkopfId, Vorlage.GrafikArt, Vorlage.GrafikDaten);
-  end
-  else if not FKopf.BriefkopfAn then
-  begin
-    Vorlage.Absender := '';
-    Vorlage.GrafikArt := '';
-    Vorlage.GrafikDaten := '';
-  end;
   if not BelegPdfSchreiben(FKopf, FZeilen, Vorlage, FArt.Bezeichnung,
     EditBearbeiter.Text, Datei, Seiten, Fehler) then
     ShowMessage(Fehler)
@@ -2225,8 +1836,6 @@ begin
     BearbeiterSuchen(nil)
   else if Ziel = EditDatum then
     DatumHeute(nil)
-  else if Ziel = EditBriefkopf then
-    BriefkopfSuchen(nil)
   else if Ziel = MemoKopf then
     KopftextSuchen(nil)
   else if Ziel = MemoFuss then

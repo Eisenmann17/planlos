@@ -81,7 +81,7 @@ var
 implementation
 
 uses
-  DB, SQLite3Conn, sqlite3dyn, ubenutzer, udrucklayout, ueinstellung;
+  DB, SQLite3Conn, sqlite3dyn, ubenutzer, udrucklayout, ueinstellung, ubrief;
 
 type
   TConn = TSQLite3Connection;
@@ -421,7 +421,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 26) then
+  if (Version <= 0) or (Version >= 27) then
     Exit;
   Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
   if not DirectoryExists(Ordner) then
@@ -885,6 +885,133 @@ procedure TPlanlosDatenbank.SchemaSicherstellen;
     ParameterSetzen('fensterelement_v17', '1');
   end;
 
+
+  procedure BriefkoepfeUebernehmen;
+  var
+    Arten, Zeile, Parameter: TStringList;
+    i: Integer;
+    ArtId, KopfId, LogoId, VorlageId, Absender, Fuss, BisherFuss, LogoX, LogoY, Z2: string;
+  begin
+    Arten := TStringList.Create;
+    Zeile := TStringList.Create;
+    Parameter := TStringList.Create;
+    try
+      AlleZeilen('SELECT id FROM modulart ORDER BY id', nil, Zeile, Arten);
+      for i := 0 to Arten.Count - 1 do
+      begin
+        ArtId := Trim(Arten[i]);
+        if ArtId = '' then
+          Continue;
+        Parameter.Clear;
+        Parameter.Values['id'] := ArtId;
+        KopfId := SkalarMit(
+          'SELECT briefkopf_id FROM beleg WHERE modulart_id = :id AND ' +
+          'COALESCE(briefkopf_an, 1) <> 0 AND COALESCE(briefkopf_id, 0) > 0 ' +
+          'GROUP BY briefkopf_id ORDER BY COUNT(*) DESC, briefkopf_id LIMIT 1',
+          Parameter);
+        if KopfId = '' then
+          KopfId := Skalar(
+            'SELECT id FROM briefkopf WHERE standard = 1 ORDER BY id LIMIT 1');
+        Absender := '';
+        Fuss := '';
+        LogoId := '';
+        if KopfId <> '' then
+        begin
+          Parameter.Clear;
+          Parameter.Values['id'] := KopfId;
+          ErsteZeile(
+            'SELECT absender, fusszeile, grafik_id FROM briefkopf WHERE id = :id',
+            Parameter, Zeile);
+          Absender := Zeile.Values['absender'];
+          Fuss := Zeile.Values['fusszeile'];
+          LogoId := Zeile.Values['grafik_id'];
+        end;
+        Parameter.Clear;
+        Parameter.Values['id'] := ArtId;
+        if SkalarMit(
+          'SELECT logo_grafik_id FROM beleg WHERE modulart_id = :id AND ' +
+          'COALESCE(logo_grafik_id, 0) > 0 GROUP BY logo_grafik_id ' +
+          'ORDER BY COUNT(*) DESC, logo_grafik_id LIMIT 1', Parameter) <> '' then
+          LogoId := SkalarMit(
+            'SELECT logo_grafik_id FROM beleg WHERE modulart_id = :id AND ' +
+            'COALESCE(logo_grafik_id, 0) > 0 GROUP BY logo_grafik_id ' +
+            'ORDER BY COUNT(*) DESC, logo_grafik_id LIMIT 1', Parameter);
+        LogoX := SkalarMit(
+          'SELECT logo_links_mm FROM beleg WHERE modulart_id = :id AND ' +
+          'logo_links_mm IS NOT NULL AND logo_links_mm >= 0 ' +
+          'GROUP BY logo_links_mm ORDER BY COUNT(*) DESC, logo_links_mm LIMIT 1',
+          Parameter);
+        LogoY := SkalarMit(
+          'SELECT logo_oben_mm FROM beleg WHERE modulart_id = :id AND ' +
+          'logo_oben_mm IS NOT NULL AND logo_oben_mm >= 0 ' +
+          'GROUP BY logo_oben_mm ORDER BY COUNT(*) DESC, logo_oben_mm LIMIT 1',
+          Parameter);
+        if LogoX = '' then
+          LogoX := IntToStr(BriefLogoXmm);
+        if LogoY = '' then
+          LogoY := IntToStr(BriefLogoYmm);
+        if Absender = '' then
+        begin
+          VorlageId := SkalarMit(
+            'SELECT COALESCE(druckvorlage_id, 0) FROM modulart WHERE id = :id',
+            Parameter);
+          if (VorlageId <> '') and (VorlageId <> '0') then
+          begin
+            Parameter.Values['vorlage'] := VorlageId;
+            Absender := SkalarMit(
+              'SELECT absender FROM druckvorlage WHERE id = :vorlage', Parameter);
+          end;
+        end;
+        if Absender = '' then
+          Absender := BriefText1;
+        Z2 := '';
+        VorlageId := SkalarMit(
+          'SELECT COALESCE(druckvorlage_id, 0) FROM modulart WHERE id = :id',
+          Parameter);
+        if (Fuss <> '') and (VorlageId <> '') and (VorlageId <> '0') then
+        begin
+          Parameter.Values['vorlage'] := VorlageId;
+          BisherFuss := SkalarMit(
+            'SELECT COALESCE(fusszeile, '''') FROM druckvorlage WHERE id = :vorlage',
+            Parameter);
+          if BisherFuss = '' then
+          begin
+            Parameter.Values['fuss'] := Fuss;
+            Ausfuehren(
+              'UPDATE druckvorlage SET fusszeile = :fuss WHERE id = :vorlage AND ' +
+              'COALESCE(fusszeile, '''') = ''''', Parameter);
+          end
+          else if BisherFuss <> Fuss then
+            Z2 := Fuss;
+        end
+        else if Fuss <> '' then
+          Z2 := Fuss;
+        Parameter.Clear;
+        Parameter.Values['id'] := ArtId;
+        Parameter.Values['logo'] := LogoId;
+        if Parameter.Values['logo'] = '' then
+          Parameter.Values['logo'] := '0';
+        Parameter.Values['logox'] := LogoX;
+        Parameter.Values['logoy'] := LogoY;
+        Parameter.Values['z1'] := Absender;
+        Parameter.Values['z2'] := Z2;
+        Ausfuehren(
+          'UPDATE modulart SET brief_logo_id = NULLIF(:logo, ''0''), ' +
+          'brief_logo_x = :logox, brief_logo_y = :logoy, brief_z1 = :z1, ' +
+          'brief_z1_x = ' + IntToStr(BriefZug1Xmm) + ', brief_z1_y = ' +
+          IntToStr(BriefZug1Ymm) + ', brief_z1_schrift = ' + QuotedStr(BriefSchrift1) +
+          ', brief_z2 = :z2, brief_z2_x = ' + IntToStr(BriefZug2Xmm) +
+          ', brief_z2_y = ' + IntToStr(BriefZug2Ymm) + ', brief_z2_schrift = ' +
+          QuotedStr(BriefSchrift2) + ' WHERE id = :id', Parameter);
+      end;
+    finally
+      Parameter.Free;
+      Zeile.Free;
+      Arten.Free;
+    end;
+  end;
+
+
 var
   RolleId, ModulId, RechtId: Integer;
   Sehen, Neu, Aendern, Loeschen, Drucken: Integer;
@@ -1100,10 +1227,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 26, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 27, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 26 then
-    Direkt('UPDATE schema_info SET version = 26 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 27 then
+    Direkt('UPDATE schema_info SET version = 27 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -1182,6 +1309,11 @@ begin
   Direkt(
     'UPDATE grafik SET zweck = ''leiste'' WHERE bezeichnung IN ' +
     '(''Feininger1'', ''MAV'', ''MUCHA4'', ''Madagaskar'', ''Tastaturblau1'', ''Tastaturblau2'')');
+  if ParameterLesen('briefkopf_v27', '') = '' then
+  begin
+    BriefkoepfeUebernehmen;
+    ParameterSetzen('briefkopf_v27', '1');
+  end;
   Direkt(
     'CREATE TABLE IF NOT EXISTS stueckliste (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -2378,6 +2510,17 @@ begin
       Werte.Free;
     end;
   end;
+  Spalte('modulart', 'brief_logo_id', 'INTEGER');
+  Spalte('modulart', 'brief_logo_x', 'INTEGER NOT NULL DEFAULT 25');
+  Spalte('modulart', 'brief_logo_y', 'INTEGER NOT NULL DEFAULT 8');
+  Spalte('modulart', 'brief_z1', 'TEXT');
+  Spalte('modulart', 'brief_z1_x', 'INTEGER NOT NULL DEFAULT 25');
+  Spalte('modulart', 'brief_z1_y', 'INTEGER NOT NULL DEFAULT 43');
+  Spalte('modulart', 'brief_z1_schrift', 'TEXT NOT NULL DEFAULT ''Helvetica|7|4|000000''');
+  Spalte('modulart', 'brief_z2', 'TEXT');
+  Spalte('modulart', 'brief_z2_x', 'INTEGER NOT NULL DEFAULT 120');
+  Spalte('modulart', 'brief_z2_y', 'INTEGER NOT NULL DEFAULT 8');
+  Spalte('modulart', 'brief_z2_schrift', 'TEXT NOT NULL DEFAULT ''Helvetica|11|0|000000''');
 end;
 
 function TPlanlosDatenbank.Bericht: string;

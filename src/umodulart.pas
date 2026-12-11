@@ -11,7 +11,7 @@ unit umodulart;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, ubrief;
 
 type
   TBelegartEinstellung = record
@@ -63,6 +63,7 @@ type
     Mwst: Boolean;
     MwstSatz: Integer;
     DruckvorlageId: Int64;
+    Brief: TBriefkopf;
   end;
 
 function BelegartEinstellungLaden(Id: Int64; out Art: TBelegartEinstellung): Boolean;
@@ -70,6 +71,7 @@ function BelegartEinstellungSpeichern(var Art: TBelegartEinstellung;
   out Fehler: string): Int64;
 function BelegartEinstellungLoeschen(Id: Int64; out Fehler: string): Boolean;
 function BelegartEinstellungKopieren(Id: Int64; out Fehler: string): Int64;
+function BriefkopfVonKuerzel(const Kuerzel: string; out Brief: TBriefkopf): Boolean;
 
 implementation
 
@@ -155,6 +157,35 @@ begin
   Parameter.Values['mwst'] := Bit(Art.Mwst);
   Parameter.Values['satz'] := IntToStr(Art.MwstSatz);
   Parameter.Values['vorlage'] := IntToStr(Art.DruckvorlageId);
+  Parameter.Values['logo'] := IntToStr(Art.Brief.LogoId);
+  Parameter.Values['logox'] := IntToStr(Art.Brief.LogoX);
+  Parameter.Values['logoy'] := IntToStr(Art.Brief.LogoY);
+  Parameter.Values['z1'] := Art.Brief.Zug1.Text;
+  Parameter.Values['z1x'] := IntToStr(Art.Brief.Zug1.X);
+  Parameter.Values['z1y'] := IntToStr(Art.Brief.Zug1.Y);
+  Parameter.Values['z1s'] := Art.Brief.Zug1.Schrift;
+  Parameter.Values['z2'] := Art.Brief.Zug2.Text;
+  Parameter.Values['z2x'] := IntToStr(Art.Brief.Zug2.X);
+  Parameter.Values['z2y'] := IntToStr(Art.Brief.Zug2.Y);
+  Parameter.Values['z2s'] := Art.Brief.Zug2.Schrift;
+end;
+
+procedure BriefAusZeile(Zeile: TStrings; out Brief: TBriefkopf);
+begin
+  Brief := BriefkopfVorgabe;
+  Brief.LogoId := StrToInt64Def(Zeile.Values['brief_logo_id'], 0);
+  Brief.LogoX := StrToIntDef(Zeile.Values['brief_logo_x'], BriefLogoXmm);
+  Brief.LogoY := StrToIntDef(Zeile.Values['brief_logo_y'], BriefLogoYmm);
+  Brief.Zug1.Text := Zeile.Values['brief_z1'];
+  Brief.Zug1.X := StrToIntDef(Zeile.Values['brief_z1_x'], BriefZug1Xmm);
+  Brief.Zug1.Y := StrToIntDef(Zeile.Values['brief_z1_y'], BriefZug1Ymm);
+  if Zeile.Values['brief_z1_schrift'] <> '' then
+    Brief.Zug1.Schrift := Zeile.Values['brief_z1_schrift'];
+  Brief.Zug2.Text := Zeile.Values['brief_z2'];
+  Brief.Zug2.X := StrToIntDef(Zeile.Values['brief_z2_x'], BriefZug2Xmm);
+  Brief.Zug2.Y := StrToIntDef(Zeile.Values['brief_z2_y'], BriefZug2Ymm);
+  if Zeile.Values['brief_z2_schrift'] <> '' then
+    Brief.Zug2.Schrift := Zeile.Values['brief_z2_schrift'];
 end;
 
 function BelegartEinstellungLaden(Id: Int64; out Art: TBelegartEinstellung): Boolean;
@@ -179,7 +210,9 @@ begin
       'kopf_bearbeiter, kopf_zeichen, kopftext_an, fusstext_an, kopf_zeichen_text, ' +
       'artikel_ueberschrift, datensatz_neu, datensatz_kopieren, datensatz_aendern, ' +
       'datensatz_loeschen, datensatz_suchen, datensatz_speichern, datensatz_ausgabe, ' +
-      'mwst, mwst_satz, druckvorlage_id, textzeilen, fenster_logo_an ' +
+      'mwst, mwst_satz, druckvorlage_id, textzeilen, fenster_logo_an, ' +
+      'brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, brief_z1_y, ' +
+      'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift ' +
       'FROM modulart WHERE id = :id',
       Parameter, Zeile);
     if Zeile.Values['id'] = '' then
@@ -234,6 +267,7 @@ begin
     if Art.Textzeilen < 1 then
       Art.Textzeilen := 3;
     Art.LogoAn := Wahr(Zeile.Values['fenster_logo_an']);
+    BriefAusZeile(Zeile, Art.Brief);
     Result := True;
   finally
     Zeile.Free;
@@ -299,7 +333,9 @@ begin
         'kopftext_an, fusstext_an, kopf_zeichen_text, artikel_ueberschrift, ' +
         'datensatz_neu, datensatz_kopieren, datensatz_aendern, datensatz_loeschen, ' +
         'datensatz_suchen, datensatz_speichern, datensatz_ausgabe, mwst, mwst_satz, ' +
-        'druckvorlage_id, textzeilen, fenster_logo_an, nummer_naechste) ' +
+        'druckvorlage_id, textzeilen, fenster_logo_an, nummer_naechste, ' +
+        'brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, brief_z1_y, ' +
+        'brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift) ' +
         'VALUES (:kuerzel, :name, :beschreibung, ' +
         ':kreis, :maske, :beschriftung, :aktiv, :sortierung, :links, :oben, :breite, ' +
         ':hoehe, :kopf, :intern, :positionen, :summe, :fuss, :kopf_an, :intern_an, ' +
@@ -307,7 +343,8 @@ begin
         ':z_kopfadr, :z_nr, :z_datum, :z_bearbeiter, :z_zeichen, :z_kopftext, ' +
         ':z_fusstext, :zeichen, :ueberschrift, :neu, :kopieren, :aendern, :loeschen, ' +
         ':suchen, :speichern, :ausgabe, :mwst, :satz, NULLIF(:vorlage, ''0''), ' +
-        ':textzeilen, :logo_an, 1)',
+        ':textzeilen, :logo_an, 1, NULLIF(:logo, ''0''), :logox, :logoy, :z1, :z1x, :z1y, ' +
+        ':z1s, :z2, :z2x, :z2y, :z2s)',
         Parameter);
       Art.Id := StrToInt64Def(Trim(PlanlosDB.Skalar('SELECT last_insert_rowid()')), 0);
     end
@@ -333,7 +370,11 @@ begin
       'datensatz_loeschen = :loeschen, datensatz_suchen = :suchen, ' +
       'datensatz_speichern = :speichern, datensatz_ausgabe = :ausgabe, mwst = :mwst, ' +
       'mwst_satz = :satz, druckvorlage_id = NULLIF(:vorlage, ''0''), ' +
-      'textzeilen = :textzeilen, fenster_logo_an = :logo_an WHERE id = :id',
+      'textzeilen = :textzeilen, fenster_logo_an = :logo_an, ' +
+      'brief_logo_id = NULLIF(:logo, ''0''), brief_logo_x = :logox, brief_logo_y = :logoy, ' +
+      'brief_z1 = :z1, brief_z1_x = :z1x, brief_z1_y = :z1y, brief_z1_schrift = :z1s, ' +
+      'brief_z2 = :z2, brief_z2_x = :z2x, brief_z2_y = :z2y, brief_z2_schrift = :z2s ' +
+      'WHERE id = :id',
       Parameter) < 1 then
     begin
       Fehler := 'Die Belegart wurde nicht gespeichert.';
@@ -401,6 +442,32 @@ begin
   Art.Kuerzel := Art.Kuerzel + '-kopie';
   Art.Bezeichnung := Art.Bezeichnung + ' Kopie';
   Result := BelegartEinstellungSpeichern(Art, Fehler);
+end;
+
+function BriefkopfVonKuerzel(const Kuerzel: string; out Brief: TBriefkopf): Boolean;
+var
+  Parameter, Zeile: TStringList;
+begin
+  Result := False;
+  Brief := BriefkopfVorgabe;
+  if not Bereit or (Trim(Kuerzel) = '') then
+    Exit;
+  Parameter := TStringList.Create;
+  Zeile := TStringList.Create;
+  try
+    Parameter.Values['kuerzel'] := Kuerzel;
+    PlanlosDB.ErsteZeile(
+      'SELECT brief_logo_id, brief_logo_x, brief_logo_y, brief_z1, brief_z1_x, ' +
+      'brief_z1_y, brief_z1_schrift, brief_z2, brief_z2_x, brief_z2_y, brief_z2_schrift ' +
+      'FROM modulart WHERE kuerzel = :kuerzel', Parameter, Zeile);
+    if Zeile.Count = 0 then
+      Exit;
+    BriefAusZeile(Zeile, Brief);
+    Result := True;
+  finally
+    Zeile.Free;
+    Parameter.Free;
+  end;
 end;
 
 end.

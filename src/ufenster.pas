@@ -447,10 +447,6 @@ begin
     if Kontrolle = 'ButtonSpeichern' then Exit('speichern');
     if Kontrolle = 'ButtonAusgabe' then Exit('ausgabe');
     if (Kontrolle = 'MemoKopf') or (Kontrolle = 'LabelKopftext') then Exit('kopftext');
-    if (Kontrolle = 'EditBriefkopf') or (Kontrolle = 'LabelBriefkopf') or
-       (Kontrolle = 'CheckBriefkopf') or (Kontrolle = 'ImageKopf') or
-       (Kontrolle = 'ButtonBild') then
-      Exit('briefkopf');
     if Kontrolle = 'PanelKi' then Exit('ki');
   end
   else if Fenster = 'artikelwahl' then
