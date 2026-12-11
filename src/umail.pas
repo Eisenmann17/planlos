@@ -20,6 +20,10 @@ type
   Das Programm selbst lässt sie an. }
 procedure MailZertifikatPruefen(An: Boolean);
 
+{ Nur der Gruß des Servers, ohne Anmeldung und ohne Versand. }
+function MailGruss(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
+  out Gruss, Fehler: string): Boolean;
+
 function SmtpPruefen(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
   const Benutzer, Passwort: string; out Fehler: string): Boolean;
 function ImapPruefen(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
@@ -214,6 +218,9 @@ const
   SEC_I_COMPLETE_NEEDED = $00090313;
   SEC_I_COMPLETE_AND_CONTINUE = $00090314;
   SEC_E_INCOMPLETE_MESSAGE = Integer($80090318);
+  SEC_I_RENEGOTIATE = $00090321;
+  SEC_E_INVALID_TOKEN = Integer($80090308);
+  SEC_E_ILLEGAL_MESSAGE = Integer($80090326);
   SECBUFFER_EMPTY = 0;
   SECBUFFER_DATA = 1;
   SECBUFFER_TOKEN = 2;
@@ -222,6 +229,12 @@ const
   SECBUFFER_STREAM_HEADER = 7;
   SECPKG_ATTR_STREAM_SIZES = 4;
   ISC_FLAGS = $00000004 or $00000008 or $00000010 or $00000100 or $00004000 or $00008000;
+  SCH_CRED_MANUAL = $00000008;
+  SCH_CRED_NO_DEFAULT = $00000010;
+  SCH_CRED_AUTO = $00000020;
+  SP_PROT_TLS1_2_CLIENT = $00000800;
+  SP_PROT_TLS1_3_CLIENT = $00002000;
+  PROTOKOLL_ALT = $00000008 or $00000020 or $00000080 or $00000200;
 
 type
   TSecHandle = record
@@ -254,6 +267,28 @@ type
     dwSessionLifespan: Cardinal;
     dwFlags: Cardinal;
     dwCredFormat: Cardinal;
+  end;
+  { SCH_CREDENTIALS, Version 5. Damit verhandelt Windows 10/11 TLS 1.3. }
+  TTlsParameter = record
+    cAlpnIds: Cardinal;
+    rgstrAlpnIds: Pointer;
+    grbitDisabledProtocols: Cardinal;
+    cDisabledCrypto: Cardinal;
+    pDisabledCrypto: Pointer;
+    dwFlags: Cardinal;
+  end;
+  TSchCredentials = record
+    dwVersion: Cardinal;
+    dwCredFormat: Cardinal;
+    cCreds: Cardinal;
+    paCred: Pointer;
+    hRootStore: THandle;
+    cMappers: Cardinal;
+    aphMappers: Pointer;
+    dwSessionLifespan: Cardinal;
+    dwFlags: Cardinal;
+    cTlsParameters: Cardinal;
+    pTlsParameters: Pointer;
   end;
   TStreamSizes = record
     cbHeader: Cardinal;
@@ -292,6 +327,7 @@ type
   private
     FSock: TInetSocket;
     FHost: string;
+    FPort: Integer;
     FAktiv: Boolean;
     FPuffer: RawByteString;
     FPos: Integer;
@@ -302,6 +338,8 @@ type
     FKontextDa: Boolean;
     FGroessen: TStreamSizes;
     FCipher: RawByteString;
+    function Nachverhandeln(const Token: RawByteString; out Fehler: string): Boolean;
+    function TokenSenden(Puffer: Pointer; Laenge: Cardinal; out Fehler: string): Boolean;
     {$ELSE}
     FCtx: Pointer;
     FSsl: Pointer;
@@ -334,12 +372,25 @@ begin
     Exit;
   end;
   FHost := Trim(Host);
+  FPort := Port;
   try
     FSock := TInetSocket.Create(FHost, Word(Port));
   except
-    Fehler := 'Der Server ' + FHost + ' ist nicht erreichbar.';
-    FSock := nil;
-    Exit;
+    on E: ESocketError do
+    begin
+      FSock := nil;
+      if E.Code = seHostNotFound then
+        Fehler := 'Server nicht gefunden (Name prüfen).'
+      else
+        Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+      Exit;
+    end;
+    on E: Exception do
+    begin
+      FSock := nil;
+      Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+      Exit;
+    end;
   end;
   FSock.IOTimeout := WarteMs;
   Result := True;
@@ -380,9 +431,146 @@ begin
 end;
 
 {$IFDEF MSWINDOWS}
+function SchannelHex(Status: LongInt): string;
+begin
+  Result := IntToHex(Cardinal(Status), 8);
+end;
+
+function SchannelFehler(Status: LongInt): string;
+begin
+  if (Status = Integer($80090322)) or (Status = Integer($80090325)) or
+    (Status = Integer($80090327)) or (Status = Integer($80090328)) then
+    Result := 'Das Zertifikat des Servers wurde nicht akzeptiert (Fehler ' +
+      SchannelHex(Status) + ').'
+  else
+    Result := 'Die verschlüsselte Verbindung wurde abgelehnt (Fehler ' +
+      SchannelHex(Status) + ').';
+end;
+
+function TKanal.TokenSenden(Puffer: Pointer; Laenge: Cardinal; out Fehler: string): Boolean;
+var
+  Stueck: RawByteString;
+begin
+  Result := True;
+  Fehler := '';
+  if Puffer = nil then
+    Exit;
+  if Laenge > 0 then
+  begin
+    SetLength(Stueck, Laenge);
+    Move(Puffer^, Stueck[1], Laenge);
+  end;
+  FreeContextBuffer(Puffer);
+  if (Laenge > 0) and not RohSenden(Stueck) then
+  begin
+    Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+    Result := False;
+  end;
+end;
+
+function TKanal.Nachverhandeln(const Token: RawByteString; out Fehler: string): Boolean;
+var
+  Status: LongInt;
+  Attr: Cardinal;
+  Ablauf: TTimeStamp;
+  ZielName: AnsiString;
+  Daten, Stueck: RawByteString;
+  InBuf: array[0..1] of TSecBuffer;
+  InDesc: TSecBufferDesc;
+  OutBuf: TSecBuffer;
+  OutDesc: TSecBufferDesc;
+  Runde: Integer;
+  Flags: Cardinal;
+begin
+  Result := False;
+  Fehler := '';
+  Daten := Token;
+  ZielName := AnsiString(FHost);
+  Flags := ISC_FLAGS;
+  if not ZertifikatPruefen then
+    Flags := Flags or $00080000;
+  for Runde := 1 to 8 do
+  begin
+    FillChar(InBuf, SizeOf(InBuf), 0);
+    FillChar(OutBuf, SizeOf(OutBuf), 0);
+    OutBuf.BufferType := SECBUFFER_TOKEN;
+    OutDesc.ulVersion := 0;
+    OutDesc.cBuffers := 1;
+    OutDesc.pBuffers := @OutBuf;
+    InBuf[0].BufferType := SECBUFFER_TOKEN;
+    InBuf[0].cbBuffer := Length(Daten);
+    if Daten = '' then
+      InBuf[0].pvBuffer := nil
+    else
+      InBuf[0].pvBuffer := @Daten[1];
+    InBuf[1].BufferType := SECBUFFER_EMPTY;
+    InDesc.ulVersion := 0;
+    InDesc.cBuffers := 2;
+    InDesc.pBuffers := @InBuf[0];
+    Status := InitializeSecurityContextA(@FCred, @FKontext, PAnsiChar(ZielName), Flags,
+      0, 0, @InDesc, 0, @FKontext, @OutDesc, Attr, @Ablauf);
+    if not TokenSenden(OutBuf.pvBuffer, OutBuf.cbBuffer, Fehler) then
+      Exit;
+    if Status = SEC_E_OK then
+    begin
+      if (InBuf[1].BufferType = SECBUFFER_EXTRA) and (InBuf[1].cbBuffer > 0) and
+        (InBuf[1].pvBuffer <> nil) then
+      begin
+        SetLength(FCipher, InBuf[1].cbBuffer);
+        Move(InBuf[1].pvBuffer^, FCipher[1], InBuf[1].cbBuffer);
+      end
+      else if (InBuf[0].BufferType = SECBUFFER_EXTRA) and (InBuf[0].cbBuffer > 0) and
+        (InBuf[0].pvBuffer <> nil) then
+      begin
+        SetLength(FCipher, InBuf[0].cbBuffer);
+        Move(InBuf[0].pvBuffer^, FCipher[1], InBuf[0].cbBuffer);
+      end;
+      Exit(True);
+    end;
+    if Status = SEC_E_INCOMPLETE_MESSAGE then
+    begin
+      if not RohEmpfangen(Stueck) then
+      begin
+        Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+        Exit;
+      end;
+      Daten := Daten + Stueck;
+      Continue;
+    end;
+    if (Status = SEC_I_CONTINUE_NEEDED) or (Status = SEC_I_RENEGOTIATE) or
+      (Status = SEC_I_COMPLETE_AND_CONTINUE) then
+    begin
+      if (InBuf[1].BufferType = SECBUFFER_EXTRA) and (InBuf[1].cbBuffer > 0) and
+        (InBuf[1].pvBuffer <> nil) then
+      begin
+        SetLength(Stueck, InBuf[1].cbBuffer);
+        Move(InBuf[1].pvBuffer^, Stueck[1], InBuf[1].cbBuffer);
+        Daten := Stueck;
+      end
+      else
+        Daten := '';
+      if Daten = '' then
+      begin
+        if not RohEmpfangen(Stueck) then
+        begin
+          Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+          Exit;
+        end;
+        Daten := Stueck;
+      end;
+      Continue;
+    end;
+    Fehler := SchannelFehler(Status);
+    Exit;
+  end;
+  Fehler := SchannelFehler(Status);
+end;
+
 function TKanal.Sichern(out Fehler: string): Boolean;
 var
-  Cred: TSchannelCred;
+  Alt: TSchannelCred;
+  Neu: TSchCredentials;
+  Tls: TTlsParameter;
   Ablauf: TTimeStamp;
   Status: LongInt;
   Attr: Cardinal;
@@ -393,29 +581,74 @@ var
   OutBuf: TSecBuffer;
   OutDesc: TSecBufferDesc;
   Runde: Integer;
-  Flags: Cardinal;
+  Flags, CredFlags: Cardinal;
+  Eingabe: Boolean;
+
+  function Zugangsdaten: Boolean;
+  begin
+    FillChar(FCred, SizeOf(FCred), 0);
+    FillChar(Neu, SizeOf(Neu), 0);
+    FillChar(Tls, SizeOf(Tls), 0);
+    Neu.dwVersion := 5;
+    Neu.dwFlags := CredFlags;
+    Tls.grbitDisabledProtocols := PROTOKOLL_ALT;
+    Neu.cTlsParameters := 1;
+    Neu.pTlsParameters := @Tls;
+    Status := AcquireCredentialsHandleA(nil, PAnsiChar(Paket), 2, nil, @Neu, nil, nil,
+      @FCred, @Ablauf);
+    if Status <> SEC_E_OK then
+    begin
+      FillChar(Neu, SizeOf(Neu), 0);
+      Neu.dwVersion := 5;
+      Neu.dwFlags := CredFlags;
+      Status := AcquireCredentialsHandleA(nil, PAnsiChar(Paket), 2, nil, @Neu, nil, nil,
+        @FCred, @Ablauf);
+    end;
+    if Status <> SEC_E_OK then
+    begin
+      FillChar(Alt, SizeOf(Alt), 0);
+      Alt.dwVersion := 4;
+      Alt.dwFlags := CredFlags;
+      Alt.grbitEnabledProtocols := SP_PROT_TLS1_2_CLIENT;
+      Status := AcquireCredentialsHandleA(nil, PAnsiChar(Paket), 2, nil, @Alt, nil, nil,
+        @FCred, @Ablauf);
+    end;
+    Result := Status = SEC_E_OK;
+  end;
+
+  procedure RestSichern;
+  var
+    i: Integer;
+  begin
+    for i := 0 to 1 do
+      if (InBuf[i].BufferType = SECBUFFER_EXTRA) and (InBuf[i].cbBuffer > 0) and
+        (InBuf[i].pvBuffer <> nil) then
+      begin
+        SetLength(Rest, InBuf[i].cbBuffer);
+        Move(InBuf[i].pvBuffer^, Rest[1], InBuf[i].cbBuffer);
+        Exit;
+      end;
+    Rest := '';
+  end;
+
 begin
   Result := False;
   Fehler := '';
   if FSock = nil then
   begin
-    Fehler := 'Der Server ist nicht erreichbar.';
+    Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
     Exit;
   end;
-  FillChar(Cred, SizeOf(Cred), 0);
-  Cred.dwVersion := 4;
-  Cred.dwFlags := $10;
+  CredFlags := SCH_CRED_NO_DEFAULT;
   if ZertifikatPruefen then
-    Cred.dwFlags := Cred.dwFlags or $20
+    CredFlags := CredFlags or SCH_CRED_AUTO
   else
-    Cred.dwFlags := Cred.dwFlags or $8;
+    CredFlags := CredFlags or SCH_CRED_MANUAL;
   Paket := 'Microsoft Unified Security Protocol Provider';
-  FillChar(FCred, SizeOf(FCred), 0);
-  Status := AcquireCredentialsHandleA(nil, PAnsiChar(Paket), 2, nil, @Cred, nil, nil,
-    @FCred, @Ablauf);
-  if Status <> SEC_E_OK then
+  if not Zugangsdaten then
   begin
-    Fehler := 'Die Verschlüsselung ist auf diesem PC nicht verfügbar.';
+    Fehler := 'Die Verschlüsselung ist auf diesem PC nicht verfügbar (Fehler ' +
+      SchannelHex(Status) + ').';
     Exit;
   end;
   FCredDa := True;
@@ -424,21 +657,17 @@ begin
     Flags := Flags or $00080000;
   ZielName := AnsiString(FHost);
   Empfangen := '';
+  Eingabe := False;
   FillChar(FKontext, SizeOf(FKontext), 0);
-  FillChar(InBuf, SizeOf(InBuf), 0);
-  for Runde := 1 to 20 do
+  for Runde := 1 to 24 do
   begin
-    InBuf[0].BufferType := SECBUFFER_EMPTY;
-    InBuf[1].BufferType := SECBUFFER_EMPTY;
-    InBuf[0].pvBuffer := nil;
-    InBuf[1].pvBuffer := nil;
-    OutBuf.cbBuffer := 0;
+    FillChar(InBuf, SizeOf(InBuf), 0);
+    FillChar(OutBuf, SizeOf(OutBuf), 0);
     OutBuf.BufferType := SECBUFFER_TOKEN;
-    OutBuf.pvBuffer := nil;
     OutDesc.ulVersion := 0;
     OutDesc.cBuffers := 1;
     OutDesc.pBuffers := @OutBuf;
-    if not FKontextDa then
+    if not Eingabe then
       Status := InitializeSecurityContextA(@FCred, nil, PAnsiChar(ZielName), Flags, 0, 0,
         nil, 0, @FKontext, @OutDesc, Attr, @Ablauf)
     else
@@ -449,9 +678,7 @@ begin
         InBuf[0].pvBuffer := nil
       else
         InBuf[0].pvBuffer := @Empfangen[1];
-      InBuf[1].cbBuffer := 0;
       InBuf[1].BufferType := SECBUFFER_EMPTY;
-      InBuf[1].pvBuffer := nil;
       InDesc.ulVersion := 0;
       InDesc.cBuffers := 2;
       InDesc.pBuffers := @InBuf[0];
@@ -459,69 +686,51 @@ begin
         0, 0, @InDesc, 0, @FKontext, @OutDesc, Attr, @Ablauf);
     end;
     FKontextDa := True;
-    if (OutBuf.cbBuffer > 0) and (OutBuf.pvBuffer <> nil) then
-    begin
-      SetLength(Stueck, OutBuf.cbBuffer);
-      Move(OutBuf.pvBuffer^, Stueck[1], OutBuf.cbBuffer);
-      FreeContextBuffer(OutBuf.pvBuffer);
-      if not RohSenden(Stueck) then
-      begin
-        Fehler := 'Der Server ist nicht erreichbar.';
-        Exit;
-      end;
-    end;
+    Eingabe := True;
     if (Status = SEC_I_COMPLETE_NEEDED) or (Status = SEC_I_COMPLETE_AND_CONTINUE) then
       CompleteAuthToken(@FKontext, @OutDesc);
+    if not TokenSenden(OutBuf.pvBuffer, OutBuf.cbBuffer, Fehler) then
+      Exit;
     if Status = SEC_E_OK then
     begin
-      if (FKontextDa) and (InBuf[1].BufferType = SECBUFFER_EXTRA) and
-        (InBuf[1].cbBuffer > 0) and (InBuf[1].pvBuffer <> nil) then
-      begin
-        SetLength(FCipher, InBuf[1].cbBuffer);
-        Move(InBuf[1].pvBuffer^, FCipher[1], InBuf[1].cbBuffer);
-      end;
+      RestSichern;
+      if Rest <> '' then
+        FCipher := Rest;
       Break;
     end;
     if Status = SEC_E_INCOMPLETE_MESSAGE then
     begin
+      { Den bisherigen Puffer behalten und nur neue Bytes anhängen. }
       if not RohEmpfangen(Stueck) then
       begin
-        Fehler := 'Die verschlüsselte Verbindung wurde abgelehnt.';
+        Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
         Exit;
       end;
       Empfangen := Empfangen + Stueck;
       Continue;
     end;
-    if (Status = SEC_I_CONTINUE_NEEDED) or (Status = SEC_I_COMPLETE_AND_CONTINUE) then
+    if (Status = SEC_I_CONTINUE_NEEDED) or (Status = SEC_I_RENEGOTIATE) or
+      (Status = SEC_I_COMPLETE_AND_CONTINUE) then
     begin
-      Rest := '';
-      if (InBuf[1].BufferType = SECBUFFER_EXTRA) and (InBuf[1].cbBuffer > 0) and
-        (InBuf[1].pvBuffer <> nil) then
-      begin
-        SetLength(Rest, InBuf[1].cbBuffer);
-        Move(InBuf[1].pvBuffer^, Rest[1], InBuf[1].cbBuffer);
-      end;
+      RestSichern;
       Empfangen := Rest;
       if Empfangen = '' then
       begin
         if not RohEmpfangen(Stueck) then
         begin
-          Fehler := 'Die verschlüsselte Verbindung wurde abgelehnt.';
+          Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
           Exit;
         end;
         Empfangen := Stueck;
       end;
       Continue;
     end;
-    if (Status = Integer($80090325)) or (Status = Integer($80090328)) then
-      Fehler := 'Das Zertifikat des Servers wurde nicht akzeptiert.'
-    else
-      Fehler := 'Die verschlüsselte Verbindung wurde abgelehnt.';
+    Fehler := SchannelFehler(Status);
     Exit;
   end;
   if Status <> SEC_E_OK then
   begin
-    Fehler := 'Die verschlüsselte Verbindung wurde abgelehnt.';
+    Fehler := SchannelFehler(Status);
     Exit;
   end;
   FillChar(FGroessen, SizeOf(FGroessen), 0);
@@ -545,27 +754,26 @@ var
   Status: LongInt;
   Buf: array[0..3] of TSecBuffer;
   Desc: TSecBufferDesc;
-  i: Integer;
+  i, Runde: Integer;
+  Meldung: string;
 begin
   Ziel := '';
   if not FAktiv then
     Exit(RohEmpfangen(Ziel));
-  repeat
+  for Runde := 1 to 40 do
+  begin
     if FCipher = '' then
     begin
       if not RohEmpfangen(Stueck) then
         Exit(False);
-      FCipher := Stueck;
+      FCipher := FCipher + Stueck;
     end;
+    FillChar(Buf, SizeOf(Buf), 0);
     Buf[0].cbBuffer := Length(FCipher);
     Buf[0].BufferType := SECBUFFER_DATA;
     Buf[0].pvBuffer := @FCipher[1];
     for i := 1 to 3 do
-    begin
-      Buf[i].cbBuffer := 0;
       Buf[i].BufferType := SECBUFFER_EMPTY;
-      Buf[i].pvBuffer := nil;
-    end;
     Desc.ulVersion := 0;
     Desc.cBuffers := 4;
     Desc.pBuffers := @Buf[0];
@@ -577,8 +785,6 @@ begin
       FCipher := FCipher + Stueck;
       Continue;
     end;
-    if Status <> SEC_E_OK then
-      Exit(False);
     Daten := '';
     Extra := '';
     for i := 0 to 3 do
@@ -595,10 +801,26 @@ begin
           Move(Buf[i].pvBuffer^, Extra[1], Buf[i].cbBuffer);
         end;
       end;
+    if Status = SEC_I_RENEGOTIATE then
+    begin
+      if not Nachverhandeln(Extra, Meldung) then
+        Exit(False);
+      if Daten <> '' then
+      begin
+        Ziel := Daten;
+        Exit(True);
+      end;
+      Continue;
+    end;
+    if Status <> SEC_E_OK then
+      Exit(False);
     FCipher := Extra;
+    if Daten = '' then
+      Continue;
     Ziel := Daten;
     Exit(True);
-  until False;
+  end;
+  Result := False;
 end;
 {$ELSE}
 const
@@ -620,6 +842,7 @@ type
   TFnShutdown = function(ssl: Pointer): Integer; cdecl;
   TFnSetVerify = procedure(ctx: Pointer; mode: Integer; cb: Pointer); cdecl;
   TFnSetPaths = function(ctx: Pointer): Integer; cdecl;
+  TFnVerify = function(ssl: Pointer): NativeInt; cdecl;
 
 var
   LibSsl: TLibHandle = 0;
@@ -637,6 +860,7 @@ var
   FnShutdown: TFnShutdown = nil;
   FnSetVerify: TFnSetVerify = nil;
   FnSetPaths: TFnSetPaths = nil;
+  FnVerify: TFnVerify = nil;
 
 function OpenSslLaden: Boolean;
 
@@ -676,6 +900,7 @@ begin
   FnShutdown := TFnShutdown(GetProcedureAddress(LibSsl, 'SSL_shutdown'));
   FnSetVerify := TFnSetVerify(GetProcedureAddress(LibSsl, 'SSL_CTX_set_verify'));
   FnSetPaths := TFnSetPaths(GetProcedureAddress(LibSsl, 'SSL_CTX_set_default_verify_paths'));
+  FnVerify := TFnVerify(GetProcedureAddress(LibSsl, 'SSL_get_verify_result'));
   Result := Assigned(FnCtxNew) and Assigned(FnSslNew) and Assigned(FnSetFd) and
     Assigned(FnConnect) and Assigned(FnRead) and Assigned(FnWrite) and
     (Assigned(FnMethod) or Assigned(FnMethodAlt));
@@ -731,7 +956,7 @@ begin
     FnCtrl(FSsl, SSL_CTRL_SET_TLSEXT_HOSTNAME, 0, PAnsiChar(AnsiString(FHost)));
   if FnConnect(FSsl) <> 1 then
   begin
-    if ZertifikatPruefen then
+    if ZertifikatPruefen and Assigned(FnVerify) and (FnVerify(FSsl) <> 0) then
       Fehler := 'Das Zertifikat des Servers wurde nicht akzeptiert.'
     else
       Fehler := 'Die verschlüsselte Verbindung wurde abgelehnt.';
@@ -994,7 +1219,7 @@ begin
     Exit;
   if Code <> 235 then
   begin
-    Fehler := 'Der Mailserver hat die Anmeldung abgelehnt.';
+    Fehler := 'Anmeldung abgelehnt (Benutzername/Passwort prüfen).';
     Exit;
   end;
   Result := True;
@@ -1048,15 +1273,43 @@ begin
   Result := True;
 end;
 
+function FalschVerschluesselt(Port: Integer; Sicherheit: TMailSicherheit): Boolean;
+begin
+  Result := ((Sicherheit = msSsl) and ((Port = 587) or (Port = 143))) or
+    ((Sicherheit = msStartTls) and ((Port = 465) or (Port = 993)));
+end;
+
 function KanalAuf(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
   out Kanal: TKanal; out Fehler: string): Boolean;
 begin
+  Kanal := nil;
+  if FalschVerschluesselt(Port, Sicherheit) then
+  begin
+    Fehler := 'Verschlüsselung passt nicht zum Port – bei 465/993 SSL/TLS, bei 587/143 STARTTLS wählen.';
+    Exit(False);
+  end;
   Kanal := TKanal.Create;
   Result := Kanal.Oeffnen(Host, Port, Fehler);
   if Result and (Sicherheit = msSsl) then
     Result := Kanal.Sichern(Fehler);
   if not Result then
     FreeAndNil(Kanal);
+end;
+
+function FehlerEinordnen(Port: Integer; Sicherheit: TMailSicherheit;
+  const Fehler, Passwort, Benutzer: string): string;
+const
+  Hinweis = 'Verschlüsselung passt nicht zum Port – bei 465/993 SSL/TLS, bei 587/143 STARTTLS wählen.';
+begin
+  Result := GeheimRaus(Fehler, Passwort);
+  Result := GeheimRaus(Result, Benutzer);
+  if Result = '' then
+    Exit;
+  if (Pos('nicht gefunden', Result) > 0) or (Pos('Port antwortet nicht', Result) > 0) or
+    (Pos('Anmeldung abgelehnt', Result) > 0) or (Pos('Zertifikat', Result) > 0) then
+    Exit;
+  if FalschVerschluesselt(Port, Sicherheit) then
+    Result := Hinweis;
 end;
 
 function SmtpPruefen(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
@@ -1079,8 +1332,7 @@ begin
     Result := True;
   finally
     Kanal.Free;
-    Fehler := GeheimRaus(Fehler, Passwort);
-    Fehler := GeheimRaus(Fehler, Benutzer);
+    Fehler := FehlerEinordnen(Port, Sicherheit, Fehler, Passwort, Benutzer);
   end;
 end;
 
@@ -1154,15 +1406,14 @@ begin
     end;
     if not ImapBis(Kanal, 'A2', Text) then
     begin
-      Fehler := 'Der Mailserver hat die Anmeldung abgelehnt.';
+      Fehler := 'Anmeldung abgelehnt (Benutzername/Passwort prüfen).';
       Exit;
     end;
     Kanal.Senden(Utf8('A3 LOGOUT'#13#10));
     Result := True;
   finally
     Kanal.Free;
-    Fehler := GeheimRaus(Fehler, Passwort);
-    Fehler := GeheimRaus(Fehler, Benutzer);
+    Fehler := FehlerEinordnen(Port, Sicherheit, Fehler, Passwort, Benutzer);
   end;
 end;
 
@@ -1317,8 +1568,7 @@ begin
     Result := True;
   finally
     Kanal.Free;
-    Fehler := GeheimRaus(Fehler, Passwort);
-    Fehler := GeheimRaus(Fehler, Benutzer);
+    Fehler := FehlerEinordnen(Port, Sicherheit, Fehler, Passwort, Benutzer);
   end;
 end;
 
@@ -1488,7 +1738,7 @@ begin
     end;
     if not ImapBis(Kanal, 'A2', Zeile) then
     begin
-      Fehler := 'Der Mailserver hat die Anmeldung abgelehnt.';
+      Fehler := 'Anmeldung abgelehnt (Benutzername/Passwort prüfen).';
       Exit;
     end;
     if not ImapKommando(Kanal, 'A3', 'SELECT INBOX', Antwort, nil, Fehler) then
@@ -1523,8 +1773,76 @@ begin
     Zeilen.Free;
     Nummern.Free;
     Kanal.Free;
-    Fehler := GeheimRaus(Fehler, Passwort);
-    Fehler := GeheimRaus(Fehler, Benutzer);
+    Fehler := FehlerEinordnen(Port, Sicherheit, Fehler, Passwort, Benutzer);
+  end;
+end;
+
+function MailGruss(const Host: string; Port: Integer; Sicherheit: TMailSicherheit;
+  out Gruss, Fehler: string): Boolean;
+var
+  Kanal: TKanal;
+  Code: Integer;
+  Text, Zeile: string;
+  Antwort: RawByteString;
+  Zeilen: TStringList;
+begin
+  Result := False;
+  Gruss := '';
+  Fehler := '';
+  Kanal := nil;
+  Zeilen := TStringList.Create;
+  try
+    if not KanalAuf(Host, Port, Sicherheit, Kanal, Fehler) then
+      Exit;
+    if Sicherheit = msSsl then
+    begin
+      if not Kanal.Zeile(Gruss) then
+      begin
+        Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+        Exit;
+      end;
+      Result := Gruss <> '';
+      Exit;
+    end;
+    if not Kanal.Zeile(Zeile) then
+    begin
+      Fehler := 'Port antwortet nicht (Port/Verschlüsselung prüfen).';
+      Exit;
+    end;
+    Gruss := Zeile;
+    if (Zeile <> '') and (Zeile[1] in ['0'..'9']) then
+    begin
+      if not SmtpBefehl(Kanal, 'EHLO planlos', Code, Text, Fehler) then
+        Exit;
+      if not SmtpBefehl(Kanal, 'STARTTLS', Code, Text, Fehler) then
+        Exit;
+      if Code <> 220 then
+      begin
+        Fehler := 'Verschlüsselung passt nicht zum Port – bei 465/993 SSL/TLS, bei 587/143 STARTTLS wählen.';
+        Exit;
+      end;
+      if not Kanal.Sichern(Fehler) then
+        Exit;
+      if not SmtpBefehl(Kanal, 'EHLO planlos', Code, Text, Fehler) then
+        Exit;
+      Gruss := Text;
+      Result := Code = 250;
+    end
+    else
+    begin
+      if not ImapKommando(Kanal, 'A1', 'STARTTLS', Antwort, nil, Fehler) then
+        Exit;
+      if not Kanal.Sichern(Fehler) then
+        Exit;
+      if not ImapKommando(Kanal, 'A2', 'CAPABILITY', Antwort, Zeilen, Fehler) then
+        Exit;
+      Gruss := Zeile;
+      Result := True;
+    end;
+  finally
+    Zeilen.Free;
+    Kanal.Free;
+    Fehler := FehlerEinordnen(Port, Sicherheit, Fehler, '', '');
   end;
 end;
 
