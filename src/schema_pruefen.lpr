@@ -16,6 +16,21 @@ uses
   utextbaustein, udruck, umodulart, urechner, udatum,   udrucklayout, utestdaten,
   ufensterdaten, ugrafik, ustueckliste, ueinstellung, FPImage, FPWritePNG;
 
+function WinBytes(const Text: string): RawByteString;
+var
+  Bisher: TSystemCodePage;
+  U: UnicodeString;
+begin
+  U := UTF8Decode(Text);
+  Bisher := DefaultSystemCodePage;
+  DefaultSystemCodePage := 1252;
+  try
+    Result := RawByteString(U);
+  finally
+    DefaultSystemCodePage := Bisher;
+  end;
+end;
+
 var
   DB: TPlanlosDatenbank;
   Pfad, Id1, Eltern, Name, Fehler, Aktion: string;
@@ -54,6 +69,8 @@ var
   SeitenZahl, iPos: Integer;
   DatumJahr, DatumMonat, DatumTag: Word;
   Inhalt: RawByteString;
+  DruckKopf: TBelegKopf;
+  Viele: array of TBelegPosition;
 
   procedure Fehlschlag(const Text: string);
   begin
@@ -896,9 +913,61 @@ begin
         Free;
       end;
       if (Copy(Inhalt, 1, 5) <> '%PDF-') or (Pos('Meier', Inhalt) = 0) or
-         (Pos('Eiche', Inhalt) = 0) or (Pos('Geländer', Inhalt) = 0) or
-         (Pos('Flachstahl', Inhalt) = 0) then
+         (Pos('Eiche', Inhalt) = 0) or (Pos(WinBytes('Geländer'), Inhalt) = 0) or
+         (Pos('Flachstahl', Inhalt) = 0) or (Pos(WinBytes('Geländer'), Inhalt) = 0) then
         Fehlschlag('Der Beispielbeleg soll die Stückliste als Unterzeile drucken.');
+      if Pos(UTF8Encode('Geländer'), Inhalt) > 0 then
+        Fehlschlag('Der Druck schreibt Umlaute noch als UTF-8.');
+      DruckKopf := Kopf;
+      DruckKopf.AdresseText := 'Hauptstraße 1';
+      DruckKopf.Bezeichnung := 'Geländer Stück';
+      DruckKopf.Kopftext := 'Mit • Punkt und – Strich, 12 €';
+      DruckKopf.Fusstext := 'Mit freundlichen Grüßen';
+      DruckKopf.Nummer := 'RE-1';
+      SetLength(Viele, 20);
+      for iPos := 0 to 19 do
+      begin
+        Viele[iPos] := Default(TBelegPosition);
+        Viele[iPos].ArtikelName := 'Geländer';
+        Viele[iPos].Einheit := 'Stück';
+        Viele[iPos].MengeMilli := 1000;
+        Viele[iPos].EinzelpreisCent := 1250;
+        Viele[iPos].MwstSatz := 19;
+        Viele[iPos].Text := 'Geländer an der Hauptstraße' + LineEnding +
+          'Stück • Sonder – 12 €' + LineEnding +
+          'Zeile mit ß und Ü für den Umbruch';
+      end;
+      if not BelegPdfSchreiben(DruckKopf, Viele, Vorlage, 'Rechnung', 'Klaus Berger',
+        GetTempDir + 'planlos-seiten.pdf', SeitenZahl, FolgeFehler) then
+        Fehlschlag(FolgeFehler);
+      if SeitenZahl < 2 then
+        Fehlschlag('Zwanzig Positionen sollen auf mindestens zwei Seiten stehen.');
+      Inhalt := '';
+      with TFileStream.Create(GetTempDir + 'planlos-seiten.pdf', fmOpenRead) do
+      try
+        SetLength(Inhalt, Size);
+        if Size > 0 then
+          ReadBuffer(Inhalt[1], Size);
+      finally
+        Free;
+      end;
+      if (Pos('Seite 1 von ' + IntToStr(SeitenZahl), Inhalt) = 0) or
+         (Pos('Seite 2 von ' + IntToStr(SeitenZahl), Inhalt) = 0) then
+        Fehlschlag('Die Seitenzahl fehlt auf einer Seite.');
+      if Pos(WinBytes('Übertrag'), Inhalt) = 0 then
+        Fehlschlag('Der Übertrag auf der Folgeseite fehlt.');
+      if (Pos(WinBytes('Stück'), Inhalt) = 0) or
+         (Pos(WinBytes('Hauptstraße'), Inhalt) = 0) or
+         (Pos(WinBytes('Grüßen'), Inhalt) = 0) or
+         (Pos(WinBytes('•'), Inhalt) = 0) or
+         (Pos(WinBytes('–'), Inhalt) = 0) or
+         (Pos(WinBytes('€'), Inhalt) = 0) or
+         (Pos(WinBytes('·'), Inhalt) = 0) then
+        Fehlschlag('Umlaute oder Sonderzeichen kommen im Druck nicht an.');
+      if (Pos(UTF8Encode('Stück'), Inhalt) > 0) or
+         (Pos(UTF8Encode('•'), Inhalt) > 0) or
+         (Pos(UTF8Encode('€'), Inhalt) > 0) then
+        Fehlschlag('Der Druck schreibt Sonderzeichen noch als UTF-8.');
       Bild := TFPMemoryImage.Create(8, 4);
       Schreiber := TFPWriterPNG.Create;
       Strom := TStringStream.Create('');

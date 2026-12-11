@@ -392,18 +392,52 @@ begin
     Result := Iso;
 end;
 
+{ Die Standardschriften im PDF sprechen Windows-1252. Die Texte sind UTF-8,
+  und die Datenbank stellt die System-Zeichentabelle auf UTF-8. Ohne diese
+  Umstellung schreibt fpPDF die UTF-8-Bytes in den WinAnsi-Text. }
+procedure PdfSpeichern(Doc: TPDFDocument; const Datei: string);
+var
+  Bisher: TSystemCodePage;
+begin
+  Bisher := DefaultSystemCodePage;
+  DefaultSystemCodePage := 1252;
+  try
+    Doc.SaveToFile(Datei);
+  finally
+    DefaultSystemCodePage := Bisher;
+  end;
+end;
+
+function Anfang(const Text: string; Zeichen: Integer): string;
+var
+  U: UnicodeString;
+begin
+  U := UTF8Decode(Text);
+  if (Zeichen >= 0) and (Length(U) > Zeichen) then
+    SetLength(U, Zeichen);
+  Result := UTF8Encode(U);
+end;
+
 function NaechsteZeile(var Rest: string; MaxZeichen: Integer): string;
 var
+  U: UnicodeString;
   Bruch, i, Schnitt: Integer;
+  Ende: string;
 begin
-  Bruch := Pos(LineEnding, Rest);
-  if (Bruch > 0) and (Bruch <= MaxZeichen + 1) then
+  Ende := LineEnding;
+  Bruch := Pos(Ende, Rest);
+  if Bruch > 0 then
   begin
-    Result := Copy(Rest, 1, Bruch - 1);
-    Delete(Rest, 1, Bruch + Length(LineEnding) - 1);
-    Exit;
+    U := UTF8Decode(Copy(Rest, 1, Bruch - 1));
+    if Length(U) <= MaxZeichen then
+    begin
+      Result := UTF8Encode(U);
+      Delete(Rest, 1, Bruch + Length(Ende) - 1);
+      Exit;
+    end;
   end;
-  if Length(Rest) <= MaxZeichen then
+  U := UTF8Decode(Rest);
+  if Length(U) <= MaxZeichen then
   begin
     Result := Rest;
     Rest := '';
@@ -411,17 +445,18 @@ begin
   end;
   Schnitt := MaxZeichen;
   for i := MaxZeichen downto 1 do
-    if Rest[i] = ' ' then
+    if U[i] = ' ' then
     begin
       Schnitt := i - 1;
       Break;
     end;
   if Schnitt < 1 then
     Schnitt := MaxZeichen;
-  Result := Copy(Rest, 1, Schnitt);
-  Delete(Rest, 1, Schnitt);
-  while (Rest <> '') and (Rest[1] = ' ') do
-    Delete(Rest, 1, 1);
+  Result := UTF8Encode(Copy(U, 1, Schnitt));
+  Delete(U, 1, Schnitt);
+  while (U <> '') and (U[1] = ' ') do
+    Delete(U, 1, 1);
+  Rest := UTF8Encode(U);
 end;
 
 function PdfAusLayout(const Kopf: TBelegKopf;
@@ -465,7 +500,7 @@ var
   procedure RechtsText(Rand, VonOben: Single; Groesse: Integer; const Wert: string;
     Dick: Boolean);
   begin
-    Text(Rand - Length(Wert) * 1.6, VonOben, Groesse, Wert, Dick);
+    Text(Rand - Length(UnicodeString(Wert)) * 1.6, VonOben, Groesse, Wert, Dick);
   end;
 
   procedure Strich(X1, O1, X2, O2: Single);
@@ -623,6 +658,28 @@ var
         Exit(i);
   end;
 
+  procedure Fortsetzung;
+  var
+    Zeile: string;
+    Kante: Single;
+    Spalte: Integer;
+  begin
+    Zeile := 'Übertrag ' + CentAlsText(LaufendCent) + ' EUR';
+    Spalte := SpalteVon('position.gesamt');
+    if Spalte >= 0 then
+      Kante := SpaltenX[Spalte] + Layout.Spalten[Spalte].BreiteMm
+    else
+      Kante := Rechts;
+    RechtsText(Kante, Oben, 9, Zeile, True);
+    NeueSeite;
+    Oben := 18;
+    Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
+    Oben := Oben + 6;
+    Text(Links, Oben, 9, Zeile, True);
+    Oben := Oben + ZeileMm;
+    Tabellenkopf;
+  end;
+
   procedure FussJederSeite;
   var
     i, f, Bereich: Integer;
@@ -665,7 +722,8 @@ begin
       Fett := Doc.AddFont('Helvetica-Bold');
       Links := Layout.RandLinks;
       Rechts := SeiteBreite - Layout.RandRechts;
-      Grenze := SeiteHoch - Layout.RandUnten - 8;
+      { 20 mm Fußleiste: Seitenzahl und, auf Folgeseiten, der Übertrag bleiben frei. }
+      Grenze := SeiteHoch - Max(20, Layout.RandUnten);
       SetLength(SpaltenX, Length(Layout.Spalten));
       SpalteX := Links;
       for s := 0 to High(Layout.Spalten) do
@@ -737,21 +795,11 @@ begin
         if Positionen[Index].Optional or (PosText(Positionen[Index]) = '') then
           Continue;
         if Oben + ZeileMm > Grenze then
-        begin
-          Text(Links, Oben, 9, 'Übertrag ' + CentAlsText(LaufendCent) + ' EUR', True);
-          Oben := Oben + ZeileMm;
-          NeueSeite;
-          Oben := 18;
-          Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
-          Oben := Oben + 6;
-          Text(Links, Oben, 9, 'Übertrag ' + CentAlsText(LaufendCent) + ' EUR', True);
-          Oben := Oben + ZeileMm;
-          Tabellenkopf;
-        end;
+          Fortsetzung;
         Zelle(SpalteVon('position.pos'), IntToStr(Index + 1), 9);
         s := SpalteVon('position.text');
         if s >= 0 then
-          Zelle(s, Copy(PosText(Positionen[Index]), 1,
+          Zelle(s, Anfang(PosText(Positionen[Index]),
             Max(4, Round(Layout.Spalten[s].BreiteMm / 1.62))), 9);
         Zelle(SpalteVon('position.menge'), MilliAlsText(Positionen[Index].MengeMilli), 9);
         Zelle(SpalteVon('position.einheit'), Positionen[Index].Einheit, 9);
@@ -766,6 +814,8 @@ begin
           RestText := Positionen[Index].Text;
           while RestText <> '' do
           begin
+            if Oben + 4 > Grenze then
+              Fortsetzung;
             Text(SpaltenX[s], Oben, 8, NaechsteZeile(RestText, 70), False);
             Oben := Oben + 4;
           end;
@@ -774,6 +824,8 @@ begin
           for u := 0 to High(Positionen[Index].Unterzeilen) do
             if Trim(Positionen[Index].Unterzeilen[u].Bezeichnung) <> '' then
             begin
+              if Oben + 4 > Grenze then
+                Fortsetzung;
               if s >= 0 then
                 Text(SpaltenX[s], Oben, 8, Positionen[Index].Unterzeilen[u].Bezeichnung, False)
               else
@@ -782,13 +834,12 @@ begin
             end;
       end;
       Summe := SummeRechnen(Positionen, Kopf.MwstRechnen);
-      if Oben + 30 > Grenze then
-      begin
-        NeueSeite;
-        Oben := 18;
-        Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
-        Oben := Oben + 8;
-      end;
+      g := 20 + ZeileMm;
+      for s := 0 to High(Summe.Gruppen) do
+        if Summe.Gruppen[s].Satz <> 0 then
+          g := g + ZeileMm;
+      if Oben + g > Grenze then
+        Fortsetzung;
       b := BereichBei('summen');
       if (b < 0) or Layout.Bereiche[b].Sichtbar then
       begin
@@ -838,6 +889,8 @@ begin
           begin
             NeueSeite;
             Oben := 18;
+            Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
+            Oben := Oben + 6;
           end;
           Text(Links, Oben, 10,
             'Optionale Positionen – nicht in der Gesamtsumme enthalten', True);
@@ -847,8 +900,13 @@ begin
       for Index := 0 to High(Positionen) do
         if Positionen[Index].Optional and (PosText(Positionen[Index]) <> '') then
         begin
+          if Oben + ZeileMm > Grenze then
+          begin
+            NeueSeite;
+            Oben := 18;
+          end;
           Text(Links, Oben, 9, IntToStr(Index + 1), False);
-          Text(Links + 12, Oben, 9, Copy(PosText(Positionen[Index]), 1, 42), False);
+          Text(Links + 12, Oben, 9, Anfang(PosText(Positionen[Index]), 42), False);
           RechtsText(Rechts - 28, Oben, 9,
             CentAlsText(Positionen[Index].EinzelpreisCent), False);
           RechtsText(Rechts, Oben, 9, CentAlsText(PositionNetto(Positionen[Index])), False);
@@ -860,7 +918,7 @@ begin
         Fluss(Layout.Bereiche[b].Felder[s], Kopf.Fusstext,
           Max(8, Layout.Bereiche[b].Felder[s].BreiteMm div 2));
       FussJederSeite;
-      Doc.SaveToFile(Datei);
+      PdfSpeichern(Doc, Datei);
       Seiten := Length(Blatt);
       Result := (Seiten > 0) and FileExists(Datei);
       if not Result then
@@ -916,7 +974,7 @@ var
   procedure RechtsText(Rand, VonOben: Single; Groesse: Integer; const Inhalt: string;
     Dick: Boolean);
   begin
-    Text(Rand - Length(Inhalt) * 1.6, VonOben, Groesse, Inhalt, Dick);
+    Text(Rand - Length(UnicodeString(Inhalt)) * 1.6, VonOben, Groesse, Inhalt, Dick);
   end;
 
   procedure Strich(X1, O1, X2, O2: Single);
@@ -1007,7 +1065,7 @@ begin
       Fett := Doc.AddFont('Helvetica-Bold');
       Links := Vorlage.RandLinksMm;
       Rechts := 210 - Vorlage.RandRechtsMm;
-      Grenze := SeiteHoch - Vorlage.RandUntenMm - 8;
+      Grenze := SeiteHoch - Max(20, Vorlage.RandUntenMm);
       NeueSeite;
       BriefkopfZeichnen(Doc, Blatt[High(Blatt)], Kopf.Modulart);
       Oben := Vorlage.AnschriftObenMm + 6;
@@ -1066,7 +1124,8 @@ begin
           Continue;
         if Oben + ZeileMm > Grenze then
         begin
-          UebertragZeile('Übertrag ');
+          RechtsText(Rechts, Oben, 9,
+            'Übertrag ' + CentAlsText(LaufendCent) + ' EUR', True);
           NeueSeite;
           Oben := 18;
           Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
@@ -1075,7 +1134,7 @@ begin
           Tabellenkopf;
         end;
         Text(Links, Oben, 9, IntToStr(Index + 1), False);
-        Text(Links + 12, Oben, 9, Copy(PosText(Positionen[Index]), 1, 42), False);
+        Text(Links + 12, Oben, 9, Anfang(PosText(Positionen[Index]), 42), False);
         RechtsText(Links + 96, Oben, 9, MilliAlsText(Positionen[Index].MengeMilli), False);
         Text(Links + 100, Oben, 9, Positionen[Index].Einheit, False);
         RechtsText(Links + 132, Oben, 9, CentAlsText(Positionen[Index].EinzelpreisCent), False);
@@ -1089,6 +1148,17 @@ begin
           Rest := Positionen[Index].Text;
           while Rest <> '' do
           begin
+            if Oben + 4 > Grenze then
+            begin
+              RechtsText(Rechts, Oben, 9,
+                'Übertrag ' + CentAlsText(LaufendCent) + ' EUR', True);
+              NeueSeite;
+              Oben := 18;
+              Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
+              Oben := Oben + 6;
+              UebertragZeile('Übertrag ');
+              Tabellenkopf;
+            end;
             Text(Links + 12, Oben, 8, NaechsteZeile(Rest, 70), False);
             Oben := Oben + 4;
           end;
@@ -1097,12 +1167,24 @@ begin
           for u := 0 to High(Positionen[Index].Unterzeilen) do
             if Trim(Positionen[Index].Unterzeilen[u].Bezeichnung) <> '' then
             begin
+              if Oben + 4 > Grenze then
+              begin
+                RechtsText(Rechts, Oben, 9,
+                  'Übertrag ' + CentAlsText(LaufendCent) + ' EUR', True);
+                NeueSeite;
+                Oben := 18;
+                Text(Links, Oben, 11, Trim(ArtName + ' ' + Kopf.Nummer), True);
+                Oben := Oben + 6;
+                UebertragZeile('Übertrag ');
+                Tabellenkopf;
+              end;
               Text(Links + 12, Oben, 8, Positionen[Index].Unterzeilen[u].Bezeichnung, False);
               Oben := Oben + 4;
             end;
       end;
       Summe := SummeRechnen(Positionen, Kopf.MwstRechnen);
-        if Oben + 30 > Grenze then
+        g := 20 + ZeileMm * (2 + Length(Summe.Gruppen));
+        if Oben + g > Grenze then
         begin
           NeueSeite;
           Oben := 18;
@@ -1135,7 +1217,12 @@ begin
           if Positionen[Index].Optional and (PosText(Positionen[Index]) <> '') then
           begin
             Text(Links, Oben, 9, IntToStr(Index + 1), False);
-            Text(Links + 12, Oben, 9, Copy(PosText(Positionen[Index]), 1, 40), False);
+            if Oben + ZeileMm > Grenze then
+            begin
+              NeueSeite;
+              Oben := 18;
+            end;
+            Text(Links + 12, Oben, 9, Anfang(PosText(Positionen[Index]), 40), False);
             RechtsText(Rechts - 28, Oben, 9,
               CentAlsText(Positionen[Index].EinzelpreisCent), False);
             RechtsText(Rechts, Oben, 9, CentAlsText(PositionNetto(Positionen[Index])), False);
@@ -1154,7 +1241,7 @@ begin
         Oben := Oben + ZeileMm;
       end;
       FussJederSeite;
-      Doc.SaveToFile(Datei);
+      PdfSpeichern(Doc, Datei);
       Seiten := Length(Blatt);
       Result := (Seiten > 0) and FileExists(Datei);
       if not Result then
