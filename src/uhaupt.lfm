@@ -385,28 +385,6 @@ object Hauptfenster: THauptfenster
           TabOrder = 1
           OnClick = ZeileOeffnen
         end
-        object LabelF7: TLabel
-          Left = 491
-          Height = 14
-          Top = 0
-          Width = 77
-          Alignment = taCenter
-          AutoSize = False
-          Caption = 'F7'
-          Font.Color = clTeal
-          Font.Height = -11
-          Font.Name = 'MS Sans Serif'
-          ParentFont = False
-        end
-        object ButtonSortieren: TButton
-          Left = 491
-          Height = 22
-          Top = 16
-          Width = 77
-          Caption = 'sortieren'
-          TabOrder = 2
-          OnClick = SortierenKlick
-        end
         object LabelF8: TLabel
           Left = 703
           Height = 14

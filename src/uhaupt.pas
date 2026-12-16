@@ -54,8 +54,6 @@ type
     ButtonKopieren: TButton;
     LabelF6: TLabel;
     ButtonAendern: TButton;
-    LabelF7: TLabel;
-    ButtonSortieren: TButton;
     LabelF8: TLabel;
     ButtonLoeschen: TButton;
     PanelEnde: TPanel;
@@ -287,8 +285,6 @@ begin
   DatenbankOeffnen;
   SortSpalte := 5;
   SortAbwaerts := True;
-  ButtonSortieren.Visible := False;
-  LabelF7.Visible := False;
   GridModule.OnMouseDown := @GitterRunter;
   GridModule.OnMouseUp := @GitterLos;
   WennAnsichtVeraltet := @AnsichtNachziehen;
