@@ -415,7 +415,8 @@ end;
 function FesteListe(const Kuerzel: string): Boolean;
 begin
   Result := (Kuerzel = 'textbaustein') or (Kuerzel = 'projekt') or
-    (Kuerzel = 'gruppierung') or (Kuerzel = 'kontakt') or
+    (Kuerzel = 'gruppierung') or (Kuerzel = 'kunde') or
+    (Kuerzel = 'lieferant') or (Kuerzel = 'kontakt') or
     (Kuerzel = 'mitarbeiter');
 end;
 
