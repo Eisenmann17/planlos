@@ -46,7 +46,7 @@ type
     procedure Suchen(Sender: TObject);
   end;
 
-function TextbausteinBearbeiten(Id: Int64): Int64;
+function TextbausteinBearbeiten(Id: Int64; const Textart: string = ''): Int64;
 function TextbausteinWaehlen(const Textart: string; out Id: Int64): Boolean;
 
 implementation
@@ -56,7 +56,7 @@ implementation
 uses
   usuche, ubenutzer, ueinstellung, ufenster;
 
-function TextbausteinBearbeiten(Id: Int64): Int64;
+function TextbausteinBearbeiten(Id: Int64; const Textart: string = ''): Int64;
 var
   Fenster: TTextbausteinFenster;
 begin
@@ -64,6 +64,8 @@ begin
   Fenster := TTextbausteinFenster.Create(Application);
   try
     Fenster.FId := Id;
+    if (Textart = 'Kopftext') or (Textart = 'Fusstext') then
+      Fenster.FFestArt := Textart;
     if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
   finally

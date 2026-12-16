@@ -187,8 +187,11 @@ type
     procedure NeuBeleg(Sender: TObject);
     procedure ZeileOeffnen(Sender: TObject);
     procedure KopierenKlick(Sender: TObject);
-    procedure SortierenKlick(Sender: TObject);
     procedure LoeschenKlick(Sender: TObject);
+    procedure GitterRunter(Sender: TObject; Button: TMouseButton; Shift: TShiftState;
+      X, Y: Integer);
+    procedure GitterLos(Sender: TObject; Button: TMouseButton; Shift: TShiftState;
+      X, Y: Integer);
     procedure FunktionVerteilen(Sender: TObject);
     procedure KontaktOeffnen(Sender: TObject);
     procedure KopfFarbe(Sender: TObject; ACol, ARow: Integer; AState: TGridDrawState);
@@ -209,7 +212,10 @@ type
     ProjektId: Int64;
     BearbeiterId: Int64;
     GruppenText: string;
-    SortierArt: Integer;
+    SortSpalte: Integer;
+    SortAbwaerts: Boolean;
+    KopfX: Integer;
+    KopfY: Integer;
     procedure TasteAusfuehren(Sender: TObject; Ebene, Taste: Integer);
     procedure KnoepfeStellen;
     procedure KnoepfeFuer(Zeile: Integer);
@@ -220,6 +226,8 @@ type
     procedure ModulListe;
     procedure NeuKnoepfe;
     procedure ExplorerLaden;
+    procedure ListeFokussieren;
+    procedure KopfSortieren(Spalte: Integer);
     procedure JahreFuellen;
     procedure KiLeiste;
     function GewaehlteArt: string;
@@ -277,6 +285,12 @@ begin
   for i := 0 to 8 do
     GridModule.Cells[i, 0] := SpaltenTitel[i];
   DatenbankOeffnen;
+  SortSpalte := 5;
+  SortAbwaerts := True;
+  ButtonSortieren.Visible := False;
+  LabelF7.Visible := False;
+  GridModule.OnMouseDown := @GitterRunter;
+  GridModule.OnMouseUp := @GitterLos;
   WennAnsichtVeraltet := @AnsichtNachziehen;
   ModulListe;
   NeuKnoepfe;
@@ -455,7 +469,10 @@ begin
   SetLength(ZeilenIds, 0);
   SetLength(ZeilenArt, 0);
   if DbFehler <> '' then
+  begin
+    ListeFokussieren;
     Exit;
+  end;
   Filter := Default(TExplorerFilter);
   Filter.Modulart := GewaehlteArt;
   Filter.ModulFilter := TModulFilter(ModulFilter);
@@ -470,7 +487,9 @@ begin
   Filter.Sonstiges := TSonstiges(SonstigesWahl);
   Filter.BearbeiterId := BearbeiterId;
   Filter.Gruppe := GruppenText;
-  Filter.Sortierung := SortierArt;
+  Filter.SpaltenSort := True;
+  Filter.SortSpalte := SortSpalte;
+  Filter.SortAbwaerts := SortAbwaerts;
 
   Spalten := TStringList.Create;
   Zeilen := TStringList.Create;
@@ -506,6 +525,53 @@ begin
   end;
   KnoepfeStellen;
   EingangKnoepfe;
+  ListeFokussieren;
+end;
+
+procedure THauptfenster.ListeFokussieren;
+begin
+  if not Bereit or (GridModule = nil) or not GridModule.CanFocus then
+    Exit;
+  if ActiveControl is TCustomEdit then
+    Exit;
+  if (GridModule.RowCount > 1) and (Length(ZeilenIds) > 0) and (GridModule.Row < 1) then
+    GridModule.Row := 1;
+  GridModule.SetFocus;
+end;
+
+procedure THauptfenster.KopfSortieren(Spalte: Integer);
+begin
+  if (Spalte < 0) or (Spalte > 8) then
+    Exit;
+  if Spalte = SortSpalte then
+    SortAbwaerts := not SortAbwaerts
+  else
+  begin
+    SortSpalte := Spalte;
+    SortAbwaerts := False;
+  end;
+  ExplorerLaden;
+end;
+
+procedure THauptfenster.GitterRunter(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  KopfX := X;
+  KopfY := Y;
+end;
+
+procedure THauptfenster.GitterLos(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Spalte, Zeile: Integer;
+begin
+  if Button <> mbLeft then
+    Exit;
+  if (Abs(X - KopfX) > 4) or (Abs(Y - KopfY) > 4) then
+    Exit;
+  GridModule.MouseToCell(X, Y, Spalte, Zeile);
+  if Zeile = 0 then
+    KopfSortieren(Spalte);
 end;
 
 procedure THauptfenster.FilterModul(Sender: TObject);
@@ -776,16 +842,14 @@ begin
     Exit;
   Knoepfe[0] := ButtonKopieren;
   Knoepfe[1] := ButtonAendern;
-  Knoepfe[2] := ButtonSortieren;
-  Knoepfe[3] := ButtonLoeschen;
+  Knoepfe[2] := ButtonLoeschen;
   Schilder[0] := LabelF5;
   Schilder[1] := LabelF6;
-  Schilder[2] := LabelF7;
-  Schilder[3] := LabelF8;
+  Schilder[2] := LabelF8;
   if PanelFunktion.ClientWidth < 8 then
     Exit;
-  Slot := PanelFunktion.ClientWidth div 4;
-  for i := 0 to 3 do
+  Slot := PanelFunktion.ClientWidth div 3;
+  for i := 0 to 2 do
   begin
     Links := i * Slot + (Slot - Knoepfe[i].Width) div 2;
     if Links < i * Slot then
@@ -829,14 +893,6 @@ begin
     AktionZulaessig('beleg', Art, 'aendern', Meldung);
   ButtonLoeschen.Enabled := (Art <> '') and
     AktionZulaessig('beleg', Art, 'loeschen', Meldung);
-  ButtonSortieren.Hint := 'Sortierung: Datum absteigend';
-  if SortierArt = 1 then
-    ButtonSortieren.Hint := 'Sortierung: Datum aufsteigend'
-  else if SortierArt = 2 then
-    ButtonSortieren.Hint := 'Sortierung: Nummer'
-  else if SortierArt = 3 then
-    ButtonSortieren.Hint := 'Sortierung: Bezeichnung';
-  ButtonSortieren.ShowHint := True;
 end;
 
 procedure THauptfenster.KopierenKlick(Sender: TObject);
@@ -861,12 +917,6 @@ begin
     ShowMessage(Fehler)
   else
     ExplorerLaden;
-end;
-
-procedure THauptfenster.SortierenKlick(Sender: TObject);
-begin
-  SortierArt := (SortierArt + 1) mod 4;
-  ExplorerLaden;
 end;
 
 procedure THauptfenster.LoeschenKlick(Sender: TObject);
@@ -1021,7 +1071,7 @@ begin
       4: AdressSucheZeigen('kunde', nil, QKundeHaupt, BelegartHaupt);
       5: KopierenKlick(Self);
       6: ZeileOeffnen(Self);
-      7: SortierenKlick(Self);
+      7: ;
       8: LoeschenKlick(Self);
       10: MenueBeenden(Self);
       11:

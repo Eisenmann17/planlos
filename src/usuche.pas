@@ -54,6 +54,11 @@ type
     FRichtZahl: Integer;
     FSortierung: Integer;
     FSortManuell: Boolean;
+    FSortSpalte: Integer;
+    FSortAbwaerts: Boolean;
+    FKopfSort: Boolean;
+    KopfX: Integer;
+    KopfY: Integer;
     FSqlOrdnet: Boolean;
     FNeuAn: Boolean;
     FKopierenAn: Boolean;
@@ -79,6 +84,12 @@ type
     procedure NachFeldSortieren(const Feld: string);
     function SpalteFuer(const Feld: string): Integer;
     procedure ZeilenSortierenNach(Spalte: Integer);
+    procedure KopfSortieren(Spalte: Integer);
+    procedure GitterRunter(Sender: TObject; Button: TMouseButton; Shift: TShiftState;
+      X, Y: Integer);
+    procedure GitterLos(Sender: TObject; Button: TMouseButton; Shift: TShiftState;
+      X, Y: Integer);
+    procedure LeisteFest;
     function SortierText: string;
     procedure FokusSetzen;
     procedure KnoepfeStellen;
@@ -126,6 +137,8 @@ uses
   unachschlagefenster, uprojekt, uprojektfenster, utextbaustein,
   utextbausteinfenster, umodulart, umodulartfenster, ubelegarttausch, udatenbank, ufenster,
   ufensterdaten, ueinstellung, ueinstellfenster;
+
+function FesteListe(const Kuerzel: string): Boolean; forward;
 
 procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent;
   Quelle: Integer; const Belegart: string);
@@ -192,7 +205,7 @@ begin
     Fenster.FEinschraenkung := Einschraenkung;
     if not Fenster.Oeffne(Kuerzel, Quelle, Belegart) then
       Exit;
-    if not Bearbeiten then
+    if not Bearbeiten and not FesteListe(Kuerzel) then
       Fenster.SetzeFunktionen(False, False, False, False);
     if Fenster.ShowModal = mrOk then
     begin
@@ -393,7 +406,17 @@ begin
   FExport.TabStop := False;
   FImport.TabStop := False;
   FEnde.TabStop := False;
+  FSortSpalte := -1;
+  FListe.OnMouseDown := @GitterRunter;
+  FListe.OnMouseUp := @GitterLos;
   LeisteRichten(nil);
+end;
+
+function FesteListe(const Kuerzel: string): Boolean;
+begin
+  Result := (Kuerzel = 'textbaustein') or (Kuerzel = 'projekt') or
+    (Kuerzel = 'gruppierung') or (Kuerzel = 'kontakt') or
+    (Kuerzel = 'mitarbeiter');
 end;
 
 procedure TSuchfenster.FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -585,6 +608,43 @@ begin
   end;
 end;
 
+procedure TextartFiltern(Spalten, Zeilen: TStrings; const Art, Suchtext: string);
+var
+  Spalte, i, n, Tab: Integer;
+  Rest, Feld: string;
+begin
+  Spalte := -1;
+  for i := 0 to Spalten.Count - 1 do
+    if LowerCase(Trim(Spalten[i])) = 'textart' then
+      Spalte := i;
+  if Spalte < 0 then
+  begin
+    TextbausteinLesen(Suchtext, Art, Spalten, Zeilen);
+    Exit;
+  end;
+  for i := Zeilen.Count - 1 downto 0 do
+  begin
+    Rest := Zeilen[i];
+    Feld := '';
+    for n := 0 to Spalte do
+    begin
+      Tab := Pos(#9, Rest);
+      if Tab = 0 then
+      begin
+        Feld := Rest;
+        Rest := '';
+      end
+      else
+      begin
+        Feld := Copy(Rest, 1, Tab - 1);
+        Delete(Rest, 1, Tab);
+      end;
+    end;
+    if (Trim(Feld) <> '') and (Feld <> Art) then
+      Zeilen.Delete(i);
+  end;
+end;
+
 procedure TSuchfenster.ListeLaden;
 var
   Spalten, Zeilen, TeileZeile: TStringList;
@@ -635,6 +695,9 @@ begin
       else
         TrefferLesen(FKuerzel, FFilter.Text, Spalten, Zeilen);
     end;
+    if (FKuerzel = 'textbaustein') and
+       ((FEinschraenkung = 'Kopftext') or (FEinschraenkung = 'Fusstext')) then
+      TextartFiltern(Spalten, Zeilen, FEinschraenkung, FFilter.Text);
     if Spalten.Count < 1 then
       Spalten.Add('id');
     FListe.ColCount := Spalten.Count;
@@ -672,7 +735,9 @@ begin
       FAuswahl := 1;
     end;
     FSqlOrdnet := SqlGing and SqlHatOrder(SatzE.SqlText);
-    if FSqlOrdnet then
+    if FKopfSort and FesteListe(FKuerzel) then
+      ZeilenSortierenNach(FSortSpalte)
+    else if FSqlOrdnet then
       FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Reihenfolge aus der Abfrage'
     else if FSortManuell then
     begin
@@ -759,6 +824,85 @@ begin
     AktionAusfuehren('uebernehmen')
   else
     AktionAusfuehren('aendern');
+end;
+
+procedure TSuchfenster.LeisteFest;
+var
+  ObenK: array[0..3] of TButton;
+  ObenS: array[0..3] of TLabel;
+  UntenK: array[0..1] of TButton;
+  UntenS: array[0..1] of TLabel;
+  Anzahl, Summe, Rand, Rahmen: Integer;
+
+  procedure ObenDazu(Knopf: TButton; Schild: TLabel);
+  begin
+    if (Knopf = nil) or not Knopf.Visible then
+    begin
+      if Schild <> nil then
+        Schild.Visible := False;
+      Exit;
+    end;
+    Schild.Visible := True;
+    ObenK[Anzahl] := Knopf;
+    ObenS[Anzahl] := Schild;
+    Inc(Anzahl);
+  end;
+
+begin
+  FSortieren.Visible := False;
+  FLabelSortieren.Visible := False;
+  FExport.Visible := False;
+  FImport.Visible := False;
+  FLabelExport.Visible := False;
+  FLabelImport.Visible := False;
+  FAbbrechen.Visible := True;
+  FAbbrechen.Caption := 'abbrechen';
+  FLabelEsc.Visible := True;
+  FLabelEsc.Caption := 'ESC';
+  FEnde.Visible := True;
+  FEnde.Caption := 'Übernehmen';
+  FEnde.Hint := 'uebernehmen';
+  FLabelEnde.Visible := True;
+  FLabelEnde.Caption := 'Enter';
+  Anzahl := 0;
+  ObenDazu(FNeu, FLabelNeu);
+  ObenDazu(FKopieren, FLabelKopieren);
+  ObenDazu(FAendern, FLabelAendern);
+  ObenDazu(FLoeschen, FLabelLoeschen);
+  UntenK[0] := FAbbrechen;
+  UntenS[0] := FLabelEsc;
+  UntenK[1] := FEnde;
+  UntenS[1] := FLabelEnde;
+  FZweiZeilen := True;
+  FOben.Visible := True;
+  if FOben.Align <> alTop then
+    FOben.Align := alTop;
+  if FLeiste.Align <> alClient then
+    FLeiste.Align := alClient;
+  if FOben.Height < Scale96ToForm(36) then
+    FOben.Height := Scale96ToForm(40);
+  if Anzahl > 0 then
+  begin
+    KnopfgruppenRichten(FOben);
+    KnopfgruppenRichten(FLeiste);
+    ZweiZeilenLegen(FOben, FLeiste, Slice(ObenK, Anzahl), Slice(ObenS, Anzahl),
+      UntenK, UntenS, nil, nil, nil, nil);
+  end;
+  FOben.BorderSpacing.Top := 0;
+  FLeiste.BorderSpacing.Top := 0;
+  Rand := Scale96ToForm(8);
+  if FFuss.BorderSpacing.Top <> Rand then
+    FFuss.BorderSpacing.Top := Rand;
+  Summe := FOben.Height;
+  if Summe < Scale96ToForm(36) then
+    Summe := Scale96ToForm(40);
+  if FFuss.Height <> FStatus.Height + Summe * 2 then
+    FFuss.Height := FStatus.Height + Summe * 2;
+  Rahmen := Width - ClientWidth;
+  if Rahmen < 0 then
+    Rahmen := 0;
+  if Constraints.MinWidth < Scale96ToForm(420) + Rahmen then
+    Constraints.MinWidth := Scale96ToForm(420) + Rahmen;
 end;
 
 procedure TSuchfenster.LeisteRichten(Sender: TObject);
@@ -849,6 +993,11 @@ begin
   Inc(FRichtZahl);
   FRichte := True;
   try
+    if FesteListe(FKuerzel) then
+    begin
+      LeisteFest;
+      Exit;
+    end;
     SetLength(Mitte, 0);
     SetLength(MitteS, 0);
     Dazu(FNeu, FLabelNeu);
@@ -1056,11 +1205,26 @@ var
   Id: Int64;
 
   function Kleiner(a, b: Integer): Boolean;
+  var
+    Vergleich: Integer;
   begin
     if Spalte <= 0 then
-      Result := FIds[a - 1] < FIds[b - 1]
+    begin
+      if FIds[a - 1] < FIds[b - 1] then
+        Vergleich := -1
+      else if FIds[a - 1] > FIds[b - 1] then
+        Vergleich := 1
+      else
+        Vergleich := 0;
+    end
     else
-      Result := CompareText(FListe.Cells[Spalte, a], FListe.Cells[Spalte, b]) < 0;
+      Vergleich := CompareText(FListe.Cells[Spalte, a], FListe.Cells[Spalte, b]);
+    if Vergleich = 0 then
+      Exit(False);
+    if FSortAbwaerts then
+      Result := Vergleich > 0
+    else
+      Result := Vergleich < 0;
   end;
 
 begin
@@ -1087,6 +1251,48 @@ begin
   else
     FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Sortierung: ' +
       FListe.Cells[Spalte, 0];
+  if FSortAbwaerts then
+    FStatus.Caption := FStatus.Caption + ', absteigend'
+  else
+    FStatus.Caption := FStatus.Caption + ', aufsteigend';
+end;
+
+procedure TSuchfenster.KopfSortieren(Spalte: Integer);
+begin
+  if not FesteListe(FKuerzel) or (FListe = nil) then
+    Exit;
+  if (Spalte < 0) or (Spalte >= FListe.ColCount) then
+    Exit;
+  if FKopfSort and (Spalte = FSortSpalte) then
+    FSortAbwaerts := not FSortAbwaerts
+  else
+  begin
+    FSortSpalte := Spalte;
+    FSortAbwaerts := False;
+  end;
+  FKopfSort := True;
+  ZeilenSortierenNach(FSortSpalte);
+end;
+
+procedure TSuchfenster.GitterRunter(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  KopfX := X;
+  KopfY := Y;
+end;
+
+procedure TSuchfenster.GitterLos(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Spalte, Zeile: Integer;
+begin
+  if (Button <> mbLeft) or not FesteListe(FKuerzel) then
+    Exit;
+  if (Abs(X - KopfX) > 4) or (Abs(Y - KopfY) > 4) then
+    Exit;
+  FListe.MouseToCell(X, Y, Spalte, Zeile);
+  if Zeile = 0 then
+    KopfSortieren(Spalte);
 end;
 
 procedure TSuchfenster.FokusSetzen;
@@ -1204,6 +1410,29 @@ begin
   if FNeu = nil then
     Exit;
   ZeileDa := GewaehlteId > 0;
+  if FesteListe(FKuerzel) then
+  begin
+    FNeu.Visible := ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'neu') <>
+      'unsichtbar';
+    FNeu.Enabled := FNeu.Visible and
+      (ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'neu') <> 'ausgegraut');
+    FKopieren.Visible := ElementZustand(FQuelle, FBelegart, AktuellerBenutzer,
+      'kopieren') <> 'unsichtbar';
+    FKopieren.Enabled := ZeileDa and FKopieren.Visible and
+      (ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'kopieren') <> 'ausgegraut');
+    FAendern.Visible := ElementZustand(FQuelle, FBelegart, AktuellerBenutzer,
+      'aendern') <> 'unsichtbar';
+    FAendern.Enabled := ZeileDa and FAendern.Visible and
+      (ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'aendern') <> 'ausgegraut');
+    FLoeschen.Visible := ElementZustand(FQuelle, FBelegart, AktuellerBenutzer,
+      'loeschen') <> 'unsichtbar';
+    FLoeschen.Enabled := ZeileDa and FLoeschen.Visible and
+      (ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'loeschen') <> 'ausgegraut');
+    FSortieren.Visible := False;
+    if FLabelSortieren <> nil then
+      FLabelSortieren.Visible := False;
+    Exit;
+  end;
   FNeu.Visible := ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'neu') <> 'unsichtbar';
   FNeu.Enabled := VorgabeErlaubt('neu') and
     (ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'neu') <> 'ausgegraut') and
@@ -1425,7 +1654,7 @@ begin
       if FKuerzel = 'projekt' then
         Id := ProjektBearbeiten(0)
       else
-        Id := TextbausteinBearbeiten(0);
+        Id := TextbausteinBearbeiten(0, FEinschraenkung);
     end
     else if Aktionsname = 'aendern' then
     begin
@@ -1956,7 +2185,7 @@ begin
     Key := 0;
     Exit;
   end;
-  if (Key = VK_RETURN) and FModal then
+  if (Key = VK_RETURN) and (FModal or FesteListe(FKuerzel)) then
   begin
     AktionAusfuehren('uebernehmen');
     Key := 0;
@@ -1974,7 +2203,7 @@ begin
     Key := 0;
     Exit;
   end;
-  if Key = VK_F7 then
+  if (Key = VK_F7) and not FesteListe(FKuerzel) then
   begin
     AktionAusfuehren('sortieren');
     Key := 0;
