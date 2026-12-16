@@ -154,11 +154,11 @@ type
     ButtonOriginal: TButton;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
-    PanelKi: TPanel;
     LabelUebernahme: TLabel;
     ComboUebernahme: TComboBox;
     FUeberKuerzel: TStringList;
     FUeberSperre: Boolean;
+    FLeisteSperre: Boolean;
     FSchildHoch: TLabel;
     FSchildRunter: TLabel;
     function BenutzerName: string;
@@ -476,14 +476,6 @@ begin
   EditPosText.WordWrap := True;
   EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
-  PanelKi := TPanel.Create(Self);
-  PanelKi.Parent := PanelKopf;
-  PanelKi.Name := 'PanelKi';
-  PanelKi.SetBounds(8, 186, 760, 18);
-  PanelKi.Caption := 'KI';
-  PanelKi.BevelOuter := bvNone;
-  PanelKi.Color := clBtnFace;
-  PanelKi.ParentBackground := False;
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
@@ -1092,8 +1084,6 @@ begin
     if FArt.FremdDatumText <> '' then
       LabelFremdDatum.Caption := FArt.FremdDatumText + ' >';
   end;
-  if PanelKi <> nil then
-    PanelKi.Visible := KopfAuf;
   if KopfAuf then
     SichtAnwenden(Self, 'beleg', FArt.Kuerzel);
   if FArt.ZeichenText <> '' then
@@ -1509,10 +1499,12 @@ procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
 var
   ObenK: array[0..16] of TButton;
   ObenS: array[0..16] of TLabel;
-  Anzahl: Integer;
+  Anzahl, Links, Breite, Oben, Wunsch, Delta: Integer;
 begin
-  if (PanelLeiste = nil) or (PanelSchieben = nil) then
+  if FLeisteSperre or (PanelLeiste = nil) or (PanelSchieben = nil) then
     Exit;
+  FLeisteSperre := True;
+  try
   Anzahl := 0;
   ObenK[Anzahl] := ButtonNeu;
   ObenS[Anzahl] := LabelF2;
@@ -1539,14 +1531,36 @@ begin
     [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
     [LabelEsc, FSchildHoch, FSchildRunter, LabelF10],
     ButtonHoch, ButtonRunter, ButtonSuchen, ButtonKopieren, Scale96ToForm(166));
-  if (LabelUebernahme <> nil) and (ComboUebernahme <> nil) then
+  if (LabelUebernahme <> nil) and (ComboUebernahme <> nil) and
+     (LabelF8 <> nil) and (ButtonLoeschen <> nil) then
   begin
-    LabelUebernahme.SetBounds(PanelLeiste.ClientWidth - Scale96ToForm(162), 1,
-      Scale96ToForm(154), Scale96ToForm(14));
-    ComboUebernahme.SetBounds(PanelLeiste.ClientWidth - Scale96ToForm(162),
-      Scale96ToForm(16), Scale96ToForm(154), Scale96ToForm(22));
+    Links := PanelLeiste.ClientWidth - Scale96ToForm(162);
+    Breite := Scale96ToForm(154);
+    if Links < ButtonLoeschen.Left + ButtonLoeschen.Width + Scale96ToForm(8) then
+      Links := ButtonLoeschen.Left + ButtonLoeschen.Width + Scale96ToForm(8);
+    LabelUebernahme.SetBounds(Links, LabelF8.Top, Breite, LabelF8.Height);
+    ComboUebernahme.SetBounds(Links, ButtonLoeschen.Top, Breite,
+      ButtonLoeschen.Height);
     LabelUebernahme.BringToFront;
     ComboUebernahme.BringToFront;
+  end;
+  { Unten derselbe Rand wie oben zwischen Leistenkante und F8. }
+  if (LabelF8 <> nil) and (ButtonSpeichern <> nil) and (PanelLeisten <> nil) then
+  begin
+    Oben := LabelF8.Top;
+    if Oben < 1 then
+      Oben := Scale96ToForm(5);
+    Wunsch := ButtonSpeichern.Top + ButtonSpeichern.Height + Oben;
+    Delta := Wunsch - PanelSchieben.ClientHeight;
+    if Delta > 0 then
+    begin
+      PanelLeisten.Height := PanelLeisten.Height + Delta;
+      if FRand <> nil then
+        FRand.Height := FRand.Height + Delta;
+    end;
+  end;
+  finally
+    FLeisteSperre := False;
   end;
 end;
 

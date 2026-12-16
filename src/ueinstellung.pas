@@ -242,7 +242,8 @@ begin
     QProjektHaupt, QProjektBeleg:
       Result := 'SELECT id, bezeichnung FROM projekt ORDER BY bezeichnung, id';
     QTextbausteinHaupt, QTextbausteinBeleg:
-      Result := 'SELECT id, bezeichnung, art FROM textbaustein ORDER BY bezeichnung, id';
+      Result := 'SELECT id, beschreibung, textart, modulart FROM textbaustein ' +
+        'ORDER BY beschreibung, id';
     QBelegartHaupt, QBelegartText:
       Result :=
         'SELECT id, kuerzel, bezeichnung FROM modulart ORDER BY sortierung, bezeichnung, id';
@@ -832,6 +833,16 @@ begin
     PlanlosDB.Ausfuehren('DROP TABLE fenstereinstellung', nil);
   LeistenbildNachAllgemein;
   OptikVorgabe;
+  { textbaustein hat beschreibung und textart. Gespeicherte Listen,
+    die noch bezeichnung abfragen, werden auf die echten Spalten gesetzt.
+    Die Bausteine selbst bleiben. }
+  if TabelleDa('einstellung') then
+    PlanlosDB.Ausfuehren(
+      'UPDATE einstellung SET sql_text = ' +
+      QuotedStr('SELECT id, beschreibung, textart, modulart FROM textbaustein ' +
+      'ORDER BY beschreibung, id') +
+      ' WHERE INSTR(LOWER(sql_text), ''from textbaustein'') > 0' +
+      ' AND INSTR(LOWER(sql_text), ''bezeichnung'') > 0', nil);
 end;
 
 procedure OptikVorgabe;
