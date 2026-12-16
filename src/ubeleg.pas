@@ -448,7 +448,7 @@ begin
   if Bereich = 'kopf' then
   begin
     if Offen then
-      Result := 210
+      Result := 188
     else
       Result := 17;
   end

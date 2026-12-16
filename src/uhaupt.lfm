@@ -253,11 +253,11 @@ object Hauptfenster: THauptfenster
       end
       object GroupBoxSonst: TGroupBox
         Left = 8
-        Height = 96
+        Height = 108
         Top = 474
         Width = 224
         Caption = 'Modul-Filter Sonstiges'
-        ClientHeight = 78
+        ClientHeight = 90
         ClientWidth = 220
         ParentBackground = False
         TabOrder = 3
@@ -335,7 +335,7 @@ object Hauptfenster: THauptfenster
         Left = 256
         Height = 40
         Top = 558
-        Width = 848
+        Width = 862
         Anchors = [akLeft, akRight, akBottom]
         BevelOuter = bvNone
         Caption = ''
