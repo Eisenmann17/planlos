@@ -201,7 +201,7 @@ begin
       Muster(Suchtext, Parameter);
     if (Textart = 'Kopftext') or (Textart = 'Fusstext') then
     begin
-      SQL := SQL + ' AND textart = :art';
+      SQL := SQL + ' AND (textart = :art OR textart IS NULL OR TRIM(textart) = '''')';
       Parameter.Values['art'] := Textart;
     end;
     SQL := SQL + ' ORDER BY textart, beschreibung, id';

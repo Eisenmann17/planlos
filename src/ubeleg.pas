@@ -210,6 +210,11 @@ type
     BearbeiterId: Int64;
     Gruppe: string;
     Sortierung: Integer;
+    { SpaltenSort nutzt SortSpalte (0 Modulart … 8 Letzte Bearbeitung).
+      Sonst gilt Sortierung wie bisher: 0 Datum ab, 1 Datum auf, 2 Nummer, 3 Bezeichnung. }
+    SpaltenSort: Boolean;
+    SortSpalte: Integer;
+    SortAbwaerts: Boolean;
   end;
 
 function BelegKopieren(Id: Int64; out Fehler: string): Int64;
@@ -1649,13 +1654,35 @@ begin
           Parameter.Values['gruppe'] := Filter.Gruppe;
         end;
     end;
-    case Filter.Sortierung of
-      1: SQL := SQL + ' ORDER BY b.angelegt, b.id';
-      2: SQL := SQL + ' ORDER BY b.nummer, b.id';
-      3: SQL := SQL + ' ORDER BY b.bezeichnung, b.id';
+    if Filter.SpaltenSort then
+    begin
+      case Filter.SortSpalte of
+        0: SQL := SQL + ' ORDER BY m.bezeichnung COLLATE NOCASE';
+        1: SQL := SQL + ' ORDER BY COALESCE(b.bezeichnung, '''') COLLATE NOCASE';
+        2: SQL := SQL + ' ORDER BY TRIM(COALESCE(a.firma, '''') || '' '' || ' +
+          'COALESCE(a.nachname, '''')) COLLATE NOCASE';
+        3: SQL := SQL + ' ORDER BY b.nummer COLLATE NOCASE';
+        4: SQL := SQL + ' ORDER BY COALESCE(p.bezeichnung, '''') COLLATE NOCASE';
+        6: SQL := SQL + ' ORDER BY TRIM(COALESCE(ba.vorname, '''') || '' '' || ' +
+          'COALESCE(ba.nachname, '''')) COLLATE NOCASE';
+        7: SQL := SQL + ' ORDER BY COALESCE(b.gruppierung, '''') COLLATE NOCASE';
+        8: SQL := SQL + ' ORDER BY b.geaendert';
+      else
+        SQL := SQL + ' ORDER BY b.angelegt';
+      end;
+      if Filter.SortAbwaerts then
+        SQL := SQL + ' DESC, b.id DESC'
+      else
+        SQL := SQL + ', b.id';
+    end
     else
-      SQL := SQL + ' ORDER BY b.angelegt DESC, b.id DESC';
-    end;
+      case Filter.Sortierung of
+        1: SQL := SQL + ' ORDER BY b.angelegt, b.id';
+        2: SQL := SQL + ' ORDER BY b.nummer, b.id';
+        3: SQL := SQL + ' ORDER BY b.bezeichnung, b.id';
+      else
+        SQL := SQL + ' ORDER BY b.angelegt DESC, b.id DESC';
+      end;
     PlanlosDB.AlleZeilen(SQL, Parameter, Spalten, Roh);
     Zeilen.Clear;
     Spalten.Clear;
