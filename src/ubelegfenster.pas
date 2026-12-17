@@ -163,6 +163,7 @@ type
     FSchildRunter: TLabel;
     function BenutzerName: string;
     function Darf(const Aktion: string): Boolean;
+    function LeistenHoch: Integer;
     function ZeileNeu: Boolean;
     function ZeileLoeschen: Boolean;
     function Gewaehlt: Integer;
@@ -1038,7 +1039,7 @@ begin
     PanelLeiste.BorderSpacing.Top := 8;
   if PanelLeisten <> nil then
   begin
-    Hoch := PanelLeiste.Height + PanelSchieben.Height + PanelLeiste.BorderSpacing.Top;
+    Hoch := LeistenHoch;
     if PanelLeisten.Height <> Hoch then
       PanelLeisten.Height := Hoch;
     FRand.Height := Unten + PanelLeisten.Height;
@@ -1495,11 +1496,29 @@ begin
   Folge(Kuerzel);
 end;
 
+function TBelegfenster.LeistenHoch: Integer;
+var
+  Oben, Innen: Integer;
+begin
+  Oben := Scale96ToForm(6);
+  if (LabelF8 <> nil) and (LabelF8.Top > 0) then
+    Oben := LabelF8.Top;
+  if (ButtonSpeichern <> nil) and (PanelSchieben <> nil) then
+    Innen := ButtonSpeichern.Top + ButtonSpeichern.Height + Oben
+  else if PanelSchieben <> nil then
+    Innen := PanelSchieben.Height
+  else
+    Innen := Scale96ToForm(40);
+  if (PanelLeiste = nil) then
+    Exit(Innen);
+  Result := PanelLeiste.Height + PanelLeiste.BorderSpacing.Top + Innen;
+end;
+
 procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
 var
   ObenK: array[0..16] of TButton;
   ObenS: array[0..16] of TLabel;
-  Anzahl, Links, Breite, Oben, Wunsch, Delta: Integer;
+  Anzahl, Links, Breite: Integer;
 begin
   if FLeisteSperre or (PanelLeiste = nil) or (PanelSchieben = nil) then
     Exit;
@@ -1544,20 +1563,13 @@ begin
     LabelUebernahme.BringToFront;
     ComboUebernahme.BringToFront;
   end;
-  { Unten derselbe Rand wie oben zwischen Leistenkante und F8. }
-  if (LabelF8 <> nil) and (ButtonSpeichern <> nil) and (PanelLeisten <> nil) then
+  if (PanelLeisten <> nil) and (FRand <> nil) then
   begin
-    Oben := LabelF8.Top;
-    if Oben < 1 then
-      Oben := Scale96ToForm(5);
-    Wunsch := ButtonSpeichern.Top + ButtonSpeichern.Height + Oben;
-    Delta := Wunsch - PanelSchieben.ClientHeight;
-    if Delta > 0 then
-    begin
-      PanelLeisten.Height := PanelLeisten.Height + Delta;
-      if FRand <> nil then
-        FRand.Height := FRand.Height + Delta;
-    end;
+    PanelLeisten.Height := LeistenHoch;
+    if (PanelUnten <> nil) and PanelUnten.Visible then
+      FRand.Height := PanelUnten.Height + PanelLeisten.Height
+    else
+      FRand.Height := PanelLeisten.Height;
   end;
   finally
     FLeisteSperre := False;
@@ -1584,7 +1596,13 @@ begin
   for i := 0 to Screen.FormCount - 1 do
     if Screen.Forms[i].ClassName = 'THauptfenster' then
       HauptDa := True;
-  if (FArt.Breite > 40) and (FArt.Hoehe > 40) then
+  if FArt.Kaskadiert then
+  begin
+    Width := Breite;
+    Height := Hoehe;
+    FensterStaffeln(Self);
+  end
+  else if (FArt.Breite > 40) and (FArt.Hoehe > 40) then
     SetBounds(FArt.Links, FArt.Oben, FArt.Breite, FArt.Hoehe)
   else if HauptDa then
   begin
@@ -1705,18 +1723,17 @@ end;
 
 procedure TBelegfenster.FormGeaendert(Sender: TObject);
 var
-  LeistenHoch, Rest: Integer;
+  Hoch, Rest: Integer;
 begin
   if FRand <> nil then
     LeisteOrdnen(nil);
   if (PanelLeisten <> nil) and (PanelLeiste <> nil) and (PanelSchieben <> nil) then
   begin
-    LeistenHoch := PanelLeiste.Height + PanelSchieben.Height +
-      PanelLeiste.BorderSpacing.Top;
-    if PanelLeisten.Height <> LeistenHoch then
-      PanelLeisten.Height := LeistenHoch;
+    Hoch := LeistenHoch;
+    if PanelLeisten.Height <> Hoch then
+      PanelLeisten.Height := Hoch;
     Rest := 0;
-    if PanelUnten <> nil then
+    if (PanelUnten <> nil) and PanelUnten.Visible then
       Rest := PanelUnten.Height;
     if FRand.Height <> Rest + PanelLeisten.Height then
       FRand.Height := Rest + PanelLeisten.Height;

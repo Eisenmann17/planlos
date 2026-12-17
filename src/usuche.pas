@@ -417,7 +417,8 @@ begin
   Result := (Kuerzel = 'textbaustein') or (Kuerzel = 'projekt') or
     (Kuerzel = 'gruppierung') or (Kuerzel = 'kunde') or
     (Kuerzel = 'lieferant') or (Kuerzel = 'kontakt') or
-    (Kuerzel = 'mitarbeiter');
+    (Kuerzel = 'mitarbeiter') or (Kuerzel = 'artikelgruppe') or
+    (Kuerzel = 'kategorie') or (Kuerzel = 'benutzer');
 end;
 
 procedure TSuchfenster.FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -736,7 +737,7 @@ begin
       FAuswahl := 1;
     end;
     FSqlOrdnet := SqlGing and SqlHatOrder(SatzE.SqlText);
-    if FKopfSort and FesteListe(FKuerzel) then
+    if FKopfSort then
       ZeilenSortierenNach(FSortSpalte)
     else if FSqlOrdnet then
       FStatus.Caption := IntToStr(Length(FIds)) + ' Einträge · Reihenfolge aus der Abfrage'
@@ -1005,8 +1006,9 @@ begin
     Dazu(FExport, FLabelExport);
     Dazu(FImport, FLabelImport);
     Dazu(FKopieren, FLabelKopieren);
+    FSortieren.Visible := False;
+    FLabelSortieren.Visible := False;
     Dazu(FAendern, FLabelAendern);
-    Dazu(FSortieren, FLabelSortieren);
     Dazu(FLoeschen, FLabelLoeschen);
     FLabelNeu.Visible := FNeu.Visible;
     FLabelKopieren.Visible := FKopieren.Visible;
@@ -1260,7 +1262,7 @@ end;
 
 procedure TSuchfenster.KopfSortieren(Spalte: Integer);
 begin
-  if not FesteListe(FKuerzel) or (FListe = nil) then
+  if FListe = nil then
     Exit;
   if (Spalte < 0) or (Spalte >= FListe.ColCount) then
     Exit;
@@ -1287,7 +1289,7 @@ procedure TSuchfenster.GitterLos(Sender: TObject; Button: TMouseButton;
 var
   Spalte, Zeile: Integer;
 begin
-  if (Button <> mbLeft) or not FesteListe(FKuerzel) then
+  if Button <> mbLeft then
     Exit;
   if (Abs(X - KopfX) > 4) or (Abs(Y - KopfY) > 4) then
     Exit;
@@ -1444,6 +1446,9 @@ begin
     AktionZulaessig('maske', FKuerzel, 'aendern', Meldung);
   FLoeschen.Enabled := ZeileDa and VorgabeErlaubt('loeschen') and
     AktionZulaessig('maske', FKuerzel, 'loeschen', Meldung);
+  FSortieren.Visible := False;
+  if FLabelSortieren <> nil then
+    FLabelSortieren.Visible := False;
   if FExport <> nil then
   begin
     FExport.Visible := FKuerzel = 'modulart';
@@ -2046,7 +2051,7 @@ begin
       'Suche in der Maske ' + FBezeichnung + '.' + LineEnding +
       'Dies ist dasselbe Fenster für Kunde, Lieferant, Kontakt und Mitarbeiter.' +
       LineEnding + 'Die Maske filtert die Adressart und blendet die Spalten.' +
-      LineEnding + 'F2 legt einen neuen Satz an. F7 schaltet die Sortierung um.' +
+      LineEnding + 'F2 legt einen neuen Satz an. Ein Klick auf den Spaltenkopf sortiert.' +
       LineEnding + 'Ein Doppelklick übernimmt die Zeile, F10 schließt.')
   else if Aktionsname = 'neu' then
   begin
@@ -2201,12 +2206,6 @@ begin
   if (Key = VK_F4) and (FImport <> nil) and FImport.Visible then
   begin
     AktionAusfuehren('importieren');
-    Key := 0;
-    Exit;
-  end;
-  if (Key = VK_F7) and not FesteListe(FKuerzel) then
-  begin
-    AktionAusfuehren('sortieren');
     Key := 0;
     Exit;
   end;

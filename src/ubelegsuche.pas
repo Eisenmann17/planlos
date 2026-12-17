@@ -37,7 +37,10 @@ type
     FLabelSortieren: TLabel;
     FLabelLoeschen: TLabel;
     FLabelEnde: TLabel;
-    FSortierung: Integer;
+    FKopfSpalte: Integer;
+    FKopfAb: Boolean;
+    FKopfX: Integer;
+    FKopfY: Integer;
     FNeuAn: Boolean;
     FKopierenAn: Boolean;
     FAendernAn: Boolean;
@@ -47,6 +50,11 @@ type
     procedure KnopfKlick(Sender: TObject);
     procedure ListeKlick(Sender: TObject);
     procedure ListeDoppel(Sender: TObject);
+    procedure GitterRunter(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure GitterLos(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure KopfSortieren(Spalte: Integer);
     procedure LeisteRichten(Sender: TObject);
     procedure ZeilenSortieren;
     function SortierText: string;
@@ -171,6 +179,9 @@ begin
   FAendern := Knopf('ändern', 'oeffnen');
   FLabelSortieren := Schild('F7');
   FSortieren := Knopf('sortieren', 'sortieren');
+  FSortieren.Visible := False;
+  FLabelSortieren.Visible := False;
+  FKopfSpalte := -1;
   FLabelLoeschen := Schild('F8');
   FLoeschen := Knopf('löschen', 'loeschen');
   FLabelEnde := Schild('F10');
@@ -209,6 +220,8 @@ begin
     goRowSelect, goColSizing, goThumbTracking];
   FListe.OnClick := @ListeKlick;
   FListe.OnDblClick := @ListeDoppel;
+  FListe.OnMouseDown := @GitterRunter;
+  FListe.OnMouseUp := @GitterLos;
   LeisteRichten(nil);
 end;
 
@@ -336,24 +349,26 @@ begin
     EndeBreite := 92;
   TastenknopfPlatz(FEnde, FLabelEnde,
     FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(5), EndeBreite);
+  FSortieren.Visible := False;
+  FLabelSortieren.Visible := False;
   Knoepfe[0] := FNeu;
   Knoepfe[1] := FKopieren;
   Knoepfe[2] := FAendern;
-  Knoepfe[3] := FSortieren;
-  Knoepfe[4] := FLoeschen;
+  Knoepfe[3] := FLoeschen;
+  Knoepfe[4] := nil;
   Schilder[0] := FLabelNeu;
   Schilder[1] := FLabelKopieren;
   Schilder[2] := FLabelAendern;
-  Schilder[3] := FLabelSortieren;
-  Schilder[4] := FLabelLoeschen;
+  Schilder[3] := FLabelLoeschen;
+  Schilder[4] := nil;
   Rest := FLeiste.ClientWidth - EndeBreite - FLeiste.Scale96ToForm(10);
   if Rest < 40 then
     Exit;
-  Slot := Rest div 5;
+  Slot := Rest div 4;
   Breite := 77;
   if Slot < Breite then
     Breite := Slot;
-  for i := 0 to 4 do
+  for i := 0 to 3 do
   begin
     Links := i * Slot + (Slot - Breite) div 2;
     if Links < i * Slot then
@@ -375,19 +390,14 @@ var
   end;
 
 begin
-  if (FSortierung = 0) or (Length(FIds) < 2) then
+  if (FKopfSpalte < 0) or (Length(FIds) < 2) then
     Exit;
-  case FSortierung of
-    2: Spalte := 2;
-    3: Spalte := 3;
-  else
-    Spalte := 1;
-  end;
+  Spalte := FKopfSpalte;
   if Spalte >= FListe.ColCount then
-    Spalte := 1;
+    Spalte := 0;
   for i := 1 to Length(FIds) - 1 do
     for j := i + 1 to Length(FIds) do
-      if Kleiner(j, i) then
+      if FKopfAb xor Kleiner(j, i) then
       begin
         for c := 0 to FListe.ColCount - 1 do
         begin
@@ -403,13 +413,51 @@ end;
 
 function TBelegsuche.SortierText: string;
 begin
-  case FSortierung of
-    1: Result := 'Nummer';
-    2: Result := 'Empfänger';
-    3: Result := 'Bezeichnung';
+  if (FListe <> nil) and (FKopfSpalte >= 0) and (FKopfSpalte < FListe.ColCount) then
+  begin
+    Result := FListe.Cells[FKopfSpalte, 0];
+    if FKopfAb then
+      Result := Result + ', absteigend';
+  end
   else
-    Result := 'neueste';
+    Result := 'Spaltenkopf';
+end;
+
+procedure TBelegsuche.KopfSortieren(Spalte: Integer);
+begin
+  if (FListe = nil) or (Spalte < 0) or (Spalte >= FListe.ColCount) then
+    Exit;
+  if FKopfSpalte = Spalte then
+    FKopfAb := not FKopfAb
+  else
+  begin
+    FKopfSpalte := Spalte;
+    FKopfAb := False;
   end;
+  ZeilenSortieren;
+  FStatus.Caption := IntToStr(Length(FIds)) + ' ' + FArt.Bezeichnung +
+    ' · Sortierung: ' + SortierText;
+end;
+
+procedure TBelegsuche.GitterRunter(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  FKopfX := X;
+  FKopfY := Y;
+end;
+
+procedure TBelegsuche.GitterLos(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Spalte, Zeile: Integer;
+begin
+  if Button <> mbLeft then
+    Exit;
+  if (Abs(X - FKopfX) > 4) or (Abs(Y - FKopfY) > 4) then
+    Exit;
+  FListe.MouseToCell(X, Y, Spalte, Zeile);
+  if Zeile = 0 then
+    KopfSortieren(Spalte);
 end;
 
 procedure TBelegsuche.SetzeFunktionen(Neu, Kopieren, Aendern, Loeschen: Boolean);
@@ -468,7 +516,7 @@ begin
   if Aktionsname = 'hilfe' then
     ShowMessage(
       'Suche für ' + FArt.Bezeichnung + '.' + LineEnding +
-      'F2 legt einen neuen Beleg an. F7 schaltet die Sortierung um, F10 schließt.' +
+      'F2 legt einen neuen Beleg an. Ein Klick auf den Spaltenkopf sortiert, F10 schließt.' +
       LineEnding + 'Im Beleg wählt F3 den Empfänger. Dort übernimmt ein Doppelklick den Kontakt.')
   else if Aktionsname = 'filtern' then
     ListeLaden
@@ -485,11 +533,6 @@ begin
       ListeLaden;
       WaehleId(Id);
     end;
-  end
-  else if Aktionsname = 'sortieren' then
-  begin
-    FSortierung := (FSortierung + 1) mod 4;
-    ListeLaden;
   end
   else if Aktionsname = 'oeffnen' then
   begin
@@ -585,12 +628,6 @@ begin
   if Key = VK_ESCAPE then
   begin
     Close;
-    Key := 0;
-    Exit;
-  end;
-  if Key = VK_F7 then
-  begin
-    Aktion('sortieren');
     Key := 0;
     Exit;
   end;

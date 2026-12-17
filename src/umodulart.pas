@@ -28,6 +28,7 @@ type
     Oben: Integer;
     Breite: Integer;
     Hoehe: Integer;
+    Kaskadiert: Boolean;
     Kopf: Boolean;
     Intern: Boolean;
     Positionen: Boolean;
@@ -128,6 +129,7 @@ begin
   Parameter.Values['oben'] := IntToStr(Art.Oben);
   Parameter.Values['breite'] := IntToStr(Art.Breite);
   Parameter.Values['hoehe'] := IntToStr(Art.Hoehe);
+  Parameter.Values['kaskadiert'] := Bit(Art.Kaskadiert);
   Parameter.Values['kopf'] := Bit(Art.Kopf);
   Parameter.Values['intern'] := Bit(Art.Intern);
   Parameter.Values['positionen'] := Bit(Art.Positionen);
@@ -228,7 +230,7 @@ begin
     PlanlosDB.ErsteZeile(
       'SELECT id, kuerzel, bezeichnung, beschreibung, nummernkreis, empfaenger_maske, ' +
       'beschriftung_empfaenger, aktiv, sortierung, fenster_links, fenster_oben, ' +
-      'fenster_breite, fenster_hoehe, bereich_kopf, intern_en, bereich_positionen, ' +
+      'fenster_breite, fenster_hoehe, fenster_kaskadiert, bereich_kopf, intern_en, bereich_positionen, ' +
       'bereich_summe, bereich_fuss, fenster_kopf_an, fenster_intern_an, fenster_summe_an, ' +
       'fenster_fuss_an, intern_projekt, intern_adresse, intern_bezeichnung, ' +
       'intern_gruppierung, intern_notiz, kopf_adressfeld, kopf_nr, kopf_datum, ' +
@@ -257,6 +259,10 @@ begin
     Art.Oben := StrToIntDef(Zeile.Values['fenster_oben'], 50);
     Art.Breite := StrToIntDef(Zeile.Values['fenster_breite'], 793);
     Art.Hoehe := StrToIntDef(Zeile.Values['fenster_hoehe'], 660);
+    if Zeile.IndexOfName('fenster_kaskadiert') < 0 then
+      Art.Kaskadiert := True
+    else
+      Art.Kaskadiert := Wahr(Zeile.Values['fenster_kaskadiert']);
     Art.Kopf := Wahr(Zeile.Values['bereich_kopf']);
     Art.Intern := Wahr(Zeile.Values['intern_en']);
     Art.Positionen := Wahr(Zeile.Values['bereich_positionen']);
@@ -364,7 +370,7 @@ begin
       PlanlosDB.Ausfuehren(
         'INSERT INTO modulart (kuerzel, bezeichnung, beschreibung, nummernkreis, ' +
         'empfaenger_maske, beschriftung_empfaenger, aktiv, sortierung, fenster_links, ' +
-        'fenster_oben, fenster_breite, fenster_hoehe, bereich_kopf, intern_en, ' +
+        'fenster_oben, fenster_breite, fenster_hoehe, fenster_kaskadiert, bereich_kopf, intern_en, ' +
         'bereich_positionen, bereich_summe, bereich_fuss, fenster_kopf_an, ' +
         'fenster_intern_an, fenster_summe_an, fenster_fuss_an, intern_projekt, ' +
         'intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
@@ -379,7 +385,7 @@ begin
         'mail_betreff, mail_text) ' +
         'VALUES (:kuerzel, :name, :beschreibung, ' +
         ':kreis, :maske, :beschriftung, :aktiv, :sortierung, :links, :oben, :breite, ' +
-        ':hoehe, :kopf, :intern, :positionen, :summe, :fuss, :kopf_an, :intern_an, ' +
+        ':hoehe, :kaskadiert, :kopf, :intern, :positionen, :summe, :fuss, :kopf_an, :intern_an, ' +
         ':summe_an, :fuss_an, :z_projekt, :z_adresse, :z_bez, :z_gruppe, :z_notiz, ' +
         ':z_kopfadr, :z_nr, :z_datum, :z_bearbeiter, :z_zeichen, :z_kopftext, ' +
         ':z_fusstext, :zeichen, :ueberschrift, :neu, :kopieren, :aendern, :loeschen, ' +
@@ -398,7 +404,7 @@ begin
       'beschreibung = :beschreibung, nummernkreis = :kreis, empfaenger_maske = :maske, ' +
       'beschriftung_empfaenger = :beschriftung, aktiv = :aktiv, sortierung = :sortierung, ' +
       'fenster_links = :links, fenster_oben = :oben, fenster_breite = :breite, ' +
-      'fenster_hoehe = :hoehe, bereich_kopf = :kopf, intern_en = :intern, ' +
+      'fenster_hoehe = :hoehe, fenster_kaskadiert = :kaskadiert, bereich_kopf = :kopf, intern_en = :intern, ' +
       'bereich_positionen = :positionen, bereich_summe = :summe, bereich_fuss = :fuss, ' +
       'fenster_kopf_an = :kopf_an, fenster_intern_an = :intern_an, ' +
       'fenster_summe_an = :summe_an, fenster_fuss_an = :fuss_an, ' +

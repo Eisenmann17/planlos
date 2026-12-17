@@ -13,6 +13,7 @@ object Eingabefenster: TEingabefenster
   KeyPreview = True
   Position = poDesigned
   OnKeyDown = FormKeyDown
+  OnShow = FormZeigen
   object LabelNr: TLabel
     Left = 6
     Height = 13
@@ -389,35 +390,86 @@ object Eingabefenster: TEingabefenster
     Anchors = [akTop, akRight]
     TabOrder = 20
   end
-  object ButtonAbbrechen: TButton
-    Left = 8
-    Height = 22
-    Top = 376
-    Width = 92
-    Anchors = [akLeft, akBottom]
-    Caption = 'abbrechen'
-    OnClick = AbbruchKlick
+  object PanelKnopf: TPanel
+    Tag = 2410
+    Left = 0
+    Height = 44
+    Top = 362
+    Width = 726
+    Align = alBottom
+    BevelOuter = bvNone
+    Caption = ''
+    ClientHeight = 44
+    ClientWidth = 726
     TabOrder = 21
-  end
-  object ButtonSuchen: TButton
-    Left = 318
-    Height = 22
-    Top = 376
-    Width = 75
-    Anchors = [akLeft, akBottom]
-    Caption = 'Suchen'
-    OnClick = SuchenKlick
-    TabOrder = 22
-  end
-  object ButtonOk: TButton
-    Left = 640
-    Height = 22
-    Top = 376
-    Width = 75
-    Anchors = [akRight, akBottom]
-    Caption = 'Ok'
-    Default = True
-    OnClick = OkKlick
-    TabOrder = 23
+    object LabelEsc: TLabel
+      Left = 8
+      Height = 14
+      Top = 2
+      Width = 92
+      Alignment = taCenter
+      AutoSize = False
+      Caption = 'ESC'
+      Font.Color = clTeal
+      Font.Height = -11
+      Font.Name = 'MS Sans Serif'
+      ParentFont = False
+    end
+    object ButtonAbbrechen: TButton
+      Left = 8
+      Height = 22
+      Top = 18
+      Width = 92
+      Caption = 'abbrechen'
+      OnClick = AbbruchKlick
+      TabOrder = 0
+    end
+    object LabelF4: TLabel
+      Left = 318
+      Height = 14
+      Top = 2
+      Width = 92
+      Alignment = taCenter
+      AutoSize = False
+      Caption = 'F4'
+      Font.Color = clTeal
+      Font.Height = -11
+      Font.Name = 'MS Sans Serif'
+      ParentFont = False
+    end
+    object ButtonSuchen: TButton
+      Left = 318
+      Height = 22
+      Top = 18
+      Width = 92
+      Caption = 'Suchen'
+      OnClick = SuchenKlick
+      TabOrder = 1
+    end
+    object LabelF10: TLabel
+      Left = 626
+      Height = 14
+      Top = 2
+      Width = 92
+      Alignment = taCenter
+      Anchors = [akTop, akRight]
+      AutoSize = False
+      Caption = 'F10'
+      Font.Color = clTeal
+      Font.Height = -11
+      Font.Name = 'MS Sans Serif'
+      ParentFont = False
+    end
+    object ButtonOk: TButton
+      Left = 626
+      Height = 22
+      Top = 18
+      Width = 92
+      Anchors = [akTop, akRight]
+      Caption = 'Ok'
+      Default = True
+      OnClick = OkKlick
+      TabOrder = 2
+    end
   end
 end
