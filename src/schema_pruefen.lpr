@@ -199,8 +199,8 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 32 then
-        Fehlschlag('Das Schema soll auf Version 32 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 33 then
+        Fehlschlag('Das Schema soll auf Version 33 stehen.');
       if DB.Ganzzahl(
         'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''postfach''') <> 1 then
         Fehlschlag('Das Postfach fehlt in der Datenbank.');
@@ -1175,7 +1175,7 @@ begin
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 32 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 33 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
@@ -1189,8 +1189,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-14-*.sqlite',
-        faAnyFile, Sicherung) <> 0 then
+        'planlos_backup_*_v14.sqlite', faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else
         FindClose(Sicherung);

@@ -445,7 +445,7 @@ end;
 procedure TPlanlosDatenbank.SicherungVorMigration;
 var
   Version: Integer;
-  Ordner, Ziel: string;
+  Ziel: string;
 begin
   if (FArt <> daSQLite) or not FileExists(FPfad) then
     Exit;
@@ -453,14 +453,19 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 32) then
+  if (Version <= 0) or (Version >= 33) then
     Exit;
-  Ordner := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'sicherung';
-  if not DirectoryExists(Ordner) then
-    ForceDirectories(Ordner);
-  Ziel := IncludeTrailingPathDelimiter(Ordner) + 'planlos-vor-' + IntToStr(Version) + '-' +
-    FormatDateTime('yyyymmddhhnnss', Now) + '.sqlite';
-  DateiKopieren(FPfad, Ziel);
+  Ziel := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'planlos_backup_' +
+    FormatDateTime('yyyymmdd_hhnnss', Now) + '_v' + IntToStr(Version) + '.sqlite';
+  if FileExists(Ziel) then
+    Exit;
+  DateiKopieren(FPfad, Ziel + '.teil');
+  if not RenameFile(Ziel + '.teil', Ziel) then
+  begin
+    DeleteFile(Ziel + '.teil');
+    raise Exception.Create(
+      'Die Sicherung vor der Schemaänderung konnte nicht angelegt werden: ' + Ziel);
+  end;
 end;
 
 procedure TPlanlosDatenbank.ErsteZeile(const SQL: string; Parameter: TStrings;
@@ -1345,10 +1350,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 32, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 33, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 32 then
-    Direkt('UPDATE schema_info SET version = 32 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 33 then
+    Direkt('UPDATE schema_info SET version = 33 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -2553,6 +2558,19 @@ begin
   Spalte('belegposition', 'rabatt_bp', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('belegposition', 'optional', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('belegposition', 'stueckliste_id', 'INTEGER');
+  if Ganzzahl(
+    'SELECT COUNT(*) FROM pragma_table_info(''belegposition'') WHERE name = ''artikelherkunft''') = 0 then
+  begin
+    Spalte('belegposition', 'artikelherkunft', 'TEXT NOT NULL DEFAULT ''F''');
+    Direkt(
+      'UPDATE belegposition SET artikelherkunft = ''S'' ' +
+      'WHERE COALESCE(stueckliste_id, 0) <> 0');
+    Direkt(
+      'UPDATE belegposition SET artikelherkunft = ''A'' ' +
+      'WHERE COALESCE(artikel_id, 0) <> 0 AND COALESCE(stueckliste_id, 0) = 0');
+  end;
+  Spalte('modulart', 'pos_spalten',
+    'TEXT NOT NULL DEFAULT ''pos,artikel,menge,einheit,ek,aufschlag,rabatt,vk,mwst,opt,summe''');
   Direkt(
     'CREATE INDEX IF NOT EXISTS idx_belegposition_beleg ON belegposition(beleg_id)');
   Direkt(

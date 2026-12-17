@@ -31,6 +31,7 @@ type
     Breite: Integer;
     Hoehe: Integer;
     Kaskadiert: Boolean;
+    PosSpalten: string;
     Intern: Boolean;
     KopfAn: Boolean;
     InternAn: Boolean;
@@ -82,6 +83,8 @@ type
     Unterzeilen: TStueckZeilen;
     Optional: Boolean;
     StuecklisteId: Int64;
+    { F freier Artikel, A Stammdaten, S Stückliste. }
+    Herkunft: string;
   end;
 
   TBelegKopf = record
@@ -156,6 +159,8 @@ function CentAlsText(Cent: Int64): string;
 function MilliAlsText(Milli: Int64): string;
 { Artikelzeile einer Position im Beleg: Zeile 1, 3, 5, … }
 function PositionsDatenzeile(Index: Integer): Integer;
+function PosSpalteSichtbar(const Liste, Name: string): Boolean;
+function HerkunftCode(const Position: TBelegPosition): string;
 { 1000,5 wird zu 1.000,5. Kleine Zahlen bleiben, wie sie sind. }
 function Tausenderpunkte(const Text: string): string;
 function PositionNetto(const Position: TBelegPosition): Int64;
@@ -342,6 +347,34 @@ end;
 function MilliAusText(const Text: string; out Milli: Int64): Boolean;
 begin
   Result := DezimalLesen(Text, 3, Milli);
+end;
+
+const
+  PosSpaltenStandard = 'pos,artikel,menge,einheit,ek,aufschlag,rabatt,vk,mwst,opt,summe';
+
+function PosSpalteSichtbar(const Liste, Name: string): Boolean;
+var
+  Text: string;
+begin
+  Text := Liste;
+  if Text = '' then
+    Text := PosSpaltenStandard
+  else if Text = '-' then
+    Exit(False);
+  Result := Pos(',' + Name + ',', ',' + Text + ',') > 0;
+end;
+
+function HerkunftCode(const Position: TBelegPosition): string;
+begin
+  if (Position.Herkunft = 'F') or (Position.Herkunft = 'A') or
+     (Position.Herkunft = 'S') then
+    Exit(Position.Herkunft);
+  if (Position.StuecklisteId > 0) or (Length(Position.Unterzeilen) > 0) then
+    Result := 'S'
+  else if Position.ArtikelId > 0 then
+    Result := 'A'
+  else
+    Result := 'F';
 end;
 
 function PositionsDatenzeile(Index: Integer): Integer;
@@ -653,6 +686,7 @@ begin
   Art.Breite := 793;
   Art.Hoehe := 660;
   Art.Kaskadiert := True;
+  Art.PosSpalten := PosSpaltenStandard;
   Art.Intern := True;
   Art.KopfAn := True;
   Art.InternAn := True;
@@ -694,7 +728,7 @@ begin
       'SELECT id, kuerzel, bezeichnung, nummernkreis, empfaenger_maske, ' +
       'beschriftung_empfaenger, bereich_kopf, bereich_positionen, bereich_summe, ' +
       'bereich_fuss, mwst, fenster_links, fenster_oben, fenster_breite, fenster_hoehe, ' +
-      'fenster_kaskadiert, ' +
+      'fenster_kaskadiert, pos_spalten, ' +
       'intern_en, fenster_kopf_an, fenster_intern_an, fenster_summe_an, fenster_fuss_an, ' +
       'intern_projekt, intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
@@ -724,6 +758,8 @@ begin
       Art.Kaskadiert := True
     else
       Art.Kaskadiert := Wahr(Zeile.Values['fenster_kaskadiert']);
+    if Zeile.Values['pos_spalten'] <> '' then
+      Art.PosSpalten := Zeile.Values['pos_spalten'];
     Art.Intern := Wahr(Zeile.Values['intern_en']);
     Art.KopfAn := Wahr(Zeile.Values['fenster_kopf_an']);
     Art.InternAn := Wahr(Zeile.Values['fenster_intern_an']);
@@ -1155,13 +1191,16 @@ begin
         Parameter.Values['stueck'] := IntToStr(Positionen[i].StuecklisteId)
       else
         Parameter.Values['stueck'] := '';
+      Parameter.Values['herkunft'] := HerkunftCode(Positionen[i]);
       PlanlosDB.Ausfuehren(
         'INSERT INTO belegposition (beleg_id, position_nr, artikel_id, positionstext, ' +
         'menge_milli, einheit, einzelpreis_cent, mwst_satz, gruppe, artikelname, ' +
-        'ek_cent, einheit_ek, aufschlag_bp, rabatt_bp, optional, stueckliste_id) ' +
+        'ek_cent, einheit_ek, aufschlag_bp, rabatt_bp, optional, stueckliste_id, ' +
+        'artikelherkunft) ' +
         'VALUES (:beleg, :nr, ' +
         ArtikelSql + ', :text, :menge, :einheit, :preis, :satz, :gruppe, :artikelname, ' +
-        ':ek, :eek, :auf, :rabatt, :optional, NULLIF(:stueck, ''''))', Parameter);
+        ':ek, :eek, :auf, :rabatt, :optional, NULLIF(:stueck, ''''), :herkunft)',
+        Parameter);
       PosId := StrToInt64Def(PlanlosDB.Skalar('SELECT last_insert_rowid()'), 0);
       if (PosId > 0) and (Length(Positionen[i].Unterzeilen) > 0) then
         UnterzeilenSpeichern(PosId, Positionen[i].Unterzeilen);
@@ -1286,7 +1325,7 @@ begin
     PlanlosDB.AlleZeilen(
       'SELECT id, position_nr, artikel_id, positionstext, menge_milli, einheit, ' +
       'einzelpreis_cent, mwst_satz, gruppe, artikelname, ek_cent, einheit_ek, ' +
-      'aufschlag_bp, rabatt_bp, optional, stueckliste_id FROM belegposition WHERE beleg_id = :id ' +
+      'aufschlag_bp, rabatt_bp, optional, stueckliste_id, artikelherkunft FROM belegposition WHERE beleg_id = :id ' +
       'ORDER BY position_nr, id', Parameter, Spalten, Zeilen);
     SetLength(Positionen, Zeilen.Count);
     for i := 0 to Zeilen.Count - 1 do
@@ -1318,6 +1357,9 @@ begin
         Positionen[i].Optional := Teile[14] = '1';
       if Teile.Count > 15 then
         Positionen[i].StuecklisteId := StrToInt64Def(Teile[15], 0);
+      if Teile.Count > 16 then
+        Positionen[i].Herkunft := Teile[16];
+      Positionen[i].Herkunft := HerkunftCode(Positionen[i]);
       if Positionen[i].Id > 0 then
         UnterzeilenLaden(Positionen[i].Id, Positionen[i].Unterzeilen);
     end;
