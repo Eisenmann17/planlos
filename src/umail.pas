@@ -448,6 +448,25 @@ begin
       SchannelHex(Status) + ').';
 end;
 
+{ InitializeSecurityContext lässt pvBuffer bei SECBUFFER_EXTRA leer und
+  nennt nur die Anzahl der ungelesenen Bytes am Ende des Eingabepuffers.
+  DecryptMessage setzt den Zeiger dagegen selbst. }
+function ExtraAmEnde(const Quelle: RawByteString; Typ: Cardinal; Zeiger: Pointer;
+  Menge: Cardinal): RawByteString;
+begin
+  Result := '';
+  if (Typ <> SECBUFFER_EXTRA) or (Menge = 0) then
+    Exit;
+  if Zeiger <> nil then
+  begin
+    SetLength(Result, Menge);
+    Move(Zeiger^, Result[1], Menge);
+    Exit;
+  end;
+  if Menge <= Cardinal(Length(Quelle)) then
+    Result := Copy(Quelle, Length(Quelle) - Integer(Menge) + 1, Integer(Menge));
+end;
+
 function TKanal.TokenSenden(Puffer: Pointer; Laenge: Cardinal; out Fehler: string): Boolean;
 var
   Stueck: RawByteString;
@@ -517,19 +536,11 @@ begin
       Exit;
     if Status = SEC_E_OK then
     begin
-      FCipher := '';
-      if (InBuf[1].BufferType = SECBUFFER_EXTRA) and (InBuf[1].cbBuffer > 0) and
-        (InBuf[1].pvBuffer <> nil) then
-      begin
-        SetLength(FCipher, InBuf[1].cbBuffer);
-        Move(InBuf[1].pvBuffer^, FCipher[1], InBuf[1].cbBuffer);
-      end
-      else if (InBuf[0].BufferType = SECBUFFER_EXTRA) and (InBuf[0].cbBuffer > 0) and
-        (InBuf[0].pvBuffer <> nil) then
-      begin
-        SetLength(FCipher, InBuf[0].cbBuffer);
-        Move(InBuf[0].pvBuffer^, FCipher[1], InBuf[0].cbBuffer);
-      end;
+      FCipher := ExtraAmEnde(Daten, InBuf[1].BufferType, InBuf[1].pvBuffer,
+        InBuf[1].cbBuffer);
+      if FCipher = '' then
+        FCipher := ExtraAmEnde(Daten, InBuf[0].BufferType, InBuf[0].pvBuffer,
+          InBuf[0].cbBuffer);
       Exit(True);
     end;
     if Status = SEC_E_INCOMPLETE_MESSAGE then
@@ -545,13 +556,13 @@ begin
     if (Status = SEC_I_CONTINUE_NEEDED) or (Status = SEC_I_RENEGOTIATE) or
       (Status = SEC_I_COMPLETE_AND_CONTINUE) then
     begin
-      if (InBuf[1].BufferType = SECBUFFER_EXTRA) and (InBuf[1].cbBuffer > 0) and
-        (InBuf[1].pvBuffer <> nil) then
-      begin
-        SetLength(Stueck, InBuf[1].cbBuffer);
-        Move(InBuf[1].pvBuffer^, Stueck[1], InBuf[1].cbBuffer);
-        Daten := Stueck;
-      end
+      Stueck := ExtraAmEnde(Daten, InBuf[1].BufferType, InBuf[1].pvBuffer,
+        InBuf[1].cbBuffer);
+      if Stueck = '' then
+        Stueck := ExtraAmEnde(Daten, InBuf[0].BufferType, InBuf[0].pvBuffer,
+          InBuf[0].cbBuffer);
+      if Stueck <> '' then
+        Daten := Stueck
       else
         Daten := '';
       if Daten = '' then
@@ -639,16 +650,19 @@ var
   procedure RestSichern;
   var
     i: Integer;
+    StueckRest: RawByteString;
   begin
+    Rest := '';
     for i := 0 to 1 do
-      if (InBuf[i].BufferType = SECBUFFER_EXTRA) and (InBuf[i].cbBuffer > 0) and
-        (InBuf[i].pvBuffer <> nil) then
+    begin
+      StueckRest := ExtraAmEnde(Empfangen, InBuf[i].BufferType, InBuf[i].pvBuffer,
+        InBuf[i].cbBuffer);
+      if StueckRest <> '' then
       begin
-        SetLength(Rest, InBuf[i].cbBuffer);
-        Move(InBuf[i].pvBuffer^, Rest[1], InBuf[i].cbBuffer);
+        Rest := StueckRest;
         Exit;
       end;
-    Rest := '';
+    end;
   end;
 
 begin
@@ -811,18 +825,16 @@ begin
     Daten := '';
     Extra := '';
     for i := 0 to 3 do
-      if (Buf[i].pvBuffer <> nil) and (Buf[i].cbBuffer > 0) then
+      if Buf[i].cbBuffer > 0 then
       begin
-        if Buf[i].BufferType = SECBUFFER_DATA then
+        if (Buf[i].BufferType = SECBUFFER_DATA) and (Buf[i].pvBuffer <> nil) then
         begin
           SetLength(Daten, Buf[i].cbBuffer);
           Move(Buf[i].pvBuffer^, Daten[1], Buf[i].cbBuffer);
         end
         else if Buf[i].BufferType = SECBUFFER_EXTRA then
-        begin
-          SetLength(Extra, Buf[i].cbBuffer);
-          Move(Buf[i].pvBuffer^, Extra[1], Buf[i].cbBuffer);
-        end;
+          Extra := ExtraAmEnde(FCipher, Buf[i].BufferType, Buf[i].pvBuffer,
+            Buf[i].cbBuffer);
       end;
     if Status = SEC_I_RENEGOTIATE then
     begin
