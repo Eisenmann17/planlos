@@ -26,6 +26,9 @@ procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
   const Belegart: string);
 { Setzt den Fokus nur, wenn das Fenster sichtbar und bedienbar ist. }
 procedure SicherFokus(Control: TWinControl);
+{ Eine Zeile für die KI. Enter übergibt Herkunft und Text an VerarbeiteKiPrompt. }
+procedure KiEingabeLeiste(Formular: TCustomForm; const Herkunft: string);
+procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);
 { Nur so gekennzeichnete Panels sind Standard-F-Tastenleisten. }
 const
   TastenleistenTag = 2410;
@@ -580,6 +583,50 @@ begin
   ShowMessage('KI kommt später');
 end;
 
+procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);
+begin
+  if Trim(PromptText) = '' then
+    Exit;
+  { Hier hängt später die eigentliche KI an. Bis dahin merkt die Eingabezeile
+    Herkunft und Text nur als Hinweis, ohne ein modales Fenster. }
+end;
+
+procedure KiEingabeLeiste(Formular: TCustomForm; const Herkunft: string);
+var
+  Zeile: TPanel;
+  Feld: TEdit;
+begin
+  if Formular = nil then
+    Exit;
+  Zeile := TPanel(Formular.FindComponent('PanelKiZeile'));
+  Feld := TEdit(Formular.FindComponent('EditKi'));
+  if Zeile = nil then
+  begin
+    Zeile := TPanel.Create(Formular);
+    Zeile.Name := 'PanelKiZeile';
+    Zeile.Parent := Formular;
+    Zeile.Align := alTop;
+    Zeile.Height := 28;
+    Zeile.BevelOuter := bvNone;
+    Zeile.Caption := '';
+    Zeile.Top := 0;
+  end;
+  if Feld = nil then
+  begin
+    Feld := TEdit.Create(Formular);
+    Feld.Name := 'EditKi';
+    Feld.Parent := Zeile;
+    Feld.Align := alClient;
+    Feld.TextHint := 'KI-Eingabe ...';
+    Feld.BorderSpacing.Left := 8;
+    Feld.BorderSpacing.Top := 3;
+    Feld.BorderSpacing.Right := 4;
+    Feld.BorderSpacing.Bottom := 3;
+    Feld.ShowHint := False;
+  end;
+  Feld.Hint := Herkunft;
+end;
+
 procedure KiKnopf(Formular: TCustomForm);
 var
   Knopf: TButton;
@@ -707,6 +754,18 @@ var
 begin
   if Offen or not (Sender is TControl) then
     Exit;
+  if (Key = VK_RETURN) and (Shift = []) and (Sender is TEdit) and
+     (TEdit(Sender).Name = 'EditKi') then
+  begin
+    if Trim(TEdit(Sender).Text) <> '' then
+    begin
+      VerarbeiteKiPrompt(TEdit(Sender).Hint, Trim(TEdit(Sender).Text));
+      TEdit(Sender).TextHint := 'Erfasst (' + TEdit(Sender).Hint + ')';
+      TEdit(Sender).Text := '';
+    end;
+    Key := 0;
+    Exit;
+  end;
   Formular := GetParentForm(TControl(Sender));
   if Formular = nil then
     Formular := Screen.ActiveCustomForm;
@@ -1053,15 +1112,22 @@ begin
        (TWinControl(Leiste.Parent).Align = alBottom) then
     begin
       Eltern := TWinControl(Leiste.Parent);
-      Soll := Need;
+      Soll := Need + Leiste.BorderSpacing.Top + Leiste.BorderSpacing.Bottom;
       for i := 0 to Eltern.ControlCount - 1 do
       begin
         Nachbar := Eltern.Controls[i];
         if (Nachbar <> Leiste) and (Nachbar.Align in [alTop, alBottom]) then
-          Soll := Soll + Nachbar.Height;
+          Soll := Soll + Nachbar.Height + Nachbar.BorderSpacing.Top +
+            Nachbar.BorderSpacing.Bottom;
       end;
       if Eltern.Height <> Soll then
+      begin
+        Delta := Soll - Eltern.Height;
         Eltern.Height := Soll;
+        if (Delta <> 0) and (Eltern.Parent <> nil) and
+           (Eltern.Parent.Align = alBottom) then
+          Eltern.Parent.Height := Eltern.Parent.Height + Delta;
+      end;
     end
     else if Leiste.Align = alBottom then
     begin

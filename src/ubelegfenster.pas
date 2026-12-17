@@ -386,11 +386,21 @@ begin
   PanelBrief.Caption := '';
   PanelBrief.Height := 17;
   PanelBrief.Top := 0;
+  with TPanel.Create(Self) do
+  begin
+    Name := 'PanelKiZeile';
+    Parent := PanelBrief;
+    Align := alTop;
+    Height := 26;
+    BevelOuter := bvNone;
+    Caption := '';
+  end;
   LabelBrief := TLabel.Create(Self);
-  LabelBrief.Parent := PanelBrief;
-  LabelBrief.Align := alTop;
+  LabelBrief.Parent := TWinControl(FindComponent('PanelKiZeile'));
+  LabelBrief.Align := alLeft;
   LabelBrief.AutoSize := False;
-  LabelBrief.Height := 17;
+  LabelBrief.Width := 120;
+  LabelBrief.Layout := tlCenter;
   LabelBrief.Caption := '▾ Briefkopf';
   LabelBrief.Font.Color := clNavy;
   LabelBrief.Font.Style := [fsBold];
@@ -891,11 +901,11 @@ var
   Breite: Integer;
 begin
   if not FBriefOffen then
-    Exit(17);
+    Exit(26);
   Breite := ClientWidth - 16;
   if Breite < 80 then
     Breite := 80;
-  Result := 17 + 8 + Round(Breite * BriefKopfMm / BriefSeiteMm);
+  Result := 26 + 8 + Round(Breite * BriefKopfMm / BriefSeiteMm);
 end;
 
 procedure TBelegfenster.BriefMalen(Sender: TObject);
@@ -1002,7 +1012,7 @@ begin
     begin
       PaintBrief.Visible := FBriefOffen;
       if FBriefOffen then
-        PaintBrief.SetBounds(8, 21, PanelBrief.ClientWidth - 16, PanelBrief.Height - 29);
+        PaintBrief.SetBounds(8, 30, PanelBrief.ClientWidth - 16, PanelBrief.Height - 38);
     end;
     PanelKopf.Top := PanelBrief.Height + 1;
   end;
@@ -1052,7 +1062,8 @@ begin
     Hoch := LeistenHoch;
     if PanelLeisten.Height <> Hoch then
       PanelLeisten.Height := Hoch;
-    FRand.Height := Unten + PanelLeisten.Height;
+    FRand.Height := Unten + PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
+      PanelLeisten.BorderSpacing.Bottom;
   end
   else
     FRand.Height := Unten + PanelLeiste.Height + 8;
@@ -1572,7 +1583,11 @@ begin
     Innen := Scale96ToForm(40);
   if (PanelLeiste = nil) then
     Exit(Innen);
-  Result := PanelLeiste.Height + PanelLeiste.BorderSpacing.Top + Innen;
+  Result := PanelLeiste.Height + PanelLeiste.BorderSpacing.Top +
+    PanelLeiste.BorderSpacing.Bottom + Innen;
+  if PanelSchieben <> nil then
+    Result := Result + PanelSchieben.BorderSpacing.Top +
+      PanelSchieben.BorderSpacing.Bottom;
 end;
 
 procedure TBelegfenster.LeisteOrdnen(Sender: TObject);
@@ -1628,9 +1643,11 @@ begin
   begin
     PanelLeisten.Height := LeistenHoch;
     if (PanelUnten <> nil) and PanelUnten.Visible then
-      FRand.Height := PanelUnten.Height + PanelLeisten.Height
+      FRand.Height := PanelUnten.Height + PanelLeisten.Height +
+        PanelLeisten.BorderSpacing.Top + PanelLeisten.BorderSpacing.Bottom
     else
-      FRand.Height := PanelLeisten.Height;
+      FRand.Height := PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
+        PanelLeisten.BorderSpacing.Bottom;
   end;
   finally
     FLeisteSperre := False;
@@ -1768,6 +1785,10 @@ begin
   FensterSicher('artikelwahl', FArt.Kuerzel);
   FMindestZeilen := FArt.Textzeilen;
   KiKontextSetzen(Self, 'beleg', IntToStr(FKopf.Id));
+  if Trim(FArt.Bezeichnung) = '' then
+    KiEingabeLeiste(Self, 'Beleg')
+  else
+    KiEingabeLeiste(Self, 'Beleg: ' + FArt.Bezeichnung);
   LageSetzen;
   Application.QueueAsyncCall(@LageNachziehen, 0);
   KlappenLesen;
@@ -1802,8 +1823,10 @@ begin
     Rest := 0;
     if (PanelUnten <> nil) and PanelUnten.Visible then
       Rest := PanelUnten.Height;
-    if FRand.Height <> Rest + PanelLeisten.Height then
-      FRand.Height := Rest + PanelLeisten.Height;
+    if FRand.Height <> Rest + PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
+       PanelLeisten.BorderSpacing.Bottom then
+      FRand.Height := Rest + PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
+        PanelLeisten.BorderSpacing.Bottom;
   end;
   if (PanelBrief <> nil) and FBriefOffen then
     Anordnen;

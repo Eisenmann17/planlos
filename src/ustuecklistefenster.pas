@@ -231,6 +231,9 @@ end;
 
 procedure TStuecklisteFenster.FormErzeugen(Sender: TObject);
 begin
+  KiEingabeLeiste(Self, 'Stückliste');
+  if PanelKopf <> nil then
+    PanelKopf.Top := 40;
   GridZeilen.ColCount := 7;
   GridZeilen.Cells[0, 0] := 'Bezeichnung';
   GridZeilen.Cells[1, 0] := 'Menge';

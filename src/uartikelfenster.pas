@@ -121,7 +121,7 @@ begin
     Exit;
   FOrdne := True;
   try
-    RechtsY := 44;
+    RechtsY := 72;
     Rechts(LabelGewicht, EditGewicht);
     Rechts(LabelZahl1, EditZahl1);
     Rechts(LabelZahl2, EditZahl2);
@@ -132,11 +132,11 @@ begin
     Rechts(LabelMinBestand, EditMinBestand);
     Rechts(LabelName1, EditName1);
     Rechts(LabelName2, EditName2);
-    Boden := 40;
+    Boden := 68;
     if (MemoPos <> nil) and MemoPos.Visible then
     begin
-      LabelPositionstext.SetBounds(4, 44, 120, 13);
-      MemoPos.SetBounds(4, 58, 370, 80);
+      LabelPositionstext.SetBounds(4, 72, 120, 13);
+      MemoPos.SetBounds(4, 86, 370, 80);
       Boden := MemoPos.Top + MemoPos.Height;
     end;
     if RechtsY > Boden then
@@ -161,10 +161,18 @@ end;
 
 procedure TArtikelFenster.FormZeigen(Sender: TObject);
 var
+  i: Integer;
   Artikel: TArtikel;
   Gruppe: TArtikelGruppe;
 begin
+  KiEingabeLeiste(Self, 'Artikel');
+  if (EditArtikel <> nil) and (EditArtikel.Top < 28) then
+    for i := 0 to ControlCount - 1 do
+      if (Controls[i].Parent = Self) and not (Controls[i] is TPanel) and
+         (Controls[i].Top < 28) then
+        Controls[i].Top := Controls[i].Top + 28;
   OnResize := @MaskeOrdnen;
+  MaskeOrdnen(nil);
   FensterMerken(Self, 'artikel', '');
   FensterSicher('artikel', '');
   ButtonSpeichern.Default := False;

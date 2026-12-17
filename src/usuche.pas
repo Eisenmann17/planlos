@@ -497,7 +497,26 @@ begin
 end;
 
 procedure TSuchfenster.FormZeigen(Sender: TObject);
+var
+  Herkunft: string;
 begin
+  Herkunft := '';
+  if FKuerzel = 'artikel' then
+    Herkunft := 'Artikel'
+  else if FKuerzel = 'stueckliste' then
+    Herkunft := 'Stückliste'
+  else if (FKuerzel = 'mitarbeiter') or (FKuerzel = 'benutzer') then
+    Herkunft := 'Bearbeiter'
+  else if FKuerzel = 'gruppierung' then
+    Herkunft := 'Gruppe'
+  else if FKuerzel = 'kategorie' then
+    Herkunft := 'Kategorie';
+  if Herkunft <> '' then
+  begin
+    KiEingabeLeiste(Self, Herkunft);
+    if FFilter <> nil then
+      FFilter.Top := 40;
+  end;
   Application.QueueAsyncCall(@NachZeigen, 0);
   if not FNeueEinstellung then
     Exit;
