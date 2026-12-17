@@ -68,9 +68,55 @@ begin
   end
   else
   begin
-    Schluessel.CommaText := 'neu,kopieren,aendern,loeschen,sortieren,ende';
-    Titel.CommaText := 'Neu,Kopieren,Ändern,Löschen,Sortieren,Ende';
+    Schluessel.CommaText := 'neu,kopieren,aendern,loeschen,ende';
+    Titel.CommaText := 'Neu,Kopieren,Ändern,Löschen,Ende';
   end;
+end;
+
+procedure NurVorhandene(Form: TCustomForm; Schluessel, Titel: TStrings);
+
+  function Passt(const Key: string): Boolean;
+  var
+    n: Integer;
+    Text: string;
+  begin
+    if (Key = 'einheit') or (Key = 'ek') or (Key = 'vk') or
+       (Key = 'positionstext') or (Key = 'gruppen') or (Key = 'gruppe') then
+      Exit(True);
+    if Form = nil then
+      Exit(True);
+    Result := False;
+    for n := 0 to Form.ComponentCount - 1 do
+      if Form.Components[n] is TButton then
+      begin
+        Text := LowerCase(TButton(Form.Components[n]).Caption);
+        if (Key = 'neu') and (Pos('neu', Text) > 0) then
+          Exit(True);
+        if (Key = 'kopieren') and (Pos('kopier', Text) > 0) then
+          Exit(True);
+        if (Key = 'aendern') and ((Pos('änder', Text) > 0) or (Pos('aender', Text) > 0)) then
+          Exit(True);
+        if (Key = 'loeschen') and ((Pos('lösch', Text) > 0) or (Pos('loesch', Text) > 0)) then
+          Exit(True);
+        if (Key = 'ende') and ((Pos('ende', Text) > 0) or (Pos('übernehm', Text) > 0) or
+           (Pos('uebernehm', Text) > 0) or (Pos('speicher', Text) > 0) or
+           (Pos('schlie', Text) > 0)) then
+          Exit(True);
+      end;
+  end;
+
+var
+  i: Integer;
+begin
+  if Schluessel = nil then
+    Exit;
+  for i := Schluessel.Count - 1 downto 0 do
+    if not Passt(Schluessel[i]) then
+    begin
+      if (Titel <> nil) and (i < Titel.Count) then
+        Titel.Delete(i);
+      Schluessel.Delete(i);
+    end;
 end;
 
 function NaechsterZustand(const Bisher: string): string;
@@ -313,23 +359,58 @@ begin
     Unten := TPanel.Create(Form);
     Unten.Parent := Form;
     Unten.Align := alBottom;
-    Unten.Height := 40;
+    Unten.Height := 49;
     Unten.BevelOuter := bvNone;
+    Unten.Caption := '';
+    Unten.Tag := TastenleistenTag;
+    TastenleisteKennzeichnen(Unten);
+    with TLabel.Create(Form) do
+    begin
+      Parent := Unten;
+      SetBounds(8, 5, 110, 14);
+      Alignment := taCenter;
+      AutoSize := False;
+      Caption := 'ESC';
+      Font.Color := clWhite;
+      ParentFont := False;
+    end;
     Abbrechen := TButton.Create(Form);
     Abbrechen.Parent := Unten;
-    Abbrechen.SetBounds(8, 8, 100, 24);
+    Abbrechen.SetBounds(8, 22, 110, 22);
     Abbrechen.Caption := 'abbrechen';
     Abbrechen.Cancel := True;
     Abbrechen.OnClick := @Form.AbbrechenKlick;
+    with TLabel.Create(Form) do
+    begin
+      Parent := Unten;
+      SetBounds(500, 5, 120, 14);
+      Alignment := taCenter;
+      AutoSize := False;
+      Anchors := [akTop, akRight];
+      Caption := 'F10';
+      Font.Color := clWhite;
+      ParentFont := False;
+    end;
     Speichern := TButton.Create(Form);
     Speichern.Parent := Unten;
     Speichern.Name := 'ButtonSpeichern';
-    Speichern.SetBounds(500, 8, 120, 24);
-    Speichern.Caption := 'speichern (F10)';
+    Speichern.SetBounds(500, 22, 120, 22);
+    Speichern.Anchors := [akTop, akRight];
+    Speichern.Caption := 'speichern';
     Speichern.OnClick := @Form.SpeichernKlick;
     Seiten := TPageControl.Create(Form);
     Seiten.Parent := Form;
     Seiten.Align := alClient;
+    with TEdit.Create(Form) do
+    begin
+      Name := 'EditKi';
+      Parent := Form;
+      TextHint := 'KI-Eingabe ...';
+      Hint := 'Einstellungen: ' + QuelleName(Satz.QuelleId);
+      Anchors := [akTop, akLeft];
+      SetBounds(250, 4, 330, 22);
+      BringToFront;
+    end;
     FensterBlatt := TTabSheet.Create(Form);
     FensterBlatt.PageControl := Seiten;
     FensterBlatt.Caption := 'Fenster';
@@ -402,6 +483,7 @@ begin
     Form.ElementTitel := Titel;
     Form.ElementSchluessel := Schluessel;
     SchalterListe(Satz.QuelleId, Schluessel, Titel);
+    NurVorhandene(Form.Quellform, Schluessel, Titel);
     SetLength(Form.Schalter, Schluessel.Count);
     for i := 0 to Schluessel.Count - 1 do
     begin

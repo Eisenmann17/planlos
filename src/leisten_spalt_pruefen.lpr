@@ -54,7 +54,7 @@ var
   Bild: TBitmap;
   Png: TPortableNetworkGraphic;
   Datei: string;
-  i, Luecke, Opt, Mwst, Summe: Integer;
+  i, Luecke, Opt, Mwst, Summe, RandOben, RandUnten: Integer;
   Stueck: TStuecklisteFenster;
   Beleg: TBelegfenster;
   Farbe: TColor;
@@ -250,6 +250,10 @@ begin
         Luecke := Beleg.PanelLeiste.Top -
           (Beleg.PanelSchieben.Top + Beleg.PanelSchieben.Height);
       WriteLn('Belegluecke=', Luecke);
+      RandOben := Beleg.LabelF8.Top;
+      RandUnten := Beleg.PanelSchieben.ClientHeight -
+        (Beleg.ButtonSpeichern.Top + Beleg.ButtonSpeichern.Height);
+      WriteLn('RandOben=', RandOben, ' RandUnten=', RandUnten);
       Beleg.PanelMitte.Visible := True;
       Beleg.PanelMitte.Align := alClient;
       Beleg.GridPos.Visible := True;
@@ -292,7 +296,8 @@ begin
          (Opt <> Mwst + 1) or (Summe <> Opt + 1) or
          (Beleg.GridPos.ColWidths[Opt] < 24) or
          not LeistenSpaltOk(Beleg.PanelLeiste) or
-         not LeistenSpaltOk(Beleg.PanelSchieben) then
+         not LeistenSpaltOk(Beleg.PanelSchieben) or
+         (RandUnten < RandOben) then
       begin
         WriteLn('Die Beleg-Leisten stimmen nicht.');
         Halt(1);
