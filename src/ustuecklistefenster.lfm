@@ -212,8 +212,9 @@ object StuecklisteFenster: TStuecklisteFenster
       Left = 388
       Height = 15
       Top = 8
-      Width = 78
-      Caption = 'Verkaufseinheit'
+      Width = 110
+      Caption = 'Verkaufseinheit >'
+      OnClick = EinheitFeld
     end
     object EditEinheit: TEdit
       Left = 476

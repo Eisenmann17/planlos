@@ -55,6 +55,7 @@ type
       var CanSelect: Boolean);
     procedure EinheitWaehlen;
     procedure EinheitFeld(Sender: TObject);
+    procedure VerkaufseinheitSetzen;
   private
     FId: Int64;
     FGruppe: string;
@@ -569,13 +570,27 @@ begin
     GridZeilen.Options := GridZeilen.Options - [goEditing];
 end;
 
+procedure TStuecklisteFenster.VerkaufseinheitSetzen;
+var
+  Id: Int64;
+  Einheitsname: string;
+begin
+  Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
+  if Id <= 0 then
+    Exit;
+  if PlanlosDB = nil then
+    Exit;
+  Einheitsname := PlanlosDB.Skalar(
+    'SELECT bezeichnung FROM einheit WHERE id = ' + IntToStr(Id));
+  if Einheitsname <> '' then
+    EditEinheit.Text := Einheitsname;
+end;
+
 procedure TStuecklisteFenster.EinheitFeld(Sender: TObject);
 begin
   if EditEinheit <> nil then
     SicherFokus(EditEinheit);
-  if ActiveControl <> EditEinheit then
-    Exit;
-  EinheitWaehlen;
+  VerkaufseinheitSetzen;
 end;
 
 procedure TStuecklisteFenster.EinheitWaehlen;
@@ -584,21 +599,11 @@ var
   Einheitsname: string;
   Zeile: Integer;
 begin
-  if ActiveControl = EditEinheit then
+  if (ActiveControl <> GridZeilen) or (GridZeilen.Col <> 2) then
   begin
-    Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
-    if Id <= 0 then
-      Exit;
-    if PlanlosDB = nil then
-      Exit;
-    Einheitsname := PlanlosDB.Skalar(
-      'SELECT bezeichnung FROM einheit WHERE id = ' + IntToStr(Id));
-    if Einheitsname <> '' then
-      EditEinheit.Text := Einheitsname;
+    VerkaufseinheitSetzen;
     Exit;
   end;
-  if (ActiveControl <> GridZeilen) or (GridZeilen.Col <> 2) then
-    Exit;
   Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
   if Id <= 0 then
     Exit;

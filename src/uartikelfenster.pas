@@ -32,7 +32,6 @@ type
     EditMwst: TEdit;
     LabelPositionstext: TLabel;
     MemoPos: TMemo;
-    PanelKi: TPanel;
     LabelGewicht: TLabel;
     EditGewicht: TEdit;
     LabelZahl1: TLabel;
@@ -72,9 +71,11 @@ type
     FId: Int64;
     FGruppeId: Int64;
     FNeu: Boolean;
+    FOrdne: Boolean;
     procedure GruppeAnwenden(const Gruppe: TArtikelGruppe; Vorgaben: Boolean);
     procedure SichtSetzen(const Gruppe: TArtikelGruppe; Alle: Boolean);
     procedure Suchen(Sender: TObject);
+    procedure MaskeOrdnen(Sender: TObject);
   end;
 
 function ArtikelBearbeiten(Id: Int64): Int64;
@@ -102,11 +103,68 @@ begin
   end;
 end;
 
+procedure TArtikelFenster.MaskeOrdnen(Sender: TObject);
+var
+  RechtsY, Boden, Mitte: Integer;
+
+  procedure Rechts(ALabel: TLabel; Feld: TControl);
+  begin
+    if (Feld = nil) or not Feld.Visible then
+      Exit;
+    ALabel.Top := RechtsY + 4;
+    Feld.Top := RechtsY;
+    RechtsY := RechtsY + 24;
+  end;
+
+begin
+  if FOrdne or (PanelKnopf = nil) then
+    Exit;
+  FOrdne := True;
+  try
+    RechtsY := 44;
+    Rechts(LabelGewicht, EditGewicht);
+    Rechts(LabelZahl1, EditZahl1);
+    Rechts(LabelZahl2, EditZahl2);
+    Rechts(LabelZahl3, EditZahl3);
+    Rechts(LabelLieferant, EditLieferant);
+    Rechts(LabelLieferantNr, EditLieferantNr);
+    Rechts(LabelBestand, EditBestand);
+    Rechts(LabelMinBestand, EditMinBestand);
+    Rechts(LabelName1, EditName1);
+    Rechts(LabelName2, EditName2);
+    Boden := 40;
+    if (MemoPos <> nil) and MemoPos.Visible then
+    begin
+      LabelPositionstext.SetBounds(4, 44, 120, 13);
+      MemoPos.SetBounds(4, 58, 370, 80);
+      Boden := MemoPos.Top + MemoPos.Height;
+    end;
+    if RechtsY > Boden then
+      Boden := RechtsY;
+    if (EditName3 <> nil) and EditName3.Visible then
+    begin
+      LabelName3.SetBounds(4, Boden + 4, 70, 13);
+      EditName3.SetBounds(80, Boden, ClientWidth - 96, 21);
+      Boden := EditName3.Top + EditName3.Height;
+    end;
+    if ClientHeight <> Boden + 8 + PanelKnopf.Height then
+      ClientHeight := Boden + 8 + PanelKnopf.Height;
+    Mitte := (PanelKnopf.ClientWidth - ButtonSuchen.Width) div 2;
+    if Mitte < 8 then
+      Mitte := 8;
+    ButtonSuchen.Left := Mitte;
+    LabelF4.SetBounds(ButtonSuchen.Left, LabelF4.Top, ButtonSuchen.Width, LabelF4.Height);
+  finally
+    FOrdne := False;
+  end;
+end;
+
 procedure TArtikelFenster.FormZeigen(Sender: TObject);
 var
   Artikel: TArtikel;
   Gruppe: TArtikelGruppe;
 begin
+  OnResize := @MaskeOrdnen;
   FensterMerken(Self, 'artikel', '');
   FensterSicher('artikel', '');
   ButtonSpeichern.Default := False;
@@ -173,8 +231,10 @@ begin
   Paar(Gruppe.SichtbarName2, LabelName2, EditName2);
   Paar(Gruppe.SichtbarName3, LabelName3, EditName3);
   MemoPos.Visible := Alle or Gruppe.SichtbarPostext;
+  LabelPositionstext.Visible := MemoPos.Visible;
   LabelEinheitMenge.Visible := Alle or not Gruppe.EinheitMengeWieEk;
   EditEinheitMenge.Visible := LabelEinheitMenge.Visible;
+  MaskeOrdnen(nil);
 end;
 
 procedure TArtikelFenster.GruppeAnwenden(const Gruppe: TArtikelGruppe;

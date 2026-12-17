@@ -526,13 +526,18 @@ end;
 
 procedure THauptfenster.ListeFokussieren;
 begin
-  if not Bereit or (GridModule = nil) or not GridModule.CanFocus then
+  if not Bereit or (GridModule = nil) or not GridModule.Visible then
     Exit;
   if ActiveControl is TCustomEdit then
     Exit;
-  if (GridModule.RowCount > 1) and (Length(ZeilenIds) > 0) and (GridModule.Row < 1) then
-    GridModule.Row := 1;
-  GridModule.SetFocus;
+  if Length(ZeilenIds) = 0 then
+    Exit;
+  if GridModule.RowCount <= GridModule.FixedRows then
+    Exit;
+  if (GridModule.Row < GridModule.FixedRows) or
+     (GridModule.Row >= GridModule.RowCount) then
+    GridModule.Row := GridModule.FixedRows;
+  SicherFokus(GridModule);
 end;
 
 procedure THauptfenster.KopfSortieren(Spalte: Integer);
@@ -1427,6 +1432,8 @@ begin
 end;
 
 procedure THauptfenster.FormShow(Sender: TObject);
+var
+  Links, Oben: Integer;
 begin
   ButtonRollen.Enabled := DarfRollenPflegen;
   ButtonFirma.Enabled := DarfRollenPflegen;
@@ -1437,6 +1444,16 @@ begin
     EditNummer.Tag := 1;
     KiLeiste;
     KiKontextSetzen(Self, 'explorer', GewaehlteArt);
+    if KaskadenStart('explorer_links', Links) then
+    begin
+      Position := poDesigned;
+      Left := Links;
+    end;
+    if KaskadenStart('explorer_oben', Oben) then
+    begin
+      Position := poDesigned;
+      Top := Oben;
+    end;
   end;
   ExplorerLaden;
   AnsichtAktualisieren;

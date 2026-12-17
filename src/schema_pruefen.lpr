@@ -881,6 +881,28 @@ begin
         ExplorerLesen(Filter, SpaltenX, ZeilenX);
         if ZeilenX.Count <> 0 then
           Fehlschlag('Der Gruppenfilter lässt eine fremde Gruppe durch.');
+        DB.Ausfuehren(
+          'INSERT INTO projekt (bezeichnung, erfasst, geaendert) ' +
+          'SELECT ''Neubau'', ''2026-01-01'', ''2026-01-01'' ' +
+          'WHERE NOT EXISTS (SELECT 1 FROM projekt WHERE bezeichnung = ''Neubau'')', nil);
+        DB.Ausfuehren(
+          'UPDATE beleg SET projekt_stamm_id = ' +
+          '(SELECT id FROM projekt WHERE bezeichnung = ''Neubau'') ' +
+          'WHERE nummer = ''ANG-1''', nil);
+        Filter := Default(TExplorerFilter);
+        Filter.Modulart := 'angebot';
+        Filter.ModulFilter := mfProjekt;
+        Filter.ProjektId := DB.Ganzzahl(
+          'SELECT id FROM projekt WHERE bezeichnung = ''Neubau''');
+        ExplorerLesen(Filter, SpaltenX, ZeilenX);
+        if ZeilenX.Count <> 1 then
+          Fehlschlag('Der Projektfilter findet das verknüpfte Angebot nicht.');
+        if Pos('Neubau', ZeilenX[0]) = 0 then
+          Fehlschlag('Der Projektname fehlt in der Explorerzeile.');
+        Filter.ProjektId := 0;
+        ExplorerLesen(Filter, SpaltenX, ZeilenX);
+        if ZeilenX.Count < 1 then
+          Fehlschlag('Ohne gewähltes Projekt soll die Liste nicht leer sein.');
         Filter := Default(TExplorerFilter);
         Filter.Modulart := 'angebot';
         Filter.Sortierung := 2;

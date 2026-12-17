@@ -226,10 +226,10 @@ object Belegfenster: TBelegfenster
       TabOrder = 0
     end
     object LabelAdresse: TLabel
-      Left = 370
+      Left = 352
       Height = 13
       Top = 22
-      Width = 84
+      Width = 100
       AutoSize = False
       Caption = 'Empfänger >'
       OnClick = AdresseSuchen
