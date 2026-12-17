@@ -178,6 +178,7 @@ type
     procedure FelderFuellen;
     procedure FeldSichten;
     procedure Gitter;
+    procedure SpaltenZeigen;
     procedure ZeileSchreiben(Index: Integer);
     procedure ZelleLesen;
     procedure PosTextSichern;
@@ -209,6 +210,7 @@ type
     procedure RunterKlick(Sender: TObject);
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
+    procedure FokusNachzeigen(Data: PtrInt);
     procedure ZeilenHoeheNeu;
     function SpeichernStill(out Fehler: string): Int64;
     procedure Folge(const ZielKuerzel: string);
@@ -238,15 +240,16 @@ const
   CPos = 0;
   CGruppe = 1;
   CArtikel = 2;
-  CMenge = 3;
-  CEinheit = 4;
-  CEk = 5;
-  CAuf = 6;
-  CRab = 7;
-  CVk = 8;
-  CSatz = 9;
-  COpt = 10;
-  CSumme = 11;
+  CHerkunft = 3;
+  CMenge = 4;
+  CEinheit = 5;
+  CEk = 6;
+  CAuf = 7;
+  CRab = 8;
+  CVk = 9;
+  CSatz = 10;
+  COpt = 11;
+  CSumme = 12;
 
 function BelegBearbeiten(const Kuerzel: string; Id: Int64): Int64;
 var
@@ -452,6 +455,7 @@ begin
   GridPos.Cells[CPos, 0] := 'Pos';
   GridPos.Cells[CGruppe, 0] := 'Gruppe';
   GridPos.Cells[CArtikel, 0] := 'Artikel';
+  GridPos.Cells[CHerkunft, 0] := 'Artikelherkunft';
   GridPos.Cells[CMenge, 0] := 'Menge';
   GridPos.Cells[CEinheit, 0] := 'Einheit';
   GridPos.Cells[CEk, 0] := 'EK';
@@ -480,6 +484,7 @@ begin
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
+  GridPos.ColWidths[CHerkunft] := 36;
   GridPos.ColWidths[CMenge] := 60;
   GridPos.ColWidths[CEinheit] := 60;
   GridPos.ColWidths[CEk] := 70;
@@ -604,6 +609,7 @@ begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   FZeilen[Index].StuecklisteId := StuecklisteId;
+  FZeilen[Index].Herkunft := 'S';
   if Trim(Positionstext) <> '' then
     FZeilen[Index].Text := Positionstext
   else
@@ -1053,6 +1059,38 @@ begin
     FUeberschrift.Caption := FArt.ArtikelUeberschrift;
     FUeberschrift.Visible := (FArt.ArtikelUeberschrift <> '') and FArt.Positionen;
   end;
+  SpaltenZeigen;
+end;
+
+procedure TBelegfenster.SpaltenZeigen;
+
+  procedure Breite(Spalte: Integer; const Name: string; Normal: Integer);
+  begin
+    if PosSpalteSichtbar(FArt.PosSpalten, Name) then
+    begin
+      if GridPos.ColWidths[Spalte] < 8 then
+        GridPos.ColWidths[Spalte] := Normal;
+    end
+    else
+      GridPos.ColWidths[Spalte] := 0;
+  end;
+
+begin
+  if GridPos = nil then
+    Exit;
+  Breite(CPos, 'pos', 36);
+  Breite(CGruppe, 'gruppe', 90);
+  Breite(CArtikel, 'artikel', 150);
+  Breite(CHerkunft, 'herkunft', 36);
+  Breite(CMenge, 'menge', 60);
+  Breite(CEinheit, 'einheit', 60);
+  Breite(CEk, 'ek', 70);
+  Breite(CAuf, 'aufschlag', 70);
+  Breite(CRab, 'rabatt', 60);
+  Breite(CVk, 'vk', 70);
+  Breite(CSatz, 'mwst', 45);
+  Breite(COpt, 'opt', 36);
+  Breite(CSumme, 'summe', 70);
 end;
 
 procedure TBelegfenster.FeldSichten;
@@ -1097,6 +1135,10 @@ begin
     LabelAdresse.Caption := 'Empfänger >'
   else
     LabelAdresse.Caption := Trim(FArt.BeschriftungEmpfaenger) + ' >';
+  LabelAdresse.AutoSize := False;
+  LabelAdresse.Alignment := taRightJustify;
+  LabelAdresse.Width := 112;
+  LabelAdresse.Left := EditAdresse.Left - LabelAdresse.Width - 8;
   LabelBezeichnungTitel.Visible := InternAuf and FArt.ZeigeBezeichnung;
   EditBezeichnung.Visible := InternAuf and FArt.ZeigeBezeichnung;
   LabelGruppe.Visible := InternAuf and FArt.ZeigeGruppierung;
@@ -1180,12 +1222,13 @@ begin
     Artikeltext := FZeilen[Index].ArtikelName
   else
     Artikeltext := FZeilen[Index].Text;
+  if Copy(Artikeltext, 1, 9) = 'Artikel: ' then
+    Delete(Artikeltext, 1, 9);
   if (FZeilen[Index].StuecklisteId > 0) or
      (Length(FZeilen[Index].Unterzeilen) > 0) then
-    Artikeltext := 'Stückliste: ' + Artikeltext
-  else if FZeilen[Index].ArtikelId > 0 then
-    Artikeltext := 'Artikel: ' + Artikeltext;
+    Artikeltext := 'Stückliste: ' + Artikeltext;
   GridPos.Cells[CArtikel, Daten] := Artikeltext;
+  GridPos.Cells[CHerkunft, Daten] := HerkunftCode(FZeilen[Index]);
   GridPos.Cells[CMenge, Daten] := Tausenderpunkte(MilliAlsText(FZeilen[Index].MengeMilli));
   GridPos.Cells[CEinheit, Daten] := FZeilen[Index].Einheit;
   GridPos.Cells[CEk, Daten] := Tausenderpunkte(CentAlsText(FZeilen[Index].EkCent));
@@ -1298,6 +1341,7 @@ begin
   try
   case Spalte of
     CGruppe: FZeilen[Index].Gruppe := Zahl;
+    CHerkunft: ;
     CArtikel:
       begin
         if Copy(Zahl, 1, 12) = 'Stückliste: ' then
@@ -1723,11 +1767,18 @@ begin
   Knoepfe;
   LeisteOrdnen(nil);
   KnopfleistenQuelle(Self, QBeleg, FArt.Kuerzel);
-  if FArt.Positionen and (GridPos <> nil) and GridPos.Visible then
+  Application.QueueAsyncCall(@FokusNachzeigen, 0);
+end;
+
+procedure TBelegfenster.FokusNachzeigen(Data: PtrInt);
+begin
+  if csDestroying in ComponentState then
+    Exit;
+  if FArt.Positionen and (GridPos <> nil) and GridPos.CanFocus then
     SicherFokus(GridPos)
-  else if (EditBezeichnung <> nil) and EditBezeichnung.Visible then
+  else if (EditBezeichnung <> nil) and EditBezeichnung.CanFocus then
     SicherFokus(EditBezeichnung)
-  else if (EditDatum <> nil) and EditDatum.Visible then
+  else if (EditDatum <> nil) and EditDatum.CanFocus then
     SicherFokus(EditDatum);
 end;
 
@@ -1765,6 +1816,7 @@ begin
   Index := Length(FZeilen);
   SetLength(FZeilen, Index + 1);
   FZeilen[Index] := Default(TBelegPosition);
+  FZeilen[Index].Herkunft := 'F';
   FZeilen[Index].MengeMilli := 1000;
   FZeilen[Index].Einheit := 'Stück';
   if FArt.Mwst then
@@ -2459,6 +2511,7 @@ begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   FZeilen[Index].ArtikelId := Artikel.Id;
+  FZeilen[Index].Herkunft := 'A';
   FZeilen[Index].Gruppe := Artikel.Gruppe;
   FZeilen[Index].ArtikelName := Artikel.Bezeichnung;
   FZeilen[Index].Text := Trim(Artikel.PosText);
@@ -2735,7 +2788,7 @@ end;
 procedure TBelegfenster.EditorWaehlen(Sender: TObject; aCol, aRow: Integer;
   var Editor: TWinControl);
 begin
-  if aCol = COpt then
+  if (aCol = COpt) or (aCol = CHerkunft) then
     Editor := nil;
 end;
 

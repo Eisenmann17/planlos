@@ -92,6 +92,19 @@ type
     LabelUeberschrift: TLabel;
     EditUeberschrift: TEdit;
     CheckMwst: TCheckBox;
+    CheckSpaltePos: TCheckBox;
+    CheckSpalteGruppe: TCheckBox;
+    CheckSpalteArtikel: TCheckBox;
+    CheckSpalteHerkunft: TCheckBox;
+    CheckSpalteMenge: TCheckBox;
+    CheckSpalteEinheit: TCheckBox;
+    CheckSpalteEk: TCheckBox;
+    CheckSpalteAuf: TCheckBox;
+    CheckSpalteRabatt: TCheckBox;
+    CheckSpalteVk: TCheckBox;
+    CheckSpalteMwst: TCheckBox;
+    CheckSpalteOpt: TCheckBox;
+    CheckSpalteSumme: TCheckBox;
     LabelSatz: TLabel;
     EditSatz: TEdit;
     LabelArtikelHinweis: TLabel;
@@ -327,6 +340,19 @@ begin
   CheckSpeichern.Checked := Art.Speichern;
   CheckAusgabe.Checked := Art.Ausgabe;
   CheckERechnung.Checked := Art.ERechnung;
+  CheckSpaltePos.Checked := PosSpalteSichtbar(Art.PosSpalten, 'pos');
+  CheckSpalteGruppe.Checked := PosSpalteSichtbar(Art.PosSpalten, 'gruppe');
+  CheckSpalteArtikel.Checked := PosSpalteSichtbar(Art.PosSpalten, 'artikel');
+  CheckSpalteHerkunft.Checked := PosSpalteSichtbar(Art.PosSpalten, 'herkunft');
+  CheckSpalteMenge.Checked := PosSpalteSichtbar(Art.PosSpalten, 'menge');
+  CheckSpalteEinheit.Checked := PosSpalteSichtbar(Art.PosSpalten, 'einheit');
+  CheckSpalteEk.Checked := PosSpalteSichtbar(Art.PosSpalten, 'ek');
+  CheckSpalteAuf.Checked := PosSpalteSichtbar(Art.PosSpalten, 'aufschlag');
+  CheckSpalteRabatt.Checked := PosSpalteSichtbar(Art.PosSpalten, 'rabatt');
+  CheckSpalteVk.Checked := PosSpalteSichtbar(Art.PosSpalten, 'vk');
+  CheckSpalteMwst.Checked := PosSpalteSichtbar(Art.PosSpalten, 'mwst');
+  CheckSpalteOpt.Checked := PosSpalteSichtbar(Art.PosSpalten, 'opt');
+  CheckSpalteSumme.Checked := PosSpalteSichtbar(Art.PosSpalten, 'summe');
   if EditMailBetreff <> nil then
     EditMailBetreff.Text := Art.MailBetreff;
   if MemoMailText <> nil then
@@ -404,6 +430,24 @@ begin
   Art.Speichern := CheckSpeichern.Checked;
   Art.Ausgabe := CheckAusgabe.Checked;
   Art.ERechnung := CheckERechnung.Checked;
+  Art.PosSpalten := '';
+  if CheckSpaltePos.Checked then Art.PosSpalten := Art.PosSpalten + ',pos';
+  if CheckSpalteGruppe.Checked then Art.PosSpalten := Art.PosSpalten + ',gruppe';
+  if CheckSpalteArtikel.Checked then Art.PosSpalten := Art.PosSpalten + ',artikel';
+  if CheckSpalteHerkunft.Checked then Art.PosSpalten := Art.PosSpalten + ',herkunft';
+  if CheckSpalteMenge.Checked then Art.PosSpalten := Art.PosSpalten + ',menge';
+  if CheckSpalteEinheit.Checked then Art.PosSpalten := Art.PosSpalten + ',einheit';
+  if CheckSpalteEk.Checked then Art.PosSpalten := Art.PosSpalten + ',ek';
+  if CheckSpalteAuf.Checked then Art.PosSpalten := Art.PosSpalten + ',aufschlag';
+  if CheckSpalteRabatt.Checked then Art.PosSpalten := Art.PosSpalten + ',rabatt';
+  if CheckSpalteVk.Checked then Art.PosSpalten := Art.PosSpalten + ',vk';
+  if CheckSpalteMwst.Checked then Art.PosSpalten := Art.PosSpalten + ',mwst';
+  if CheckSpalteOpt.Checked then Art.PosSpalten := Art.PosSpalten + ',opt';
+  if CheckSpalteSumme.Checked then Art.PosSpalten := Art.PosSpalten + ',summe';
+  if Art.PosSpalten = '' then
+    Art.PosSpalten := '-'
+  else
+    Delete(Art.PosSpalten, 1, 1);
   if EditMailBetreff <> nil then
     Art.MailBetreff := EditMailBetreff.Text;
   if MemoMailText <> nil then
@@ -631,6 +675,7 @@ begin
     Art.Mwst := True;
     Art.MwstSatz := 19;
     Art.Kaskadiert := True;
+    Art.PosSpalten := '';
     if Length(FVorlagen) > 1 then
       Art.DruckvorlageId := FVorlagen[1];
     FelderAusArt(Art);
