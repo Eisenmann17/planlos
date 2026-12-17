@@ -88,6 +88,7 @@ type
     procedure InternKlappen(Sender: TObject);
     procedure SummeKlappen(Sender: TObject);
     procedure FussKlappen(Sender: TObject);
+    procedure TastenKlappen(Sender: TObject);
     procedure BriefKlappen(Sender: TObject);
     procedure BriefMalen(Sender: TObject);
     procedure KopftextSuchen(Sender: TObject);
@@ -133,6 +134,7 @@ type
     FInternOffen: Boolean;
     FSummeOffen: Boolean;
     FFussOffen: Boolean;
+    FTastenOffen: Boolean;
     FBriefOffen: Boolean;
     FBrief: TBriefkopf;
     FBriefStand: string;
@@ -146,6 +148,7 @@ type
     FInZelle: Boolean;
     FRand: TPanel;
     PanelLeisten: TPanel;
+    LabelTasten: TLabel;
     FMenuF2: TPopupMenu;
     FMenuAusgabe: TPopupMenu;
     FZugferd: TMenuItem;
@@ -165,6 +168,7 @@ type
     function BenutzerName: string;
     function Darf(const Aktion: string): Boolean;
     function LeistenHoch: Integer;
+    procedure RandSetzen(UntenHoch: Integer);
     function ZeileNeu: Boolean;
     function ZeileLoeschen: Boolean;
     function Gewaehlt: Integer;
@@ -447,9 +451,22 @@ begin
   FSchildRunter.Parent := PanelSchieben;
   PanelLeiste.Parent := PanelLeisten;
   PanelLeiste.Align := alTop;
+  FTastenOffen := True;
+  LabelTasten := TLabel.Create(Self);
+  LabelTasten.Parent := FRand;
+  LabelTasten.Align := alBottom;
+  LabelTasten.AutoSize := False;
+  LabelTasten.Height := 18;
+  LabelTasten.Top := 0;
+  LabelTasten.Caption := '▾ Tasten';
+  LabelTasten.Font.Color := clNavy;
+  LabelTasten.Font.Style := [fsBold];
+  LabelTasten.ParentFont := False;
+  LabelTasten.Layout := tlCenter;
+  LabelTasten.OnClick := @TastenKlappen;
   PanelLeisten.Height := PanelLeiste.Height + PanelLeiste.BorderSpacing.Top +
     PanelSchieben.Height;
-  FRand.Height := PanelUnten.Height + PanelLeisten.Height;
+  FRand.Height := PanelUnten.Height + PanelLeisten.Height + LabelTasten.Height;
   PanelLeiste.OnResize := @LeisteOrdnen;
   FUeberschrift := TLabel.Create(Self);
   FUeberschrift.Parent := PanelMitte;
@@ -624,7 +641,7 @@ begin
     FZeilen[Index].Text := Positionstext
   else
     FZeilen[Index].Text := Bezeichnung;
-  FZeilen[Index].ArtikelName := Bezeichnung;
+  FZeilen[Index].ArtikelName := VorspannWeg(Bezeichnung);
   if Einheit <> '' then
     FZeilen[Index].Einheit := Einheit;
   if FZeilen[Index].MengeMilli = 0 then
@@ -776,6 +793,10 @@ begin
   FInternOffen := FArt.InternAn;
   FSummeOffen := FArt.SummeAn;
   FFussOffen := FArt.FussAn;
+  if FArt.Id > 0 then
+    FTastenOffen := FArt.TastenAn
+  else
+    FTastenOffen := True;
 end;
 
 procedure TBelegfenster.Klappe(const Bereich: string);
@@ -808,6 +829,11 @@ begin
     FSummeOffen := not FSummeOffen;
     Offen := FSummeOffen;
   end
+  else if Bereich = 'tasten' then
+  begin
+    FTastenOffen := not FTastenOffen;
+    Offen := FTastenOffen;
+  end
   else
   begin
     if not FArt.Fuss then
@@ -825,7 +851,9 @@ begin
   else if Bereich = 'summe' then
     FArt.SummeAn := Offen
   else if Bereich = 'fuss' then
-    FArt.FussAn := Offen;
+    FArt.FussAn := Offen
+  else if Bereich = 'tasten' then
+    FArt.TastenAn := Offen;
   Anordnen;
 end;
 
@@ -847,6 +875,34 @@ end;
 procedure TBelegfenster.FussKlappen(Sender: TObject);
 begin
   Klappe('fuss');
+end;
+
+procedure TBelegfenster.TastenKlappen(Sender: TObject);
+begin
+  Klappe('tasten');
+end;
+
+procedure TBelegfenster.RandSetzen(UntenHoch: Integer);
+var
+  Leisten, Abstand: Integer;
+begin
+  if FRand = nil then
+    Exit;
+  if LabelTasten <> nil then
+    LabelTasten.Caption := Pfeil(FTastenOffen) + 'Tasten';
+  if PanelLeisten <> nil then
+    PanelLeisten.Visible := FTastenOffen;
+  Leisten := 0;
+  Abstand := 0;
+  if FTastenOffen and (PanelLeisten <> nil) then
+  begin
+    Leisten := PanelLeisten.Height;
+    Abstand := PanelLeisten.BorderSpacing.Top + PanelLeisten.BorderSpacing.Bottom;
+  end;
+  if LabelTasten <> nil then
+    Leisten := Leisten + LabelTasten.Height;
+  if FRand.Height <> UntenHoch + Leisten + Abstand then
+    FRand.Height := UntenHoch + Leisten + Abstand;
 end;
 
 procedure TBelegfenster.BriefKlappen(Sender: TObject);
@@ -1062,8 +1118,7 @@ begin
     Hoch := LeistenHoch;
     if PanelLeisten.Height <> Hoch then
       PanelLeisten.Height := Hoch;
-    FRand.Height := Unten + PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
-      PanelLeisten.BorderSpacing.Bottom;
+    RandSetzen(Unten);
   end
   else
     FRand.Height := Unten + PanelLeiste.Height + 8;
@@ -1246,11 +1301,7 @@ begin
     Artikeltext := FZeilen[Index].ArtikelName
   else
     Artikeltext := FZeilen[Index].Text;
-  if Copy(Artikeltext, 1, 9) = 'Artikel: ' then
-    Delete(Artikeltext, 1, 9);
-  if (FZeilen[Index].StuecklisteId > 0) or
-     (Length(FZeilen[Index].Unterzeilen) > 0) then
-    Artikeltext := 'Stückliste: ' + Artikeltext;
+  Artikeltext := VorspannWeg(Artikeltext);
   GridPos.Cells[CArtikel, Daten] := Artikeltext;
   GridPos.Cells[CHerkunft, Daten] := HerkunftCode(FZeilen[Index]);
   GridPos.Cells[CMenge, Daten] := Tausenderpunkte(MilliAlsText(FZeilen[Index].MengeMilli));
@@ -1368,11 +1419,7 @@ begin
     CHerkunft: ;
     CArtikel:
       begin
-        if Copy(Zahl, 1, 12) = 'Stückliste: ' then
-          Delete(Zahl, 1, 12)
-        else if Copy(Zahl, 1, 9) = 'Artikel: ' then
-          Delete(Zahl, 1, 9);
-        FZeilen[Index].ArtikelName := Zahl;
+        FZeilen[Index].ArtikelName := VorspannWeg(Zahl);
       end;
     CSumme, COpt: ;
     CMenge:
@@ -1643,11 +1690,9 @@ begin
   begin
     PanelLeisten.Height := LeistenHoch;
     if (PanelUnten <> nil) and PanelUnten.Visible then
-      FRand.Height := PanelUnten.Height + PanelLeisten.Height +
-        PanelLeisten.BorderSpacing.Top + PanelLeisten.BorderSpacing.Bottom
+      RandSetzen(PanelUnten.Height)
     else
-      FRand.Height := PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
-        PanelLeisten.BorderSpacing.Bottom;
+      RandSetzen(0);
   end;
   finally
     FLeisteSperre := False;
@@ -1823,10 +1868,7 @@ begin
     Rest := 0;
     if (PanelUnten <> nil) and PanelUnten.Visible then
       Rest := PanelUnten.Height;
-    if FRand.Height <> Rest + PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
-       PanelLeisten.BorderSpacing.Bottom then
-      FRand.Height := Rest + PanelLeisten.Height + PanelLeisten.BorderSpacing.Top +
-        PanelLeisten.BorderSpacing.Bottom;
+    RandSetzen(Rest);
   end;
   if (PanelBrief <> nil) and FBriefOffen then
     Anordnen;

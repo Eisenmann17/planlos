@@ -43,6 +43,7 @@ type
     procedure FormZeigen(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure LeistenOrdnen(Sender: TObject);
+    procedure TastenKlappen(Sender: TObject);
     procedure ZeileKlick(Sender: TObject);
     procedure AendernKlick(Sender: TObject);
     procedure ZeileWegKlick(Sender: TObject);
@@ -65,6 +66,9 @@ type
     FFuellen: Boolean;
     FSchildHoch: TLabel;
     FSchildRunter: TLabel;
+    FTastenOffen: Boolean;
+    LabelTasten: TLabel;
+    procedure TastenAnwenden;
     procedure Gitter;
     procedure SummeZeigen;
     procedure AusMaske;
@@ -265,11 +269,62 @@ begin
   FSchildRunter.Parent := PanelKnopf;
   ButtonSpeichern.Anchors := [akTop];
   LabelF10.Anchors := [akTop];
+  FTastenOffen := True;
+  LabelTasten := TLabel.Create(Self);
+  LabelTasten.Parent := Self;
+  LabelTasten.Align := alBottom;
+  LabelTasten.AutoSize := False;
+  LabelTasten.Height := 18;
+  PanelSumme.Top := 100;
+  LabelTasten.Top := 200;
+  PanelZeile.Top := 300;
+  PanelKnopf.Top := 400;
+  LabelTasten.Caption := '▾ Tasten';
+  LabelTasten.Font.Color := clNavy;
+  LabelTasten.Font.Style := [fsBold];
+  LabelTasten.ParentFont := False;
+  LabelTasten.Layout := tlCenter;
+  LabelTasten.OnClick := @TastenKlappen;
   OnResize := @LeistenOrdnen;
 end;
 
-procedure TStuecklisteFenster.LeistenOrdnen(Sender: TObject);
+procedure TStuecklisteFenster.TastenAnwenden;
 begin
+  if LabelTasten <> nil then
+  begin
+    if FTastenOffen then
+      LabelTasten.Caption := '▾ Tasten'
+    else
+      LabelTasten.Caption := '▸ Tasten';
+  end;
+  if PanelZeile <> nil then
+    PanelZeile.Visible := FTastenOffen;
+  if PanelKnopf <> nil then
+    PanelKnopf.Visible := FTastenOffen;
+end;
+
+procedure TStuecklisteFenster.TastenKlappen(Sender: TObject);
+var
+  Benutzer: string;
+begin
+  FTastenOffen := not FTastenOffen;
+  Benutzer := Sitzung.Name;
+  if Benutzer = '' then
+    Benutzer := 'Standard';
+  KlappMerken(Benutzer, 0, 'tasten', FTastenOffen);
+  TastenAnwenden;
+end;
+
+procedure TStuecklisteFenster.LeistenOrdnen(Sender: TObject);
+var
+  Zeigen: Boolean;
+begin
+  Zeigen := FTastenOffen or (LabelTasten = nil);
+  if not Zeigen then
+  begin
+    PanelZeile.Visible := True;
+    PanelKnopf.Visible := True;
+  end;
   KnopfgruppenRichten(PanelZeile);
   KnopfgruppenRichten(PanelKnopf);
   ZweiZeilenLegen(PanelZeile, PanelKnopf,
@@ -278,6 +333,8 @@ begin
     [ButtonAbbrechen, ButtonHoch, ButtonRunter, ButtonSpeichern],
     [LabelEsc, FSchildHoch, FSchildRunter, LabelF10],
     ButtonHoch, ButtonRunter, nil, nil);
+  if not Zeigen then
+    TastenAnwenden;
 end;
 
 procedure TStuecklisteFenster.Gitter;
@@ -416,6 +473,11 @@ begin
     FArtikelIds[Index] := FZeilen[Index].ArtikelId;
   Gitter;
   KiKontextSetzen(Self, 'stueckliste', IntToStr(FId));
+  if Sitzung.Name = '' then
+    FTastenOffen := KlappOffen('Standard', 0, 'tasten', True)
+  else
+    FTastenOffen := KlappOffen(Sitzung.Name, 0, 'tasten', True);
+  TastenAnwenden;
   LeistenOrdnen(nil);
   KnopfleistenQuelle(Self, QStuecklisteMaske, BelegartHaupt);
 end;
@@ -981,8 +1043,19 @@ procedure TStueckWahl.Groesse(Sender: TObject);
   procedure Reihe(Eltern: TWinControl; const Knoepfe: array of TButton;
     const Schilder: array of TLabel);
   var
-    i, Zahl, Luecke, Breite, Links, Letzter: Integer;
+    i, Zahl, Luecke, Breite, Links: Integer;
     Zeigen: array of Boolean;
+
+    function Absolut(Control: TControl): Integer;
+    begin
+      Result := 0;
+      while (Control <> nil) and not (Control is TCustomForm) do
+      begin
+        Result := Result + Control.Left;
+        Control := Control.Parent;
+      end;
+    end;
+
   begin
     if Eltern = nil then
       Exit;
@@ -996,33 +1069,28 @@ procedure TStueckWahl.Groesse(Sender: TObject);
     end;
     if Zahl = 0 then
       Exit;
-    Letzter := -1;
-    for i := High(Knoepfe) downto 0 do
-      if Zeigen[i] then
-      begin
-        Letzter := i;
-        Break;
-      end;
     Luecke := 8;
-    Breite := 80;
-    Links := Luecke;
+    Breite := Eltern.Scale96ToForm(80);
+    Links := Eltern.ClientWidth - Eltern.Scale96ToForm(150);
+    if (ButtonUebernehmen <> nil) and (ButtonUebernehmen.Width > 40) and
+       (ButtonUebernehmen.Parent <> nil) then
+    begin
+      Links := Absolut(ButtonUebernehmen) - Absolut(Eltern);
+      Breite := ButtonUebernehmen.Width;
+    end;
+    if Links < Luecke then
+      Links := Luecke;
     for i := 0 to High(Knoepfe) do
-      if Zeigen[i] then
-      begin
-        if i = Letzter then
+      if Zeigen[i] and (Knoepfe[i].Width < Breite) then
+        Knoepfe[i].Width := Eltern.Scale96ToForm(80);
+    if (ButtonUebernehmen <> nil) and (ButtonUebernehmen.Width > 40) then
+      for i := High(Knoepfe) downto 0 do
+        if Zeigen[i] then
         begin
-          Breite := Eltern.Scale96ToForm(140);
-          Links := Eltern.ClientWidth - Eltern.Scale96ToForm(150);
-          if Links < Luecke then
-            Links := Luecke;
+          Knoepfe[i].Width := ButtonUebernehmen.Width;
+          Break;
         end;
-        if (i <= High(Schilder)) and (Schilder[i] <> nil) then
-          TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite)
-        else
-          TastenknopfPlatz(Knoepfe[i], nil, Links, Breite);
-        if i < High(Knoepfe) then
-          Links := Links + Breite + Luecke;
-      end;
+    KnopfreiheVerteilen(Knoepfe, Schilder, Luecke, Links, 0);
   end;
 
 begin
@@ -1042,9 +1110,6 @@ begin
   end;
   if (ButtonGruppen <> nil) and (ButtonGruppen.Parent <> nil) then
     ButtonGruppen.Width := ButtonGruppen.Parent.ClientWidth - 16;
-  if ButtonNeu <> nil then
-    Reihe(ButtonNeu.Parent, [ButtonNeu, ButtonKopieren, ButtonAendern, ButtonLoeschen],
-      [LabelNeu, LabelKopieren, LabelAendern, LabelLoeschen]);
   if (ButtonZurueck <> nil) and (ButtonZurueck.Parent <> nil) then
   begin
     TastenknopfPlatz(ButtonZurueck, LabelEsc, ButtonZurueck.Parent.Scale96ToForm(8),
@@ -1052,11 +1117,14 @@ begin
     TastenknopfPlatz(ButtonUebernehmen, FLabelF10,
       ButtonZurueck.Parent.ClientWidth - ButtonZurueck.Parent.Scale96ToForm(150),
       ButtonZurueck.Parent.Scale96ToForm(140));
+    KnopfgruppenRichten(ButtonZurueck.Parent);
   end;
   if ButtonNeu <> nil then
+  begin
+    Reihe(ButtonNeu.Parent, [ButtonNeu, ButtonKopieren, ButtonAendern, ButtonLoeschen],
+      [LabelNeu, LabelKopieren, LabelAendern, LabelLoeschen]);
     KnopfgruppenRichten(ButtonNeu.Parent);
-  if ButtonZurueck <> nil then
-    KnopfgruppenRichten(ButtonZurueck.Parent);
+  end;
 end;
 
 procedure TStueckWahl.FilterTaste(Sender: TObject; var Key: Word; Shift: TShiftState);

@@ -45,6 +45,10 @@ procedure ZweiZeilenLegen(Oben, Unten: TWinControl;
   const ObenKnopf: array of TButton; const ObenSchild: array of TLabel;
   const UntenKnopf: array of TButton; const UntenSchild: array of TLabel;
   PfeilA, PfeilB, AnkerA, AnkerB: TButton; RechtsFrei: Integer = 0);
+{ Erster Knopf links, letzter an LetzterLinks, die übrigen mit gleichem Abstand.
+  Breite > 0 setzt dieselbe Breite für jeden sichtbaren Knopf. }
+procedure KnopfreiheVerteilen(const Knoepfe: array of TButton;
+  const Schilder: array of TLabel; ErsterLinks, LetzterLinks, Breite: Integer);
 { Weißes Schild „Strg“ mit einem gezeichneten Pfeil, wie in der Stückliste. }
 function PfeilSchildErzeugen(Owner: TComponent; Hoch: Boolean): TLabel;
 { Wahr, wenn jede Beschriftung und ihr Knopf den Spalt wirklich haben. }
@@ -1541,6 +1545,90 @@ begin
     LeistenStapel(GetParentForm(Leiste));
   finally
     LeisteRueckt := False;
+  end;
+end;
+
+procedure KnopfreiheVerteilen(const Knoepfe: array of TButton;
+  const Schilder: array of TLabel; ErsterLinks, LetzterLinks, Breite: Integer);
+var
+  i, n, k, Frei, Spalt, Rest, Cursor, Summe, KnopfBreite: Integer;
+  Sicht: array of Integer;
+  Schild: TLabel;
+begin
+  n := 0;
+  SetLength(Sicht, Length(Knoepfe));
+  for i := 0 to High(Knoepfe) do
+    if (Knoepfe[i] <> nil) and Knoepfe[i].Visible then
+    begin
+      Sicht[n] := i;
+      Inc(n);
+    end;
+  if n = 0 then
+    Exit;
+  if LetzterLinks < ErsterLinks then
+    LetzterLinks := ErsterLinks;
+  Summe := 0;
+  for k := 0 to n - 1 do
+  begin
+    if Breite > 0 then
+      KnopfBreite := Breite
+    else
+    begin
+      KnopfBreite := Knoepfe[Sicht[k]].Width;
+      if KnopfBreite < 36 then
+        KnopfBreite := 36;
+    end;
+    Summe := Summe + KnopfBreite;
+  end;
+  if n = 1 then
+  begin
+    i := Sicht[0];
+    Schild := nil;
+    if i <= High(Schilder) then
+      Schild := Schilder[i];
+    TastenknopfPlatz(Knoepfe[i], Schild, ErsterLinks, Summe);
+    Exit;
+  end;
+  if Breite > 0 then
+    Frei := LetzterLinks + Breite - ErsterLinks - Summe
+  else
+  begin
+    KnopfBreite := Knoepfe[Sicht[n - 1]].Width;
+    if KnopfBreite < 36 then
+      KnopfBreite := 36;
+    Frei := LetzterLinks + KnopfBreite - ErsterLinks - Summe;
+  end;
+  if Frei < 0 then
+    Frei := 0;
+  Spalt := Frei div (n - 1);
+  Rest := Frei mod (n - 1);
+  Cursor := ErsterLinks;
+  for k := 0 to n - 1 do
+  begin
+    i := Sicht[k];
+    if Breite > 0 then
+      KnopfBreite := Breite
+    else
+    begin
+      KnopfBreite := Knoepfe[i].Width;
+      if KnopfBreite < 36 then
+        KnopfBreite := 36;
+    end;
+    if k = n - 1 then
+      Cursor := LetzterLinks;
+    Schild := nil;
+    if i <= High(Schilder) then
+      Schild := Schilder[i];
+    TastenknopfPlatz(Knoepfe[i], Schild, Cursor, KnopfBreite);
+    if k < n - 1 then
+    begin
+      Cursor := Cursor + KnopfBreite + Spalt;
+      if Rest > 0 then
+      begin
+        Inc(Cursor);
+        Dec(Rest);
+      end;
+    end;
   end;
 end;
 
