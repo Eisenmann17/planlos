@@ -37,6 +37,7 @@ type
     InternAn: Boolean;
     SummeAn: Boolean;
     FussAn: Boolean;
+    TastenAn: Boolean;
     BriefAn: Boolean;
     LogoAn: Boolean;
     Textzeilen: Integer;
@@ -161,6 +162,7 @@ function MilliAlsText(Milli: Int64): string;
 function PositionsDatenzeile(Index: Integer): Integer;
 function PosSpalteSichtbar(const Liste, Name: string): Boolean;
 function HerkunftCode(const Position: TBelegPosition): string;
+function VorspannWeg(const Text: string): string;
 { 1000,5 wird zu 1.000,5. Kleine Zahlen bleiben, wie sie sind. }
 function Tausenderpunkte(const Text: string): string;
 function PositionNetto(const Position: TBelegPosition): Int64;
@@ -362,6 +364,17 @@ begin
   else if Text = '-' then
     Exit(False);
   Result := Pos(',' + Name + ',', ',' + Text + ',') > 0;
+end;
+
+function VorspannWeg(const Text: string): string;
+begin
+  Result := Text;
+  if Copy(Result, 1, 12) = 'Stückliste: ' then
+    Delete(Result, 1, 12)
+  else if Copy(Result, 1, 11) = 'Stückliste:' then
+    Result := Trim(Copy(Result, 12, MaxInt))
+  else if Copy(Result, 1, 9) = 'Artikel: ' then
+    Delete(Result, 1, 9);
 end;
 
 function HerkunftCode(const Position: TBelegPosition): string;
@@ -692,6 +705,7 @@ begin
   Art.InternAn := True;
   Art.SummeAn := True;
   Art.FussAn := True;
+  Art.TastenAn := True;
   Art.LogoAn := False;
   Art.Textzeilen := 3;
   Art.ZeigeProjekt := True;
@@ -730,6 +744,7 @@ begin
       'bereich_fuss, mwst, fenster_links, fenster_oben, fenster_breite, fenster_hoehe, ' +
       'fenster_kaskadiert, pos_spalten, ' +
       'intern_en, fenster_kopf_an, fenster_intern_an, fenster_summe_an, fenster_fuss_an, ' +
+      'fenster_tasten_an, ' +
       'intern_projekt, intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
       'kopftext_an, fusstext_an, mwst_satz, datensatz_suchen, datensatz_speichern, ' +
@@ -765,6 +780,10 @@ begin
     Art.InternAn := Wahr(Zeile.Values['fenster_intern_an']);
     Art.SummeAn := Wahr(Zeile.Values['fenster_summe_an']);
     Art.FussAn := Wahr(Zeile.Values['fenster_fuss_an']);
+    if Zeile.IndexOfName('fenster_tasten_an') < 0 then
+      Art.TastenAn := True
+    else
+      Art.TastenAn := Wahr(Zeile.Values['fenster_tasten_an']);
     Art.ZeigeProjekt := Wahr(Zeile.Values['intern_projekt']);
     Art.ZeigeInternAdresse := Wahr(Zeile.Values['intern_adresse']);
     Art.ZeigeBezeichnung := Wahr(Zeile.Values['intern_bezeichnung']);
@@ -821,6 +840,8 @@ begin
     Spalte := 'fenster_summe_an'
   else if Bereich = 'fuss' then
     Spalte := 'fenster_fuss_an'
+  else if Bereich = 'tasten' then
+    Spalte := 'fenster_tasten_an'
   else if Bereich = 'brief' then
     Spalte := 'fenster_brief_an'
   else
@@ -1344,7 +1365,7 @@ begin
       if Teile.Count > 8 then
         Positionen[i].Gruppe := Teile[8];
       if Teile.Count > 9 then
-        Positionen[i].ArtikelName := Teile[9];
+        Positionen[i].ArtikelName := VorspannWeg(Teile[9]);
       if Teile.Count > 10 then
         Positionen[i].EkCent := StrToInt64Def(Teile[10], 0);
       if Teile.Count > 11 then
