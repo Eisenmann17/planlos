@@ -286,6 +286,15 @@ object ModulartFenster: TModulartFenster
         OnClick = LageKlick
         TabOrder = 15
       end
+      object CheckKaskade: TCheckBox
+        Left = 228
+        Height = 19
+        Top = 38
+        Width = 120
+        Caption = 'kaskadiert'
+        OnClick = KaskadeKlick
+        TabOrder = 16
+      end
       object CheckKopf: TCheckBox
         Left = 16
         Height = 19

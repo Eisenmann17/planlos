@@ -617,7 +617,7 @@ var
   Knoepfe: array[0..3] of TButton;
   Schilder: array[0..3] of TLabel;
   Sichtbar: array[0..3] of Boolean;
-  i, Zahl, Luecke, Breite, Links: Integer;
+  i, Zahl, Luecke, Breite, Links, Letzter: Integer;
 begin
   if PanelArtikelKnopf = nil then
     Exit;
@@ -638,16 +638,30 @@ begin
   end;
   if Zahl = 0 then
     Exit;
+  Letzter := 0;
+  for i := 3 downto 0 do
+    if Sichtbar[i] then
+    begin
+      Letzter := i;
+      Break;
+    end;
   Luecke := 8;
-  Breite := (PanelArtikelKnopf.ClientWidth - Luecke * (Zahl + 1)) div Zahl;
-  if Breite < 72 then
-    Breite := 72;
+  Breite := 96;
+  if (ButtonUebernehmen <> nil) and (ButtonUebernehmen.Width > 40) then
+    Breite := ButtonUebernehmen.Width;
   Links := Luecke;
   for i := 0 to 3 do
     if Sichtbar[i] then
     begin
+      if i = Letzter then
+      begin
+        Links := PanelArtikelKnopf.ClientWidth - Breite - Luecke;
+        if Links < Luecke then
+          Links := Luecke;
+      end;
       TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite);
-      Links := Links + Breite + Luecke;
+      if i <> Letzter then
+        Links := Links + Breite + Luecke;
     end;
   ButtonGruppen.SetBounds(8, 16, PanelGruppeKnopf.ClientWidth - 16, 22);
   KnopfgruppenRichten(PanelArtikelKnopf);

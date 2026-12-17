@@ -603,8 +603,6 @@ end;
 
 procedure THauptfenster.FilterSonst(Sender: TObject);
 var
-  Werte, Anzeige: TStringList;
-  Index, i: Integer;
   Id: Int64;
 
   procedure AlleWieder;
@@ -631,68 +629,24 @@ begin
   end;
   if SonstigesWahl = 1 then
   begin
-    Werte := TStringList.Create;
-    Anzeige := TStringList.Create;
-    try
-      PlanlosDB.AlleZeilen(
-        'SELECT name, adresse_id FROM benutzer WHERE aktiv = 1 ORDER BY name',
-        nil, Werte, Anzeige);
-      Werte.Clear;
-      for i := 0 to Anzeige.Count - 1 do
-      begin
-        Index := Pos(#9, Anzeige[i]);
-        if Index > 1 then
-          Werte.Add(Copy(Anzeige[i], 1, Index - 1) + #9 +
-            Copy(Anzeige[i], Index + 1, MaxInt));
-      end;
-      Anzeige.Clear;
-      for i := 0 to Werte.Count - 1 do
-      begin
-        Index := Pos(#9, Werte[i]);
-        Anzeige.Add(Copy(Werte[i], 1, Index - 1));
-      end;
-      if Anzeige.Count = 0 then
-      begin
-        ShowMessage('Es ist kein Benutzer angelegt.');
-        AlleWieder;
-        Exit;
-      end;
-      if not ListeWaehlen('Bearbeiter', Anzeige, Index) then
-      begin
-        AlleWieder;
-        Exit;
-      end;
-      BearbeiterId := StrToInt64Def(Copy(Werte[Index], Pos(#9, Werte[Index]) + 1, MaxInt), 0);
-    finally
-      Anzeige.Free;
-      Werte.Free;
+    if not ListenWahl('benutzer', True, Id, QBenutzerText, BelegartHaupt) then
+    begin
+      AlleWieder;
+      Exit;
     end;
+    BearbeiterId := PlanlosDB.Ganzzahl(
+      'SELECT adresse_id FROM benutzer WHERE id = ' + IntToStr(Id));
     ExplorerLaden;
     Exit;
   end;
-  Werte := TStringList.Create;
-  Anzeige := TStringList.Create;
-  try
-    ExplorerWerte('gruppierung', GewaehlteArt, Werte);
-    if Werte.Count = 0 then
-    begin
-      ShowMessage('Es ist noch keine Gruppe vergeben.');
-      AlleWieder;
-      Exit;
-    end;
-    for i := 0 to Werte.Count - 1 do
-      Anzeige.Add(Werte[i]);
-    if not ListeWaehlen('Gruppe aussuchen', Anzeige, Index) then
-    begin
-      AlleWieder;
-      Exit;
-    end;
-    GruppenText := Werte[Index];
-    ExplorerLaden;
-  finally
-    Anzeige.Free;
-    Werte.Free;
+  if not ListenWahl('gruppierung', True, Id, QGruppierungHaupt, BelegartHaupt) then
+  begin
+    AlleWieder;
+    Exit;
   end;
+  GruppenText := PlanlosDB.Skalar(
+    'SELECT bezeichnung FROM nachschlage WHERE id = ' + IntToStr(Id));
+  ExplorerLaden;
 end;
 
 procedure THauptfenster.FilterWahl(Sender: TObject);

@@ -973,7 +973,7 @@ procedure TStueckWahl.Groesse(Sender: TObject);
   procedure Reihe(Eltern: TWinControl; const Knoepfe: array of TButton;
     const Schilder: array of TLabel);
   var
-    i, Zahl, Luecke, Breite, Links: Integer;
+    i, Zahl, Luecke, Breite, Links, Letzter: Integer;
     Zeigen: array of Boolean;
   begin
     if Eltern = nil then
@@ -988,19 +988,32 @@ procedure TStueckWahl.Groesse(Sender: TObject);
     end;
     if Zahl = 0 then
       Exit;
+    Letzter := -1;
+    for i := High(Knoepfe) downto 0 do
+      if Zeigen[i] then
+      begin
+        Letzter := i;
+        Break;
+      end;
     Luecke := 8;
-    Breite := (Eltern.ClientWidth - Luecke * (Zahl + 1)) div Zahl;
-    if Breite < 72 then
-      Breite := 72;
+    Breite := 80;
     Links := Luecke;
     for i := 0 to High(Knoepfe) do
       if Zeigen[i] then
       begin
+        if i = Letzter then
+        begin
+          Breite := Eltern.Scale96ToForm(140);
+          Links := Eltern.ClientWidth - Eltern.Scale96ToForm(150);
+          if Links < Luecke then
+            Links := Luecke;
+        end;
         if (i <= High(Schilder)) and (Schilder[i] <> nil) then
           TastenknopfPlatz(Knoepfe[i], Schilder[i], Links, Breite)
         else
           TastenknopfPlatz(Knoepfe[i], nil, Links, Breite);
-        Links := Links + Breite + Luecke;
+        if i < High(Knoepfe) then
+          Links := Links + Breite + Luecke;
       end;
   end;
 

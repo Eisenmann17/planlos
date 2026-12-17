@@ -74,6 +74,7 @@ function PlanlosDatenDatei: string;
 function KaskadeAktiv: Boolean;
 procedure KaskadeUmschalten;
 function KaskadenSchritt(const Schluessel: string; Vorgabe: Integer): Integer;
+function KaskadenStart(const Schluessel: string; out Wert: Integer): Boolean;
 
 var
   PlanlosDB: TPlanlosDatenbank;
@@ -194,6 +195,20 @@ begin
     Result := StrToIntDef(PlanlosDB.ParameterLesen(Schluessel, IntToStr(Vorgabe)), Vorgabe);
   if (Result < 1) or (Result > 200) then
     Result := Vorgabe;
+end;
+
+function KaskadenStart(const Schluessel: string; out Wert: Integer): Boolean;
+var
+  Text: string;
+begin
+  Wert := 0;
+  Result := False;
+  if (PlanlosDB = nil) or not PlanlosDB.Verbunden then
+    Exit;
+  Text := Trim(PlanlosDB.ParameterLesen(Schluessel, ''));
+  if Text = '' then
+    Exit;
+  Result := TryStrToInt(Text, Wert);
 end;
 
 constructor TPlanlosDatenbank.Create;
@@ -2495,6 +2510,7 @@ begin
   Spalte('modulart', 'fenster_intern_an', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'fenster_summe_an', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'fenster_fuss_an', 'INTEGER NOT NULL DEFAULT 1');
+  Spalte('modulart', 'fenster_kaskadiert', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'intern_projekt', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'intern_adresse', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'intern_bezeichnung', 'INTEGER NOT NULL DEFAULT 1');

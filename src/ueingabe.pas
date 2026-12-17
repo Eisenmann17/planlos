@@ -68,6 +68,11 @@ type
     ButtonAbbrechen: TButton;
     ButtonSuchen: TButton;
     ButtonOk: TButton;
+    PanelKnopf: TPanel;
+    LabelEsc: TLabel;
+    LabelF4: TLabel;
+    LabelF10: TLabel;
+    procedure FormZeigen(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure KategorieKlick(Sender: TObject);
     procedure AbbruchKlick(Sender: TObject);
@@ -112,7 +117,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer;
+  ubenutzer, usuche, ueinstellung, ufenster;
 
 function ListeWaehlen(const Titel: string; Anzeige: TStrings; out Index: Integer): Boolean;
 var
@@ -424,35 +429,17 @@ end;
 
 procedure TEingabefenster.AuswahlOeffnen;
 var
-  Roh, Namen: TStringList;
-  i, Gewaehlt, Kategorie, TabPos: Integer;
-  Zeile, Kuerzel, Bisher: string;
+  i, Kategorie: Integer;
+  Kuerzel, Bisher: string;
   Werte: TStringList;
+  Id: Int64;
 begin
   if not EditKategorie.Visible then
     Exit;
-  Roh := TStringList.Create;
-  Namen := TStringList.Create;
-  try
-    KategorienAuflisten(Roh);
-    for i := 0 to Roh.Count - 1 do
-    begin
-      Zeile := Roh[i];
-      TabPos := Pos(#9, Zeile);
-      if TabPos > 0 then
-        Namen.Add(Copy(Zeile, TabPos + 1, 80))
-      else
-        Namen.Add(Zeile);
-    end;
-    if not ListeWaehlen('Kategorie aussuchen', Namen, Gewaehlt) then
-      Exit;
-    Zeile := Roh[Gewaehlt];
-    TabPos := Pos(#9, Zeile);
-    if TabPos > 0 then
-      Kategorie := StrToIntDef(Copy(Zeile, 1, TabPos - 1), 0)
-    else
-      Kategorie := 0;
-    Kuerzel := MaskenKuerzelZuKategorie(Kategorie);
+  if not ListenWahl('kategorie', True, Id, QKategorieHaupt, BelegartHaupt) then
+    Exit;
+  Kategorie := Id;
+  Kuerzel := MaskenKuerzelZuKategorie(Kategorie);
     Bisher := FKuerzel;
     if (Kuerzel <> '') and (Kuerzel <> Bisher) then
     begin
@@ -468,10 +455,6 @@ begin
     end
     else
       SetzeWert('kategorie', IntToStr(Kategorie));
-  finally
-    Namen.Free;
-    Roh.Free;
-  end;
 end;
 
 procedure TEingabefenster.KategorieKlick(Sender: TObject);
@@ -531,12 +514,29 @@ begin
     AktionAusfuehren(Aktionsname);
 end;
 
+procedure TEingabefenster.FormZeigen(Sender: TObject);
+begin
+  KnopfleistenQuelle(Self, QAllgemein, BelegartHaupt);
+end;
+
 procedure TEingabefenster.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
   if Key = VK_ESCAPE then
   begin
     ModalResult := mrCancel;
+    Key := 0;
+    Exit;
+  end;
+  if Key = VK_F4 then
+  begin
+    SuchenKlick(nil);
+    Key := 0;
+    Exit;
+  end;
+  if Key = VK_F10 then
+  begin
+    OkKlick(nil);
     Key := 0;
     Exit;
   end;

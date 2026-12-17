@@ -99,6 +99,7 @@ type
     ComboVorlage: TComboBox;
     ButtonLayout: TButton;
     ButtonLage: TButton;
+    CheckKaskade: TCheckBox;
     PanelKnopf: TPanel;
     LabelEsc: TLabel;
     ButtonAbbrechen: TButton;
@@ -110,6 +111,7 @@ type
     procedure SpeichernKlick(Sender: TObject);
     procedure LayoutKlick(Sender: TObject);
     procedure LageKlick(Sender: TObject);
+    procedure KaskadeKlick(Sender: TObject);
     procedure BriefBauen;
     procedure BriefFuellen;
     procedure LogosNeu;
@@ -269,6 +271,18 @@ begin
   EditOben.Text := IntToStr(Formular.Top);
   EditBreite.Text := IntToStr(Formular.Width);
   EditHoehe.Text := IntToStr(Formular.Height);
+  CheckKaskade.Checked := False;
+end;
+
+procedure TModulartFenster.KaskadeKlick(Sender: TObject);
+var
+  Fest: Boolean;
+begin
+  Fest := not CheckKaskade.Checked;
+  EditLinks.Enabled := Fest;
+  EditOben.Enabled := Fest;
+  EditBreite.Enabled := Fest;
+  EditHoehe.Enabled := Fest;
 end;
 
 procedure TModulartFenster.LayoutKlick(Sender: TObject);
@@ -322,6 +336,8 @@ begin
   EditOben.Text := IntToStr(Art.Oben);
   EditBreite.Text := IntToStr(Art.Breite);
   EditHoehe.Text := IntToStr(Art.Hoehe);
+  CheckKaskade.Checked := Art.Kaskadiert;
+  KaskadeKlick(nil);
   CheckKopf.Checked := Art.Kopf;
   CheckIntern.Checked := Art.Intern;
   CheckPositionen.Checked := Art.Positionen;
@@ -396,6 +412,7 @@ begin
   Art.Oben := Ganz(EditOben.Text, 50);
   Art.Breite := Ganz(EditBreite.Text, 793);
   Art.Hoehe := Ganz(EditHoehe.Text, 660);
+  Art.Kaskadiert := CheckKaskade.Checked;
   Art.Kopf := CheckKopf.Checked;
   Art.Intern := CheckIntern.Checked;
   Art.Positionen := CheckPositionen.Checked;
@@ -613,6 +630,7 @@ begin
     Art.FremdDatumText := 'Fremdbeleg-Datum';
     Art.Mwst := True;
     Art.MwstSatz := 19;
+    Art.Kaskadiert := True;
     if Length(FVorlagen) > 1 then
       Art.DruckvorlageId := FVorlagen[1];
     FelderAusArt(Art);

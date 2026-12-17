@@ -30,6 +30,7 @@ type
     Oben: Integer;
     Breite: Integer;
     Hoehe: Integer;
+    Kaskadiert: Boolean;
     Intern: Boolean;
     KopfAn: Boolean;
     InternAn: Boolean;
@@ -651,6 +652,7 @@ begin
   Art.Oben := 50;
   Art.Breite := 793;
   Art.Hoehe := 660;
+  Art.Kaskadiert := True;
   Art.Intern := True;
   Art.KopfAn := True;
   Art.InternAn := True;
@@ -692,6 +694,7 @@ begin
       'SELECT id, kuerzel, bezeichnung, nummernkreis, empfaenger_maske, ' +
       'beschriftung_empfaenger, bereich_kopf, bereich_positionen, bereich_summe, ' +
       'bereich_fuss, mwst, fenster_links, fenster_oben, fenster_breite, fenster_hoehe, ' +
+      'fenster_kaskadiert, ' +
       'intern_en, fenster_kopf_an, fenster_intern_an, fenster_summe_an, fenster_fuss_an, ' +
       'intern_projekt, intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
@@ -717,6 +720,10 @@ begin
     Art.Oben := StrToIntDef(Zeile.Values['fenster_oben'], 30);
     Art.Breite := StrToIntDef(Zeile.Values['fenster_breite'], 793);
     Art.Hoehe := StrToIntDef(Zeile.Values['fenster_hoehe'], 660);
+    if Zeile.IndexOfName('fenster_kaskadiert') < 0 then
+      Art.Kaskadiert := True
+    else
+      Art.Kaskadiert := Wahr(Zeile.Values['fenster_kaskadiert']);
     Art.Intern := Wahr(Zeile.Values['intern_en']);
     Art.KopfAn := Wahr(Zeile.Values['fenster_kopf_an']);
     Art.InternAn := Wahr(Zeile.Values['fenster_intern_an']);

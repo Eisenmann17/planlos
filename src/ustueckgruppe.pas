@@ -45,7 +45,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ufenster;
+  ufenster, ueinstellung;
 
 function StueckgruppenFensterZeigen(Id: Int64): Int64;
 var
@@ -67,6 +67,7 @@ var
   Gruppe: TStueckGruppe;
 begin
   FensterMerken(Self, 'stuecklistengruppe', '');
+  KnopfleistenQuelle(Self, QStueckgruppeMaske, BelegartHaupt);
   if FId = 0 then
   begin
     Caption := 'Stücklistengruppe neu';

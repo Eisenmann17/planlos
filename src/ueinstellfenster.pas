@@ -456,7 +456,7 @@ end;
 function AllgemeinZeigen: Boolean;
 var
   Form: TEinstellForm;
-  Rechts, Unten: TEdit;
+  Rechts, Unten, StartLinks, StartOben: TEdit;
   Hinweis: TLabel;
   Bild, Art: TComboBox;
   Muster: TPanel;
@@ -468,7 +468,7 @@ begin
     Form.Caption := 'Einstellungen für Allgemein';
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
-    Form.Width := 420;
+    Form.Width := 430;
     Form.Height := 360;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.NurSchliessen;
@@ -479,6 +479,7 @@ begin
     Hinweis.WordWrap := True;
     Hinweis.Caption :=
       'So weit rückt das nächste Fenster gegenüber dem letzten. ' +
+      'Start Links und Start Oben sind freiwillig; leer nimmt das Hauptfenster. ' +
       'Der Haken „kaskadiert“ steht im einzelnen Fenster.';
     with TLabel.Create(Form) do
     begin
@@ -493,6 +494,19 @@ begin
     with TLabel.Create(Form) do
     begin
       Parent := Form;
+      SetBounds(268, 60, 70, 16);
+      Caption := 'Start Links';
+    end;
+    StartLinks := TEdit.Create(Form);
+    StartLinks.Parent := Form;
+    StartLinks.SetBounds(344, 56, 52, 22);
+    if KaskadenStart('kaskade_links', Farbwert) then
+      StartLinks.Text := IntToStr(Farbwert)
+    else
+      StartLinks.Text := '';
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
       SetBounds(16, 92, 160, 16);
       Caption := 'Abstand nach unten';
     end;
@@ -500,6 +514,19 @@ begin
     Unten.Parent := Form;
     Unten.SetBounds(190, 88, 60, 22);
     Unten.Text := IntToStr(KaskadenSchritt('schritt_oben', 26));
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(268, 92, 70, 16);
+      Caption := 'Start Oben';
+    end;
+    StartOben := TEdit.Create(Form);
+    StartOben.Parent := Form;
+    StartOben.SetBounds(344, 88, 52, 22);
+    if KaskadenStart('kaskade_oben', Farbwert) then
+      StartOben.Text := IntToStr(Farbwert)
+    else
+      StartOben.Text := '';
     with TLabel.Create(Form) do
     begin
       Parent := Form;
@@ -602,8 +629,20 @@ begin
       ShowMessage('Der Abstand nach unten muss eine Zahl sein.');
       Exit(False);
     end;
+    if (Trim(StartLinks.Text) <> '') and (StrToIntDef(Trim(StartLinks.Text), -1) < 0) then
+    begin
+      ShowMessage('Start Links muss leer oder eine Zahl sein.');
+      Exit(False);
+    end;
+    if (Trim(StartOben.Text) <> '') and (StrToIntDef(Trim(StartOben.Text), -1) < 0) then
+    begin
+      ShowMessage('Start Oben muss leer oder eine Zahl sein.');
+      Exit(False);
+    end;
     PlanlosDB.ParameterSetzen('schritt_links', Trim(Rechts.Text));
     PlanlosDB.ParameterSetzen('schritt_oben', Trim(Unten.Text));
+    PlanlosDB.ParameterSetzen('kaskade_links', Trim(StartLinks.Text));
+    PlanlosDB.ParameterSetzen('kaskade_oben', Trim(StartOben.Text));
     ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund',
       BildSpeichern(Bild.Text));
     if Art.Text = 'einpassen' then

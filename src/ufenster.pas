@@ -208,7 +208,7 @@ end;
 procedure FensterStaffeln(Formular: TCustomForm);
 var
   Haupt: TForm;
-  SchrittX, SchrittY, Index: Integer;
+  SchrittX, SchrittY, Index, StartX, StartY: Integer;
 begin
   if Formular = nil then
     Exit;
@@ -220,12 +220,22 @@ begin
   else
     Index := 1;
   Formular.Position := poDesigned;
-  if Haupt <> nil then
-    Formular.SetBounds(Haupt.Left + Index * SchrittX, Haupt.Top + Index * SchrittY,
-      Formular.Width, Formular.Height)
-  else
-    Formular.SetBounds(24 + Index * SchrittX, 24 + Index * SchrittY,
-      Formular.Width, Formular.Height);
+  if not KaskadenStart('kaskade_links', StartX) then
+  begin
+    if Haupt <> nil then
+      StartX := Haupt.Left
+    else
+      StartX := 24;
+  end;
+  if not KaskadenStart('kaskade_oben', StartY) then
+  begin
+    if Haupt <> nil then
+      StartY := Haupt.Top
+    else
+      StartY := 24;
+  end;
+  Formular.SetBounds(StartX + Index * SchrittX, StartY + Index * SchrittY,
+    Formular.Width, Formular.Height);
 end;
 
 procedure FensterAnwenden(Formular: TCustomForm);
