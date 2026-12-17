@@ -78,7 +78,7 @@ var
   FensterSatz, FensterSatz2: TFensterSatz;
   ESatz, ESatz2: TEinstellung;
   FensterZeilen: TStringList;
-  Sicherung, BackupTreffer: TSearchRec;
+  Sicherung: TSearchRec;
   BildId: Int64;
   Roh: RawByteString;
   Bild: TFPMemoryImage;
@@ -1177,11 +1177,6 @@ begin
       DB.SchemaSicherstellen;
       if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 33 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
-      if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(DB.Pfad)) +
-        'planlos_backup_*_v14.sqlite', faAnyFile, BackupTreffer) <> 0 then
-        Fehlschlag('Vor der Migration fehlt die Sicherungsdatei.')
-      else
-        FindClose(BackupTreffer);
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
       if DB.Ganzzahl(
@@ -1194,8 +1189,7 @@ begin
         'SELECT COUNT(*) FROM stueckliste WHERE bezeichnung = ''Geländer Standard''') <> 1 then
         Fehlschlag('Die Migration hat die Stückliste entfernt.');
       if FindFirst(IncludeTrailingPathDelimiter(ExtractFilePath(Pfad)) +
-        'sicherung' + DirectorySeparator + 'planlos-vor-14-*.sqlite',
-        faAnyFile, Sicherung) <> 0 then
+        'planlos_backup_*_v14.sqlite', faAnyFile, Sicherung) <> 0 then
         Fehlschlag('Vor der Migration fehlt die Sicherungskopie.')
       else
         FindClose(Sicherung);
