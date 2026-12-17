@@ -159,6 +159,7 @@ type
     FUeberKuerzel: TStringList;
     FUeberSperre: Boolean;
     FLeisteSperre: Boolean;
+    FAnordne: Boolean;
     FSchildHoch: TLabel;
     FSchildRunter: TLabel;
     function BenutzerName: string;
@@ -210,7 +211,6 @@ type
     procedure RunterKlick(Sender: TObject);
     procedure LageSetzen;
     procedure LageNachziehen(Data: PtrInt);
-    procedure FokusNachzeigen(Data: PtrInt);
     procedure ZeilenHoeheNeu;
     function SpeichernStill(out Fehler: string): Int64;
     procedure Folge(const ZielKuerzel: string);
@@ -452,6 +452,7 @@ begin
   PanelUnten.Align := alClient;
   FZeile := -1;
   FMindestZeilen := 3;
+  GridPos.ColCount := CSumme + 1;
   GridPos.Cells[CPos, 0] := 'Pos';
   GridPos.Cells[CGruppe, 0] := 'Gruppe';
   GridPos.Cells[CArtikel, 0] := 'Artikel';
@@ -463,7 +464,6 @@ begin
   GridPos.Cells[CRab, 0] := 'Rabatt';
   GridPos.Cells[CVk, 0] := 'VK';
   GridPos.Cells[CSatz, 0] := 'MwSt';
-  GridPos.ColCount := CSumme + 1;
   GridPos.Cells[COpt, 0] := 'Opt.';
   GridPos.Cells[CSumme, 0] := 'Summe';
   GridPos.OnDblClick := @StueckAendern;
@@ -983,6 +983,10 @@ procedure TBelegfenster.Anordnen;
 var
   Unten, SummeH, FussH, Hoch: Integer;
 begin
+  if FAnordne then
+    Exit;
+  FAnordne := True;
+  try
   BriefHolen;
   if PanelBrief <> nil then
   begin
@@ -1060,19 +1064,28 @@ begin
     FUeberschrift.Visible := (FArt.ArtikelUeberschrift <> '') and FArt.Positionen;
   end;
   SpaltenZeigen;
+  finally
+    FAnordne := False;
+  end;
 end;
 
 procedure TBelegfenster.SpaltenZeigen;
 
   procedure Breite(Spalte: Integer; const Name: string; Normal: Integer);
+  var
+    Soll: Integer;
   begin
     if PosSpalteSichtbar(FArt.PosSpalten, Name) then
     begin
       if GridPos.ColWidths[Spalte] < 8 then
-        GridPos.ColWidths[Spalte] := Normal;
+        Soll := Normal
+      else
+        Exit;
     end
     else
-      GridPos.ColWidths[Spalte] := 0;
+      Soll := 0;
+    if GridPos.ColWidths[Spalte] <> Soll then
+      GridPos.ColWidths[Spalte] := Soll;
   end;
 
 begin
@@ -1767,19 +1780,12 @@ begin
   Knoepfe;
   LeisteOrdnen(nil);
   KnopfleistenQuelle(Self, QBeleg, FArt.Kuerzel);
-  Application.QueueAsyncCall(@FokusNachzeigen, 0);
-end;
-
-procedure TBelegfenster.FokusNachzeigen(Data: PtrInt);
-begin
-  if csDestroying in ComponentState then
-    Exit;
-  if FArt.Positionen and (GridPos <> nil) and GridPos.CanFocus then
-    SicherFokus(GridPos)
-  else if (EditBezeichnung <> nil) and EditBezeichnung.CanFocus then
-    SicherFokus(EditBezeichnung)
-  else if (EditDatum <> nil) and EditDatum.CanFocus then
-    SicherFokus(EditDatum);
+  if FArt.Positionen and (GridPos <> nil) and GridPos.Visible then
+    ActiveControl := GridPos
+  else if (EditBezeichnung <> nil) and EditBezeichnung.Visible then
+    ActiveControl := EditBezeichnung
+  else if (EditDatum <> nil) and EditDatum.Visible then
+    ActiveControl := EditDatum;
 end;
 
 procedure TBelegfenster.FormGeaendert(Sender: TObject);
