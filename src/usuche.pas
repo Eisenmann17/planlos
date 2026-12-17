@@ -1303,7 +1303,8 @@ var
   Wahl: string;
 begin
   Wahl := ueinstellung.ElementZustand(FQuelle, FBelegart, AktuellerBenutzer, 'startfokus');
-  if (Wahl = 'liste') and (FListe <> nil) and FListe.CanFocus then
+  if (Wahl = 'liste') and (FListe <> nil) and FListe.Visible and
+     (FListe.RowCount > FListe.FixedRows) and FListe.CanFocus then
     SicherFokus(FListe)
   else if (FFilter <> nil) and FFilter.CanFocus then
     SicherFokus(FFilter);

@@ -1093,6 +1093,10 @@ begin
   EditProjekt.Visible := InternAuf and FArt.ZeigeProjekt;
   LabelAdresse.Visible := InternAuf and FArt.ZeigeInternAdresse;
   EditAdresse.Visible := InternAuf and FArt.ZeigeInternAdresse;
+  if Trim(FArt.BeschriftungEmpfaenger) = '' then
+    LabelAdresse.Caption := 'Empfänger >'
+  else
+    LabelAdresse.Caption := Trim(FArt.BeschriftungEmpfaenger) + ' >';
   LabelBezeichnungTitel.Visible := InternAuf and FArt.ZeigeBezeichnung;
   EditBezeichnung.Visible := InternAuf and FArt.ZeigeBezeichnung;
   LabelGruppe.Visible := InternAuf and FArt.ZeigeGruppierung;
@@ -1719,6 +1723,12 @@ begin
   Knoepfe;
   LeisteOrdnen(nil);
   KnopfleistenQuelle(Self, QBeleg, FArt.Kuerzel);
+  if FArt.Positionen and (GridPos <> nil) and GridPos.Visible then
+    SicherFokus(GridPos)
+  else if (EditBezeichnung <> nil) and EditBezeichnung.Visible then
+    SicherFokus(EditBezeichnung)
+  else if (EditDatum <> nil) and EditDatum.Visible then
+    SicherFokus(EditDatum);
 end;
 
 procedure TBelegfenster.FormGeaendert(Sender: TObject);
@@ -1769,6 +1779,8 @@ end;
 
 procedure TBelegfenster.ZeileFokussieren(Index: Integer);
 begin
+  if not FArt.Positionen or (GridPos = nil) or not GridPos.Visible then
+    Exit;
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   FZeile := Index;

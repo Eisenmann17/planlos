@@ -1596,7 +1596,7 @@ begin
     'COALESCE(b.gruppierung, ''''), b.geaendert ' +
     'FROM beleg b JOIN modulart m ON m.id = b.modulart_id ' +
     'LEFT JOIN adresse a ON a.id = b.adresse_id ' +
-    'LEFT JOIN beleg p ON p.id = b.projekt_id ' +
+    'LEFT JOIN projekt p ON p.id = b.projekt_stamm_id ' +
     'LEFT JOIN adresse ba ON ba.id = b.bearbeiter_id WHERE 1 = 1';
   Parameter := TStringList.Create;
   Roh := TStringList.Create;
@@ -1623,8 +1623,9 @@ begin
           Parameter.Values['muster'] := MusterAus(Filter.Suchtext);
         end;
       mfProjekt:
+        if Filter.ProjektId > 0 then
         begin
-          SQL := SQL + ' AND b.projekt_id = :projekt';
+          SQL := SQL + ' AND b.projekt_stamm_id = :projekt';
           Parameter.Values['projekt'] := IntToStr(Filter.ProjektId);
         end;
     end;
@@ -1733,9 +1734,8 @@ begin
       'WHERE b.gruppierung IS NOT NULL AND b.gruppierung <> '''' ' +
       'AND (:alle = ''1'' OR m.kuerzel = :art) ORDER BY b.gruppierung'
   else if Was = 'projekt' then
-    SQL := 'SELECT b.id, b.bezeichnung FROM beleg b ' +
-      'JOIN modulart m ON m.id = b.modulart_id ' +
-      'WHERE m.kuerzel = ''projekt'' ORDER BY b.bezeichnung, b.id'
+    SQL := 'SELECT id, bezeichnung FROM projekt ' +
+      'ORDER BY bezeichnung, id'
   else if Was = 'jahr' then
     SQL := 'SELECT DISTINCT substr(angelegt, 1, 4) FROM beleg ORDER BY 1'
   else
@@ -1744,7 +1744,7 @@ begin
   Spalten := TStringList.Create;
   Zeilen := TStringList.Create;
   try
-    if Was = 'jahr' then
+    if (Was = 'jahr') or (Was = 'projekt') then
       PlanlosDB.AlleZeilen(SQL, nil, Spalten, Zeilen)
     else
     begin

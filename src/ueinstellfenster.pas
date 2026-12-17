@@ -45,6 +45,7 @@ type
     procedure LageKlick(Sender: TObject);
     procedure FarbeWaehlen(Sender: TObject);
     procedure FarbeStandard(Sender: TObject);
+    procedure ExplorerLage(Sender: TObject);
     procedure NurSchliessen(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
@@ -129,6 +130,27 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+procedure TEinstellForm.ExplorerLage(Sender: TObject);
+var
+  i: Integer;
+  Haupt: TForm;
+  Links, Oben: TEdit;
+begin
+  Haupt := nil;
+  for i := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[i].ClassName = 'THauptfenster' then
+      Haupt := Screen.Forms[i];
+  Links := TEdit(FindComponent('EditExplorerLinks'));
+  Oben := TEdit(FindComponent('EditExplorerOben'));
+  if (Haupt = nil) or (Links = nil) or (Oben = nil) then
+  begin
+    ShowMessage('Das Explorerfenster ist nicht geöffnet.');
+    Exit;
+  end;
+  Links.Text := IntToStr(Haupt.Left);
+  Oben.Text := IntToStr(Haupt.Top);
 end;
 
 procedure TEinstellForm.FarbeStandard(Sender: TObject);
@@ -456,7 +478,7 @@ end;
 function AllgemeinZeigen: Boolean;
 var
   Form: TEinstellForm;
-  Rechts, Unten, StartLinks, StartOben: TEdit;
+  Rechts, Unten, StartLinks, StartOben, ExplorerLinks, ExplorerOben: TEdit;
   Hinweis: TLabel;
   Bild, Art: TComboBox;
   Muster: TPanel;
@@ -468,8 +490,8 @@ begin
     Form.Caption := 'Einstellungen für Allgemein';
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
-    Form.Width := 430;
-    Form.Height := 360;
+    Form.Width := 460;
+    Form.Height := 420;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.NurSchliessen;
     Hinweis := TLabel.Create(Form);
@@ -599,10 +621,51 @@ begin
       Caption := 'Standard';
       OnClick := @Form.FarbeStandard;
     end;
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 240, 280, 16);
+      Caption := 'Explorer, Startposition';
+    end;
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 268, 40, 16);
+      Caption := 'Links';
+    end;
+    ExplorerLinks := TEdit.Create(Form);
+    ExplorerLinks.Name := 'EditExplorerLinks';
+    ExplorerLinks.Parent := Form;
+    ExplorerLinks.SetBounds(60, 264, 60, 22);
+    if KaskadenStart('explorer_links', Farbwert) then
+      ExplorerLinks.Text := IntToStr(Farbwert)
+    else
+      ExplorerLinks.Text := '';
+    with TLabel.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(132, 268, 40, 16);
+      Caption := 'Oben';
+    end;
+    ExplorerOben := TEdit.Create(Form);
+    ExplorerOben.Name := 'EditExplorerOben';
+    ExplorerOben.Parent := Form;
+    ExplorerOben.SetBounds(176, 264, 60, 22);
+    if KaskadenStart('explorer_oben', Farbwert) then
+      ExplorerOben.Text := IntToStr(Farbwert)
+    else
+      ExplorerOben.Text := '';
     with TButton.Create(Form) do
     begin
       Parent := Form;
-      SetBounds(16, 280, 110, 26);
+      SetBounds(248, 262, 196, 26);
+      Caption := 'Aktuelle Position übernehmen';
+      OnClick := @Form.ExplorerLage;
+    end;
+    with TButton.Create(Form) do
+    begin
+      Parent := Form;
+      SetBounds(16, 340, 110, 26);
       Caption := 'abbrechen';
       Cancel := True;
       ModalResult := mrCancel;
@@ -611,7 +674,7 @@ begin
     begin
       Parent := Form;
       Name := 'ButtonSpeichern';
-      SetBounds(260, 280, 130, 26);
+      SetBounds(260, 340, 130, 26);
       Caption := 'speichern (F10)';
       Default := True;
       ModalResult := mrOk;
@@ -639,10 +702,22 @@ begin
       ShowMessage('Start Oben muss leer oder eine Zahl sein.');
       Exit(False);
     end;
+    if (Trim(ExplorerLinks.Text) <> '') and not TryStrToInt(Trim(ExplorerLinks.Text), Farbwert) then
+    begin
+      ShowMessage('Links muss leer oder eine Zahl sein.');
+      Exit(False);
+    end;
+    if (Trim(ExplorerOben.Text) <> '') and not TryStrToInt(Trim(ExplorerOben.Text), Farbwert) then
+    begin
+      ShowMessage('Oben muss leer oder eine Zahl sein.');
+      Exit(False);
+    end;
     PlanlosDB.ParameterSetzen('schritt_links', Trim(Rechts.Text));
     PlanlosDB.ParameterSetzen('schritt_oben', Trim(Unten.Text));
     PlanlosDB.ParameterSetzen('kaskade_links', Trim(StartLinks.Text));
     PlanlosDB.ParameterSetzen('kaskade_oben', Trim(StartOben.Text));
+    PlanlosDB.ParameterSetzen('explorer_links', Trim(ExplorerLinks.Text));
+    PlanlosDB.ParameterSetzen('explorer_oben', Trim(ExplorerOben.Text));
     ElementWertSetzen(QAllgemein, BelegartHaupt, AktuellerBenutzer, 'hintergrund',
       BildSpeichern(Bild.Text));
     if Art.Text = 'einpassen' then

@@ -149,17 +149,6 @@ object ArtikelFenster: TArtikelFenster
     WantReturns = True
     WordWrap = True
   end
-  object PanelKi: TPanel
-    Left = 4
-    Height = 18
-    Top = 160
-    Width = 370
-    BevelOuter = bvNone
-    Caption = 'KI'
-    Color = clBtnFace
-    ParentBackground = False
-    TabOrder = 20
-  end
   object LabelGewicht: TLabel
     Left = 386
     Height = 13
