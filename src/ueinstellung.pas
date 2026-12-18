@@ -230,7 +230,8 @@ begin
     QArtikelgruppeHaupt, QArtikelgruppeArtikel:
       Result := 'SELECT id, bezeichnung FROM artikelgruppe ORDER BY bezeichnung, id';
     QEinheitHaupt, QEinheitArtikel, QEinheitGruppe, QEinheitStueck:
-      Result := 'SELECT id, bezeichnung FROM einheit ORDER BY bezeichnung, id';
+      Result := 'SELECT id, bezeichnung FROM nachschlage WHERE art = ''einheit'' ' +
+        'ORDER BY bezeichnung, id';
     QKategorieHaupt:
       Result := 'SELECT id, bezeichnung FROM adresskategorie ORDER BY bezeichnung, id';
     QGruppierungHaupt, QGruppierungProjekt, QGruppierungBeleg:
@@ -264,8 +265,8 @@ begin
   Ist := LowerCase(Sql);
   if (Soll = '') or (Trim(Sql) = '') then
     Exit(True);
-  if Pos('from einheit', Soll) > 0 then
-    Result := (Pos('from einheit', Ist) > 0) or (Pos('from nachschlage', Ist) > 0)
+  if (Pos('from nachschlage', Soll) > 0) and (Pos('einheit', Soll) > 0) then
+    Result := (Pos('from nachschlage', Ist) > 0) and (Pos('einheit', Ist) > 0)
   else if Pos('from adresse', Soll) > 0 then
     Result := Pos('from adresse', Ist) > 0
   else if Pos('from artikelgruppe', Soll) > 0 then
