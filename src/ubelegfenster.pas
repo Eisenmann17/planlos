@@ -1249,6 +1249,10 @@ begin
   LabelAdresse.Alignment := taRightJustify;
   LabelAdresse.Width := 112;
   LabelAdresse.Left := EditAdresse.Left - LabelAdresse.Width - 8;
+  LabelGruppe.AutoSize := False;
+  LabelGruppe.Alignment := taRightJustify;
+  LabelGruppe.Width := 112;
+  LabelGruppe.Left := EditGruppe.Left - LabelGruppe.Width - 8;
   LabelBezeichnungTitel.Visible := InternAuf and FArt.ZeigeBezeichnung;
   EditBezeichnung.Visible := InternAuf and FArt.ZeigeBezeichnung;
   LabelGruppe.Visible := InternAuf and FArt.ZeigeGruppierung;
@@ -2073,7 +2077,7 @@ procedure TBelegfenster.ZelleZeichnen(Sender: TObject; aCol, aRow: Integer;
 var
   Bereich: TRect;
   Anzeige: string;
-  Index: Integer;
+  Index, Spalte: Integer;
   Stil: TTextStyle;
 
   procedure Senkrecht;
@@ -2132,11 +2136,14 @@ begin
   else
     GridPos.Canvas.Brush.Color := clWindow;
   GridPos.Canvas.FillRect(aRect);
-  if aCol <> CGruppe then
-  begin
-    Senkrecht;
-    Exit;
-  end;
+  { Der Text läuft über mehrere Spalten. Gezeichnet wird er in der letzten
+    sichtbaren Spalte, sonst übermalen die folgenden Zellen den Text. }
+  for Spalte := aCol + 1 to CSatz do
+    if GridPos.ColWidths[Spalte] > 0 then
+    begin
+      Senkrecht;
+      Exit;
+    end;
   Index := PositionsIndex(aRow);
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
@@ -2145,12 +2152,16 @@ begin
     Anzeige := 'optional';
   if Anzeige = '' then
     Exit;
-  Bereich.Left := aRect.Left + 4;
+  Bereich.Left := aRect.Left;
+  for Spalte := aCol - 1 downto CGruppe do
+    Dec(Bereich.Left, GridPos.ColWidths[Spalte] + GridPos.GridLineWidth);
+  Bereich.Left := Bereich.Left + 4;
   Bereich.Top := aRect.Top + 2;
-  Bereich.Right := GridPos.CellRect(CSatz, aRow).Right - 2;
   Bereich.Bottom := aRect.Bottom - 1;
+  Bereich.Right := aRect.Right - 2;
   if Bereich.Right <= Bereich.Left then
     Exit;
+  SelectClipRgn(GridPos.Canvas.Handle, 0);
   if FZeilen[Index].Optional then
     GridPos.Canvas.Font.Style := [fsItalic];
   if (gdSelected in aState) and GridPos.Focused then

@@ -404,6 +404,8 @@ begin
     with TEdit.Create(Form) do
     begin
       Name := 'EditKi';
+      if Text = Name then
+        Text := '';
       Parent := Form;
       TextHint := 'KI-Eingabe ...';
       Hint := 'Einstellungen: ' + QuelleName(Satz.QuelleId);

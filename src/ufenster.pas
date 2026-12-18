@@ -599,6 +599,9 @@ begin
   end;
   Merk.Herkunft := Herkunft;
   Merk.Feld := Feld;
+  { Der Komponentenname darf nicht als Suchtext stehen bleiben. }
+  if (Feld <> nil) and (Feld.Text = 'EditKi') then
+    Feld.Text := '';
 end;
 
 procedure TFensterHaken.MikrofonKlick(Sender: TObject);
@@ -698,7 +701,10 @@ begin
   if Feld = nil then
   begin
     Feld := TEdit.Create(Formular);
+    { Der Name würde sonst als Anfangstext im Feld stehen. }
     Feld.Name := 'EditKi';
+    if Feld.Text = Feld.Name then
+      Feld.Text := '';
     Feld.Parent := Zeile;
     Feld.Align := alClient;
     Feld.TextHint := 'KI-Eingabe ...';

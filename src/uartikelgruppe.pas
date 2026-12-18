@@ -134,6 +134,8 @@ procedure TGruppenFenster.FormZeigen(Sender: TObject);
 var
   Gruppe: TArtikelGruppe;
 begin
+  FensterMerken(Self, 'artikelgruppe', '');
+  FensterStaffeln(Self);
   KnopfleistenQuelle(Self, QArtikelgruppeMaske, BelegartHaupt);
   if FId = 0 then
   begin

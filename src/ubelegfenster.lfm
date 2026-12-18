@@ -259,10 +259,12 @@ object Belegfenster: TBelegfenster
       TabOrder = 2
     end
     object LabelGruppe: TLabel
-      Left = 370
-      Height = 13
-      Top = 46
-      Width = 75
+      Left = 340
+      Height = 16
+      Top = 44
+      Width = 112
+      Alignment = taRightJustify
+      AutoSize = False
       Caption = 'Gruppierung >'
       OnClick = GruppeSuchen
     end
