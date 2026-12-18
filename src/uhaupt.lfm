@@ -652,7 +652,7 @@ object Hauptfenster: THauptfenster
         OnClick = MenuePostfach
         TabOrder = 2
       end
-      object ButtonKi: TButton
+      object ButtonKiZugang: TButton
         Left = 16
         Height = 25
         Top = 230

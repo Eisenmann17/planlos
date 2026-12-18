@@ -187,6 +187,8 @@ function BelegTasten(const Kuerzel, Kontext: string): TBelegTasten;
 function AdressKurzname(Id: Int64): string;
 function PositionText(const Position: TBelegPosition): string;
 function PositionLeer(const Position: TBelegPosition): Boolean;
+{ Wahr, wenn jede gefüllte optionale Position schon hinter den übrigen steht. }
+function OptionaleStehenUnten(const Liste: TPosListe): Boolean;
 procedure PositionenAufraeumen(var Liste: TPosListe);
 function BelegSpeichern(var Kopf: TBelegKopf; const Positionen: array of TBelegPosition;
   out Fehler: string): Int64;
@@ -1020,6 +1022,21 @@ begin
   Result := (PositionText(Position) = '') and (Trim(Position.Gruppe) = '') and
     (Position.ArtikelId = 0) and (Position.EkCent = 0) and
     (Position.EinzelpreisCent = 0);
+end;
+
+function OptionaleStehenUnten(const Liste: TPosListe): Boolean;
+var
+  i, LetztePflicht: Integer;
+begin
+  LetztePflicht := -1;
+  for i := 0 to High(Liste) do
+    if (not Liste[i].Optional or PositionLeer(Liste[i])) and
+       not PositionLeer(Liste[i]) then
+      LetztePflicht := i;
+  Result := True;
+  for i := 0 to LetztePflicht do
+    if Liste[i].Optional and not PositionLeer(Liste[i]) then
+      Exit(False);
 end;
 
 procedure PositionenAufraeumen(var Liste: TPosListe);

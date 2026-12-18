@@ -85,7 +85,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, udatenbank, ufenster, ufensterdaten, ueinstellung;
+  usuche, udatenbank, ufenster, ufensterdaten, ueinstellung, uki;
 
 function ArtikelBearbeiten(Id: Int64): Int64;
 var
@@ -289,18 +289,21 @@ begin
   end;
   if Ziel = EditGruppe then
   begin
-    if ListenWahl('artikelgruppe', False, Id, QArtikelgruppeArtikel, BelegartHaupt) and
+    if ListenWahl('artikelgruppe', False, Id, QArtikelgruppeArtikel, BelegartHaupt,
+      KiAuswahlWeg('Artikel', 'Artikelgruppe', 'Artikelgruppe aussuchen')) and
        GruppeLaden(Id, Gruppe) then
       GruppeAnwenden(Gruppe, FNeu);
   end
   else if (Ziel = EditEinheitMenge) or (Ziel = EditEinheitEk) then
   begin
-    if ListenWahl('einheit', False, Id, QEinheitArtikel, BelegartHaupt) then
+    if ListenWahl('einheit', False, Id, QEinheitArtikel, BelegartHaupt,
+      KiAuswahlWeg('Artikel', 'Einheit', 'Einheit aussuchen')) then
       TEdit(Ziel).Text := StammBezeichnung('einheit', Id);
   end
   else if Ziel = EditLieferant then
   begin
-    if ListenWahl('lieferant', False, Id, QLieferantArtikel, BelegartHaupt) then
+    if ListenWahl('lieferant', False, Id, QLieferantArtikel, BelegartHaupt,
+      KiAuswahlWeg('Artikel', 'Lieferant', 'Lieferant aussuchen')) then
       EditLieferant.Text := StammBezeichnung('lieferant', Id);
   end;
 end;

@@ -81,7 +81,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, ueinstellung, ufenster;
+  usuche, ueinstellung, ufenster, uki;
 
 function GruppeBearbeiten(Id: Int64): Int64;
 var
@@ -196,17 +196,20 @@ begin
     SicherFokus(Ziel);
   if Ziel = EditBerechnung then
   begin
-    if ListenWahl('berechnungsart', False, Id, QBerechnungGruppe, BelegartHaupt) then
+    if ListenWahl('berechnungsart', False, Id, QBerechnungGruppe, BelegartHaupt,
+      KiAuswahlWeg('Artikelgruppe', 'Berechnungsart', 'Berechnungsart aussuchen')) then
       EditBerechnung.Text := StammBezeichnung('berechnungsart', Id);
   end
   else if (Ziel = EditVMenge) or (Ziel = EditVEinheitEk) then
   begin
-    if ListenWahl('einheit', False, Id, QEinheitGruppe, BelegartHaupt) then
+    if ListenWahl('einheit', False, Id, QEinheitGruppe, BelegartHaupt,
+      KiAuswahlWeg('Artikelgruppe', 'Einheit', 'Einheit aussuchen')) then
       TEdit(Ziel).Text := StammBezeichnung('einheit', Id);
   end
   else if Ziel = EditVLieferant then
   begin
-    if ListenWahl('lieferant', False, Id, QLieferantGruppe, BelegartHaupt) then
+    if ListenWahl('lieferant', False, Id, QLieferantGruppe, BelegartHaupt,
+      KiAuswahlWeg('Artikelgruppe', 'Lieferant', 'Lieferant aussuchen')) then
       EditVLieferant.Text := StammBezeichnung('lieferant', Id);
   end;
 end;

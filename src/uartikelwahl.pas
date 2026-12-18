@@ -15,7 +15,8 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, Grids, ExtCtrls, Graphics,
   LCLType, Dialogs;
 
-function ArtikelWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
+function ArtikelWaehlen(out Id: Int64; const Kontext: string = '';
+  const KiWeg: string = ''): Boolean;
 function ArtikelwahlEinstellen(Formular: TCustomForm): Boolean;
 procedure ArtikelwahlNeu(Formular: TCustomForm);
 
@@ -25,7 +26,7 @@ implementation
 
 uses
   udatenbank, ufenster, ufensterdaten, uartikel, uartikelfenster, uartikelgruppe,
-  usuche, ubenutzer, ueinstellung, ueinstellfenster;
+  usuche, ubenutzer, ueinstellung, ueinstellfenster, uki;
 
 type
   TArtikelWahl = class(TForm)
@@ -75,6 +76,7 @@ type
     FArtikel: array of Int64;
     FId: Int64;
     FKontext: string;
+    FKiWeg: string;
     FFuellen: Boolean;
     FAnteil: Double;
     FTeilen: Boolean;
@@ -91,7 +93,8 @@ type
     function ArtikelErlaubt(const Aktion: string): Boolean;
   end;
 
-function ArtikelWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
+function ArtikelWaehlen(out Id: Int64; const Kontext: string = '';
+  const KiWeg: string = ''): Boolean;
 var
   Fenster: TArtikelWahl;
 begin
@@ -99,6 +102,7 @@ begin
   Fenster := TArtikelWahl.Create(Application);
   try
     Fenster.FKontext := Kontext;
+    Fenster.FKiWeg := KiWeg;
     Fenster.FAnteil := 0.5;
     FensterMerken(Fenster, 'artikelwahl', Kontext);
     if Fenster.ShowModal = mrOk then
@@ -417,7 +421,10 @@ begin
   GruppenLaden;
   ArtikelLaden;
   ArtikelLeiste(nil);
-  KiHerkunftSetzen(Self, EditFilter, 'Artikel');
+  if Trim(FKiWeg) <> '' then
+    KiHerkunftSetzen(Self, EditFilter, FKiWeg)
+  else
+    KiHerkunftSetzen(Self, EditFilter, 'Artikel');
   KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
   FokusSetzen;
   KnopfleistenQuelle(Self, QArtikelAussuchen, BelegartOderHaupt(FKontext));
@@ -608,7 +615,8 @@ var
 begin
   if not ButtonGruppen.Visible then
     Exit;
-  ListenWahl('artikelgruppe', True, Id, QArtikelgruppeHaupt, BelegartHaupt);
+  ListenWahl('artikelgruppe', True, Id, QArtikelgruppeHaupt, BelegartHaupt,
+    KiAuswahlWeg('Artikel aussuchen', 'Gruppe', 'Artikelgruppe aussuchen'));
   GruppenLaden;
   ArtikelLaden;
 end;

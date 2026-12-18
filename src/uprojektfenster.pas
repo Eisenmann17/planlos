@@ -58,7 +58,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, uartikel, ueinstellung, ufenster;
+  usuche, uartikel, ueinstellung, ufenster, uki;
 
 function ProjektBearbeiten(Id: Int64): Int64;
 var
@@ -129,7 +129,8 @@ begin
     SicherFokus(Ziel);
   if Ziel = EditKunde then
   begin
-    if ListenWahl('kunde', False, Id, QKundeProjekt, BelegartHaupt) then
+    if ListenWahl('kunde', False, Id, QKundeProjekt, BelegartHaupt,
+      KiAuswahlWeg('Projekt', 'Kunde', 'Kunde aussuchen')) then
     begin
       FKundeId := Id;
       EditKunde.Text := StammBezeichnung('lieferant', Id);
@@ -137,12 +138,14 @@ begin
   end
   else if Ziel = EditGruppe then
   begin
-    if ListenWahl('gruppierung', True, Id, QGruppierungProjekt, BelegartHaupt) then
+    if ListenWahl('gruppierung', True, Id, QGruppierungProjekt, BelegartHaupt,
+      KiAuswahlWeg('Projekt', 'Gruppierung', 'Gruppierung aussuchen')) then
       EditGruppe.Text := StammBezeichnung('gruppierung', Id);
   end
   else if Ziel = EditBearbeiter then
   begin
-    if ListenWahl('mitarbeiter', False, Id, QMitarbeiterProjekt, BelegartHaupt) then
+    if ListenWahl('mitarbeiter', False, Id, QMitarbeiterProjekt, BelegartHaupt,
+      KiAuswahlWeg('Projekt', 'Bearbeiter', 'Mitarbeiter aussuchen')) then
     begin
       FBearbeiterId := Id;
       EditBearbeiter.Text := StammBezeichnung('lieferant', Id);
