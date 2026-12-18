@@ -14,7 +14,7 @@ uses
   Classes, SysUtils,
   udatenbank, umaske, ubeleg, ubenutzer, uartikel, unachschlage, uprojekt,
   utextbaustein, udruck, umodulart, urechner, udatum,   udrucklayout, utestdaten,
-  ubelegarttausch, upostfach,
+  ubelegarttausch, upostfach, uki,
   ufensterdaten, ugrafik, ustueckliste, ueinstellung, FPImage, FPWritePNG;
 
 var
@@ -92,6 +92,7 @@ var
   DatumJahr, DatumMonat, DatumTag: Word;
   Inhalt: RawByteString;
   FachProbe: TPostfach;
+  KiProbe: TKiZugang;
   DruckKopf: TBelegKopf;
   Viele: array of TBelegPosition;
 
@@ -199,8 +200,26 @@ begin
         Fehlschlag('Die Installationskennung hat sich geändert.');
       if DB.Ganzzahl('SELECT COUNT(*) FROM modulart') <> 5 then
         Fehlschlag('Das Schema hat Belegarten verdoppelt.');
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 35 then
-        Fehlschlag('Das Schema soll auf Version 35 stehen.');
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 36 then
+        Fehlschlag('Das Schema soll auf Version 36 stehen.');
+      if DB.Ganzzahl(
+        'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''ki_zugang''') <> 1 then
+        Fehlschlag('Der KI-Zugang fehlt in der Datenbank.');
+      if DB.Skalar('SELECT anbieter FROM ki_zugang WHERE id = 1') <> 'simulation' then
+        Fehlschlag('Der KI-Anbieter soll zuerst Simulation sein.');
+      if DB.Skalar('SELECT schluessel FROM ki_zugang WHERE id = 1') <> '' then
+        Fehlschlag('Der KI-Schlüssel soll anfangs leer sein.');
+      if KiMeldung('simulation', 'Beleg', 'Summe prüfen') <>
+        'Simulation: Anweisung „Summe prüfen“ aus Fenster „Beleg“.' then
+        Fehlschlag('Die Simulation nennt Anweisung und Fenster nicht.');
+      if KiMeldung('keiner', 'Beleg', 'Summe prüfen') <>
+        'Kein KI-Anbieter ist eingestellt.' then
+        Fehlschlag('Ohne Anbieter fehlt die kurze Meldung.');
+      if KiMeldung('fremd', 'Hauptfenster', 'Hallo') <>
+        'Kein KI-Anbieter ist eingestellt.' then
+        Fehlschlag('Ein unbekannter Anbieter darf nichts nach außen schicken.');
+      if KiMeldung('simulation', 'Beleg', '   ') <> '' then
+        Fehlschlag('Eine leere Anweisung darf keine Meldung erzeugen.');
       if DB.Ganzzahl(
         'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''postfach''') <> 1 then
         Fehlschlag('Das Postfach fehlt in der Datenbank.');
@@ -1173,10 +1192,17 @@ begin
         '(''stuecklistengruppe'', ''NurLookup'', 0)', nil);
       DB.ParameterSetzen('stueckgruppe_v28', '');
       DB.Ausfuehren('UPDATE schema_info SET version = 14 WHERE id = 1', nil);
+      DB.Ausfuehren(
+        'UPDATE ki_zugang SET anbieter = ''keiner'', schluessel = ''KI-BLEIBT-36'', ' +
+        'adresse = ''https://lokal.example'', modell = ''spaeter'' WHERE id = 1', nil);
       DB.ParameterSetzen('migrationsprobe', 'bleibt');
       DB.SchemaSicherstellen;
-      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 35 then
+      if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 36 then
         Fehlschlag('Die Migration hat die Schemaversion nicht erhöht.');
+      if DB.Skalar('SELECT anbieter FROM ki_zugang WHERE id = 1') <> 'keiner' then
+        Fehlschlag('Die Migration hat den KI-Anbieter überschrieben.');
+      if DB.Skalar('SELECT schluessel FROM ki_zugang WHERE id = 1') <> 'KI-BLEIBT-36' then
+        Fehlschlag('Die Migration hat den KI-Schlüssel verändert.');
       if DB.ParameterLesen('migrationsprobe', '') <> 'bleibt' then
         Fehlschlag('Die Migration hat vorhandene Daten gelöscht.');
       if DB.Ganzzahl(
@@ -1284,6 +1310,12 @@ begin
     FachProbe.Passwort := 'POSTFACH-GEHEIM-99';
     if not PostfachSpeichern(FachProbe, FolgeFehler) then
       Fehlschlag(FolgeFehler);
+    KiProbe.Anbieter := 'simulation';
+    KiProbe.Adresse := 'https://ki-geheim.example';
+    KiProbe.Modell := 'modell-geheim';
+    KiProbe.Schluessel := 'KI-GEHEIM-42';
+    if not KiZugangSpeichern(KiProbe, FolgeFehler) then
+      Fehlschlag(FolgeFehler);
     Name := GetTempDir + 'planlos-belegart-export.json';
     if not BelegartExportieren(DB.Ganzzahl('SELECT id FROM modulart WHERE kuerzel = ''angebot'''),
       Name, FolgeFehler) then
@@ -1323,6 +1355,11 @@ begin
     if (Pos('POSTFACH-GEHEIM-99', string(Inhalt)) > 0) or
        (Pos('PLANLOS-USER-99', string(Inhalt)) > 0) then
       Fehlschlag('Der Export enthält Postfach-Zugangsdaten.');
+    if (Pos('KI-GEHEIM-42', string(Inhalt)) > 0) or
+       (Pos('ki-geheim.example', string(Inhalt)) > 0) or
+       (Pos('modell-geheim', string(Inhalt)) > 0) or
+       (Pos('KI-BLEIBT-36', string(Inhalt)) > 0) then
+      Fehlschlag('Der Export enthält den KI-Zugang.');
     Name := GetTempDir + 'planlos-uebernahme.planlos-belegart';
     with TStringList.Create do
     try

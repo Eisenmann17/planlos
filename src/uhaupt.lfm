@@ -620,15 +620,15 @@ object Hauptfenster: THauptfenster
       ClientWidth = 1298
       object LabelEinstellung: TLabel
         Left = 16
-        Height = 78
+        Height = 96
         Top = 24
-        Width = 420
-        Caption = 'Die Listen stehen als Knöpfe unter diesem Text.'#13'Belegart steuert Fenster, Felder und erlaubte Funktionen.'#13'Fenstereinstellungen steht direkt darunter.'#13'Postfach (nur Admin) gilt für den E-Mail-Versand.'
+        Width = 720
+        Caption = 'Die Listen stehen als Knöpfe unter diesem Text.'#13'Belegart steuert Fenster, Felder und erlaubte Funktionen.'#13'Fenstereinstellungen steht direkt darunter.'#13'Postfach (nur Admin) gilt für den E-Mail-Versand.'#13'KI-Zugang (nur Admin) wählt den Anbieter. Der Schlüssel bleibt auf diesem PC.'
       end
       object ButtonBelegart: TButton
         Left = 16
         Height = 25
-        Top = 110
+        Top = 128
         Width = 160
         Caption = 'Belegart'
         OnClick = MenueBelegart
@@ -637,7 +637,7 @@ object Hauptfenster: THauptfenster
       object ButtonFensterliste: TButton
         Left = 16
         Height = 25
-        Top = 144
+        Top = 162
         Width = 160
         Caption = 'Fenstereinstellungen'
         OnClick = MenueFensterliste
@@ -646,11 +646,20 @@ object Hauptfenster: THauptfenster
       object ButtonPostfach: TButton
         Left = 16
         Height = 25
-        Top = 178
+        Top = 196
         Width = 160
         Caption = 'Postfach'
         OnClick = MenuePostfach
         TabOrder = 2
+      end
+      object ButtonKi: TButton
+        Left = 16
+        Height = 25
+        Top = 230
+        Width = 160
+        Caption = 'KI-Zugang'
+        OnClick = MenueKi
+        TabOrder = 3
       end
     end
     object TabHilfe: TTabSheet
@@ -903,6 +912,10 @@ object Hauptfenster: THauptfenster
       object MenuFensterliste: TMenuItem
         Caption = '&Fenstereinstellungen'
         OnClick = MenueFensterliste
+      end
+      object MenuKi: TMenuItem
+        Caption = '&KI-Zugang'
+        OnClick = MenueKi
       end
     end
     object MenuHilfe: TMenuItem

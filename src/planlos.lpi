@@ -310,6 +310,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ueingang"/>
       </Unit54>
+      <Unit55>
+        <Filename Value="uki.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uki"/>
+      </Unit55>
+      <Unit56>
+        <Filename Value="ukifenster.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ukifenster"/>
+      </Unit56>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

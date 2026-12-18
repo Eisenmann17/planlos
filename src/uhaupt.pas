@@ -79,6 +79,7 @@ type
     ButtonRollen: TButton;
     ButtonBelegart: TButton;
     ButtonPostfach: TButton;
+    ButtonKi: TButton;
     ButtonAbholen: TButton;
     ButtonEinlesen: TButton;
     ButtonFensterliste: TButton;
@@ -128,6 +129,7 @@ type
     MenuEinstellungen: TMenuItem;
     MenuBelegart: TMenuItem;
     MenuFensterliste: TMenuItem;
+    MenuKi: TMenuItem;
     MenuHilfe: TMenuItem;
     MenuHilfeText: TMenuItem;
     MenuDatenbank: TMenuItem;
@@ -159,6 +161,7 @@ type
     procedure MenueGrafik(Sender: TObject);
     procedure MenueFirma(Sender: TObject);
     procedure MenuePostfach(Sender: TObject);
+    procedure MenueKi(Sender: TObject);
     procedure PostfachAbholenKlick(Sender: TObject);
     procedure EingangEinlesenKlick(Sender: TObject);
     procedure EingangKnoepfe;
@@ -247,7 +250,7 @@ implementation
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
-  urollenfenster, upostfachfenster, ueingang;
+  urollenfenster, upostfachfenster, ukifenster, ueingang;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -976,7 +979,7 @@ begin
     LineEnding +
     'Explorer: Belegart wählen, filtern, mit Neu anlegen oder mit Doppelklick öffnen.' +
     LineEnding +
-    'Einstellungen: Belegart, darunter Fenstereinstellungen.' + LineEnding +
+    'Einstellungen: Belegart, Fenstereinstellungen, Postfach und KI-Zugang.' + LineEnding +
     'Stammdaten: Kunde, Lieferant, Mitarbeiter, Kontakt, Eigene Firma.' + LineEnding +
     'In der Adresse öffnet ein Feld mit > eine Auswahlliste (Klick oder F4).' +
     LineEnding + LineEnding +
@@ -1239,6 +1242,11 @@ begin
   PostfachZeigen;
 end;
 
+procedure THauptfenster.MenueKi(Sender: TObject);
+begin
+  KiZugangZeigen;
+end;
+
 function LieferantFragen(const Name, UstId: string; var AdresseId: Int64): TLieferantEntscheidung;
 var
   Text: string;
@@ -1439,6 +1447,8 @@ begin
   ButtonFirma.Enabled := DarfRollenPflegen;
   if ButtonPostfach <> nil then
     ButtonPostfach.Enabled := DarfRollenPflegen;
+  if ButtonKi <> nil then
+    ButtonKi.Enabled := DarfRollenPflegen;
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;
