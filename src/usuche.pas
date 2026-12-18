@@ -521,6 +521,8 @@ begin
       Herkunft := FKuerzel;
   end;
   KiHerkunftSetzen(Self, FFilter, Herkunft);
+  if KaskadeAktiv and not FGroesseFest and (FKuerzel = 'artikelgruppe') then
+    FensterStaffeln(Self);
   Application.QueueAsyncCall(@NachZeigen, 0);
   if not FNeueEinstellung then
     Exit;

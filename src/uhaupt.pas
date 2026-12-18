@@ -421,6 +421,8 @@ begin
     Leiste.Caption := '';
     Eingabe := TEdit.Create(Self);
     Eingabe.Name := 'EditKi';
+    if Eingabe.Text = Eingabe.Name then
+      Eingabe.Text := '';
     Eingabe.Parent := Leiste;
     Eingabe.Align := alClient;
     Eingabe.BorderSpacing.Left := 8;
