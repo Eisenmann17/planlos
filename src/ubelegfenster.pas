@@ -2155,7 +2155,7 @@ begin
   Bereich.Left := aRect.Left;
   for Spalte := aCol - 1 downto CGruppe do
     Dec(Bereich.Left, GridPos.ColWidths[Spalte] + GridPos.GridLineWidth);
-  Bereich.Left := Bereich.Left + 4;
+  Bereich.Left := Bereich.Left + 18;
   Bereich.Top := aRect.Top + 2;
   Bereich.Bottom := aRect.Bottom - 1;
   Bereich.Right := aRect.Right - 2;
