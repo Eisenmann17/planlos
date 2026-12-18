@@ -87,6 +87,7 @@ var
   Stueck, StueckGelesen: TStueckliste;
   GruppeProbe, GruppeDoppelt: TStueckGruppe;
   ProbePos: array[0..1] of TBelegPosition;
+  OptProbe: TPosListe;
   LayoutHinweis: string;
   SeitenZahl, iPos: Integer;
   DatumJahr, DatumMonat, DatumTag: Word;
@@ -220,6 +221,25 @@ begin
         Fehlschlag('Ein unbekannter Anbieter darf nichts nach außen schicken.');
       if KiMeldung('simulation', 'Beleg', '   ') <> '' then
         Fehlschlag('Eine leere Anweisung darf keine Meldung erzeugen.');
+      if KiAuswahlWeg('Angebot', 'Projekt', 'Projekt aussuchen') <>
+        'Angebot > Feld Projekt > Projekt aussuchen' then
+        Fehlschlag('Der Weg zur Projektliste stimmt nicht.');
+      SetLength(OptProbe, 2);
+      OptProbe[0] := Default(TBelegPosition);
+      OptProbe[0].ArtikelName := 'Pflicht';
+      OptProbe[1] := Default(TBelegPosition);
+      OptProbe[1].ArtikelName := 'Wahl';
+      OptProbe[1].Optional := True;
+      if not OptionaleStehenUnten(OptProbe) then
+        Fehlschlag('Eine optionale Position ganz unten soll nicht nach unten gefragt werden.');
+      OptProbe[0].Optional := True;
+      OptProbe[1].Optional := False;
+      if OptionaleStehenUnten(OptProbe) then
+        Fehlschlag('Eine optionale Position über einer Pflichtposition soll nach unten gefragt werden.');
+      OptProbe[0].Optional := True;
+      OptProbe[1].Optional := True;
+      if not OptionaleStehenUnten(OptProbe) then
+        Fehlschlag('Wenn alle Positionen optional sind, stehen sie schon unten.');
       if DB.Ganzzahl(
         'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''postfach''') <> 1 then
         Fehlschlag('Das Postfach fehlt in der Datenbank.');

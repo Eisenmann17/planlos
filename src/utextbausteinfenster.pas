@@ -47,14 +47,15 @@ type
   end;
 
 function TextbausteinBearbeiten(Id: Int64; const Textart: string = ''): Int64;
-function TextbausteinWaehlen(const Textart: string; out Id: Int64): Boolean;
+function TextbausteinWaehlen(const Textart: string; out Id: Int64;
+  const KiWeg: string = ''): Boolean;
 
 implementation
 
 {$R *.lfm}
 
 uses
-  usuche, ubenutzer, ueinstellung, ufenster;
+  usuche, ubenutzer, ueinstellung, ufenster, uki;
 
 function TextbausteinBearbeiten(Id: Int64; const Textart: string = ''): Int64;
 var
@@ -73,10 +74,11 @@ begin
   end;
 end;
 
-function TextbausteinWaehlen(const Textart: string; out Id: Int64): Boolean;
+function TextbausteinWaehlen(const Textart: string; out Id: Int64;
+  const KiWeg: string = ''): Boolean;
 begin
   Result := ListenWahlMit('textbaustein', Textart, False, Id, QTextbausteinBeleg,
-    BelegartHaupt);
+    BelegartHaupt, KiWeg);
 end;
 
 procedure TTextbausteinFenster.FormZeigen(Sender: TObject);
@@ -131,12 +133,14 @@ begin
     SicherFokus(Ziel);
   if Ziel = EditModulart then
   begin
-    if ListenWahl('modulart', False, Id, QBelegartText, BelegartHaupt) then
+    if ListenWahl('modulart', False, Id, QBelegartText, BelegartHaupt,
+      KiAuswahlWeg('Textbaustein', 'Belegart', 'Belegart aussuchen')) then
       EditModulart.Text := ListenName('modulart', Id);
   end
   else if Ziel = EditBenutzer then
   begin
-    if ListenWahl('benutzer', False, Id, QBenutzerText, BelegartHaupt) then
+    if ListenWahl('benutzer', False, Id, QBenutzerText, BelegartHaupt,
+      KiAuswahlWeg('Textbaustein', 'Benutzer', 'Benutzer aussuchen')) then
       EditBenutzer.Text := ListenName('benutzer', Id);
   end;
 end;

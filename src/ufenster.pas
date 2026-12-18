@@ -255,6 +255,9 @@ begin
   if (Formular = nil) or MitteOderAnmeldung(Formular) or
      (Formular.ClassName = 'TBelegfenster') then
     Exit;
+  { Ein bewusst gesetztes Meldefenster bleibt am aufrufenden Fenster. }
+  if (Formular.ClassName = 'TPromptDialog') and (Formular.Position = poDesigned) then
+    Exit;
   Merk := MerkSuchen(Formular);
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
@@ -648,14 +651,28 @@ procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);
 var
   Zugang: TKiZugang;
   Text: string;
+  Aufruf: TCustomForm;
+  Links, Oben: Integer;
 begin
   if Trim(PromptText) = '' then
     Exit;
   if not KiZugangLaden(Zugang) then
     Zugang.Anbieter := KiKeiner;
   Text := KiMeldung(Zugang.Anbieter, Herkunft, PromptText);
-  if Text <> '' then
-    ShowMessage(Text);
+  if Text = '' then
+    Exit;
+  Aufruf := Screen.ActiveCustomForm;
+  if Aufruf <> nil then
+  begin
+    Links := Aufruf.Left + KaskadenSchritt('schritt_links', 9);
+    Oben := Aufruf.Top + KaskadenSchritt('schritt_oben', 26);
+  end
+  else
+  begin
+    Links := 24 + KaskadenSchritt('schritt_links', 9);
+    Oben := 24 + KaskadenSchritt('schritt_oben', 26);
+  end;
+  ShowMessagePos(Text, Links, Oben);
 end;
 
 procedure KiEingabeLeiste(Formular: TCustomForm; const Herkunft: string);
@@ -694,6 +711,16 @@ begin
   Feld.Hint := Herkunft;
 end;
 
+function HatEingabezeile(Formular: TCustomForm): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 0 to Formular.ComponentCount - 1 do
+    if (Formular.Components[i] is TEdit) or (Formular.Components[i] is TMemo) then
+      Exit(True);
+end;
+
 procedure KiKnopf(Formular: TCustomForm);
 var
   Knopf: TButton;
@@ -705,7 +732,12 @@ begin
      (Formular.ClassName = 'TRechnerFenster') or
      (Formular.ClassName = 'TDatumFenster') or
      (Formular.ClassName = 'TSichtFenster') or
-     (Formular.ClassName = 'TFensterEinstellung') then
+     (Formular.ClassName = 'TFensterEinstellung') or
+     (Formular.ClassName = 'TPromptDialog') or
+     (Formular.ClassName = 'TQuestionDlg') then
+    Exit;
+  { Kleine Bestätigungen haben keine Eingabezeile. Dort stört das Mikrofon. }
+  if not HatEingabezeile(Formular) then
     Exit;
   for i := 0 to Formular.ComponentCount - 1 do
     if (Formular.Components[i] is TButton) and

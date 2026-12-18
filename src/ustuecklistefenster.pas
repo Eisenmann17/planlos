@@ -81,7 +81,8 @@ type
   end;
 
 procedure StuecklisteStammZeigen;
-function StuecklisteWaehlen(out Id: Int64; const Kontext: string = ''): Boolean;
+function StuecklisteWaehlen(out Id: Int64; const Kontext: string = '';
+  const KiWeg: string = ''): Boolean;
 function StuecklisteBearbeiten(Id: Int64; const Gruppe: string): Int64;
 function StuecklisteZeilenBearbeiten(var Bezeichnung, Einheit, Positionstext: string;
   var Zeilen: TStueckZeilen): Boolean;
@@ -95,7 +96,7 @@ implementation
 
 uses
   ufenster, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster,
-  udatenbank, ueinstellung, ueinstellfenster, ubenutzer;
+  udatenbank, ueinstellung, ueinstellfenster, ubenutzer, uki;
 
 type
   TStueckWahl = class(TForm)
@@ -116,6 +117,7 @@ type
     procedure AbbrechenKlick(Sender: TObject);
   private
     FKontext: string;
+    FKiWeg: string;
     FAuswahl: Boolean;
     FId: Int64;
     FGruppen: array of string;
@@ -149,7 +151,8 @@ type
     property Gewaehlt: Int64 read FId;
   end;
 
-function WahlZeigen(const Kontext: string; Auswahl: Boolean; out Id: Int64): Boolean;
+function WahlZeigen(const Kontext: string; Auswahl: Boolean; out Id: Int64;
+  const KiWeg: string = ''): Boolean;
 var
   Fenster: TStueckWahl;
 begin
@@ -157,6 +160,7 @@ begin
   Fenster := TStueckWahl.CreateNew(Application);
   try
     Fenster.FKontext := Kontext;
+    Fenster.FKiWeg := KiWeg;
     Fenster.FAuswahl := Auswahl;
     Fenster.Erzeugen(nil);
     Fenster.OnShow := @Fenster.Zeigen;
@@ -183,9 +187,10 @@ begin
   WahlZeigen('', False, Id);
 end;
 
-function StuecklisteWaehlen(out Id: Int64; const Kontext: string): Boolean;
+function StuecklisteWaehlen(out Id: Int64; const Kontext: string = '';
+  const KiWeg: string = ''): Boolean;
 begin
-  Result := WahlZeigen(Kontext, True, Id) and (Id > 0);
+  Result := WahlZeigen(Kontext, True, Id, KiWeg) and (Id > 0);
 end;
 
 function StuecklisteBearbeiten(Id: Int64; const Gruppe: string): Int64;
@@ -487,7 +492,8 @@ var
   Id: Int64;
   Artikel: TArtikel;
 begin
-  if not ArtikelWaehlen(Id, 'stueckliste') then
+  if not ArtikelWaehlen(Id, 'stueckliste',
+    KiAuswahlWeg('Stückliste', 'Artikel', 'Artikel aussuchen')) then
     Exit;
   if not ArtikelLaden(Id, Artikel) then
     Exit;
@@ -640,7 +646,8 @@ var
   Id: Int64;
   Einheitsname: string;
 begin
-  Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
+  Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt,
+    KiAuswahlWeg('Stückliste', 'Verkaufseinheit', 'Einheit aussuchen'));
   if Id <= 0 then
     Exit;
   if PlanlosDB = nil then
@@ -669,7 +676,8 @@ begin
     VerkaufseinheitSetzen;
     Exit;
   end;
-  Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt);
+  Id := AdressSucheWaehlen('einheit', QEinheitStueck, BelegartHaupt,
+    KiAuswahlWeg('Stückliste', 'Einheit', 'Einheit aussuchen'));
   if Id <= 0 then
     Exit;
   if PlanlosDB = nil then
@@ -1007,7 +1015,10 @@ begin
   GruppenLaden;
   ListeLaden;
   Groesse(nil);
-  KiHerkunftSetzen(Self, EditFilter, 'Stückliste');
+  if Trim(FKiWeg) <> '' then
+    KiHerkunftSetzen(Self, EditFilter, FKiWeg)
+  else
+    KiHerkunftSetzen(Self, EditFilter, 'Stückliste');
   FokusSetzen;
   KnopfleistenQuelle(Self, QStueckAussuchen, BelegartOderHaupt(FKontext));
   Groesse(nil);
@@ -1246,7 +1257,8 @@ begin
   if GewaehlteGruppe(Gruppenname, Alle) and not Alle then
     StueckgruppeBearbeiten(Gruppenname)
   else
-    ListenWahl('stuecklistengruppe', True, Id, QStueckgruppeStueck, BelegartHaupt);
+    ListenWahl('stuecklistengruppe', True, Id, QStueckgruppeStueck, BelegartHaupt,
+      KiAuswahlWeg('Stückliste aussuchen', 'Gruppe', 'Stücklistengruppe aussuchen'));
   GruppenLaden;
   ListeLaden;
 end;

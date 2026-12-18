@@ -117,7 +117,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer, usuche, ueinstellung, ufenster;
+  ubenutzer, usuche, ueinstellung, ufenster, uki;
 
 function ListeWaehlen(const Titel: string; Anzeige: TStrings; out Index: Integer): Boolean;
 var
@@ -436,7 +436,8 @@ var
 begin
   if not EditKategorie.Visible then
     Exit;
-  if not ListenWahl('kategorie', True, Id, QKategorieHaupt, BelegartHaupt) then
+  if not ListenWahl('kategorie', True, Id, QKategorieHaupt, BelegartHaupt,
+    KiAuswahlWeg('Adresse', 'Kategorie', 'Kategorie aussuchen')) then
     Exit;
   Kategorie := Id;
   Kuerzel := MaskenKuerzelZuKategorie(Kategorie);

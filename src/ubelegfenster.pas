@@ -157,6 +157,8 @@ type
     ButtonOriginal: TButton;
     FMindestZeilen: Integer;
     EditPosText: TMemo;
+    FPosTextIndex: Integer;
+    FPosTextRuhig: Boolean;
     LabelUebernahme: TLabel;
     ComboUebernahme: TComboBox;
     FUeberKuerzel: TStringList;
@@ -187,6 +189,8 @@ type
     procedure ZeileSchreiben(Index: Integer);
     procedure ZelleLesen;
     procedure PosTextSichern;
+    procedure PosTextVerwerfen;
+    procedure PosTextEnde(Sender: TObject);
     procedure SummenZeigen;
     procedure Knoepfe;
     procedure Suchen;
@@ -236,9 +240,16 @@ uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
   udatenbank, udialog,
   uprojekt, uartikelwahl,   udruck, ufenster, ufensterdaten, ustuecklistefenster,
-  ueinstellung, ugrafik, umodulart, ueingang;
+  ueinstellung, ugrafik, umodulart, ueingang, uki;
 
 function LetzteVersandZeile(const Notiz: string): string; forward;
+
+function BelegOrt(const Bezeichnung: string): string;
+begin
+  Result := Trim(Bezeichnung);
+  if Result = '' then
+    Result := 'Beleg';
+end;
 
 const
   CPos = 0;
@@ -508,6 +519,8 @@ begin
   EditPosText.WordWrap := True;
   EditPosText.ScrollBars := ssAutoVertical;
   EditPosText.OnKeyDown := @TextfeldTaste;
+  EditPosText.OnExit := @PosTextEnde;
+  FPosTextIndex := -1;
   GridPos.ColWidths[CPos] := 36;
   GridPos.ColWidths[CGruppe] := 90;
   GridPos.ColWidths[CArtikel] := 150;
@@ -629,12 +642,29 @@ begin
   end;
 end;
 
+procedure TBelegfenster.PosTextVerwerfen;
+begin
+  FPosTextRuhig := True;
+  FPosTextIndex := -1;
+  if EditPosText <> nil then
+    EditPosText.Visible := False;
+  FPosTextRuhig := False;
+end;
+
+procedure TBelegfenster.PosTextEnde(Sender: TObject);
+begin
+  if FPosTextRuhig or FFuellen then
+    Exit;
+  TextfeldSpeichern;
+end;
+
 procedure TBelegfenster.StueckUebernehmen(Index: Integer; const Bezeichnung,
   Einheit, Positionstext, Gruppe: string; const Zeilen: TStueckZeilen;
   StuecklisteId: Int64);
 begin
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
+  PosTextVerwerfen;
   FZeilen[Index].StuecklisteId := StuecklisteId;
   FZeilen[Index].Herkunft := 'S';
   if Trim(Positionstext) <> '' then
@@ -676,7 +706,8 @@ begin
     ShowMessage('Dafür fehlt das Recht.');
     Exit;
   end;
-  if not StuecklisteWaehlen(Id, FArt.Kuerzel) then
+  if not StuecklisteWaehlen(Id, FArt.Kuerzel,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Stückliste', 'Stückliste aussuchen')) then
     Exit;
   if not StuecklisteLaden(Id, Liste) then
   begin
@@ -1347,10 +1378,9 @@ var
 begin
   if FArt.Kuerzel <> '' then
     FMindestZeilen := FArt.Textzeilen;
-  if (EditPosText <> nil) and EditPosText.Visible then
+  if not FPosTextRuhig and (EditPosText <> nil) and EditPosText.Visible then
     TextfeldSpeichern;
-  if EditPosText <> nil then
-    EditPosText.Visible := False;
+  PosTextVerwerfen;
   FFuellen := True;
   try
     if Length(FZeilen) = 0 then
@@ -1918,9 +1948,12 @@ var
   Index: Integer;
   Geschrieben: string;
 begin
-  if (EditPosText = nil) or not EditPosText.Visible then
+  if FPosTextRuhig or (EditPosText = nil) or not EditPosText.Visible then
     Exit;
-  Index := PositionsIndex(GridPos.Row);
+  if (FPosTextIndex >= 0) and (FPosTextIndex <= High(FZeilen)) then
+    Index := FPosTextIndex
+  else
+    Index := PositionsIndex(GridPos.Row);
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
   Geschrieben := Trim(EditPosText.Text);
@@ -1952,6 +1985,7 @@ begin
   end;
   EditPosText.SetBounds(Links.Left + 1, Links.Top + 1,
     Rechts.Right - Links.Left - 2, Links.Bottom - Links.Top - 2);
+  FPosTextIndex := Index;
   EditPosText.Text := Zusatztext(FZeilen[Index]);
   EditPosText.Visible := True;
   if EditPosText.CanFocus then
@@ -2573,7 +2607,8 @@ begin
     ShowMessage('Dafür fehlt das Recht.');
     Exit;
   end;
-  if not ArtikelWaehlen(Id, FArt.Kuerzel) then
+  if not ArtikelWaehlen(Id, FArt.Kuerzel,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Artikel', 'Artikel aussuchen')) then
     Exit;
   if not uartikel.ArtikelLaden(Id, Artikel) then
     Exit;
@@ -2581,6 +2616,7 @@ begin
   Index := FZeile;
   if (Index < 0) or (Index > High(FZeilen)) then
     Exit;
+  PosTextVerwerfen;
   FZeilen[Index].ArtikelId := Artikel.Id;
   FZeilen[Index].Herkunft := 'A';
   FZeilen[Index].Gruppe := Artikel.Gruppe;
@@ -2610,7 +2646,8 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('projekt', False, Id, QProjektBeleg, FArt.Kuerzel) then
+  if not ListenWahl('projekt', False, Id, QProjektBeleg, FArt.Kuerzel,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Projekt', 'Projekt aussuchen')) then
     Exit;
   FKopf.ProjektStammId := Id;
   if ProjektLaden(Id, Projekt) then
@@ -2627,7 +2664,8 @@ begin
   Maske := FArt.EmpfaengerMaske;
   if Maske = '' then
     Maske := 'kunde';
-  if not ListenWahl(Maske, False, Id, QEmpfaengerBeleg, FArt.Kuerzel) then
+  if not ListenWahl(Maske, False, Id, QEmpfaengerBeleg, FArt.Kuerzel,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Empfänger', 'Empfänger aussuchen')) then
     Exit;
   FKopf.AdresseId := Id;
   FKopf.AdresseText := AdressBlock(Id);
@@ -2641,7 +2679,8 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('gruppierung', False, Id, QGruppierungBeleg, FArt.Kuerzel) then
+  if not ListenWahl('gruppierung', False, Id, QGruppierungBeleg, FArt.Kuerzel,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Gruppierung', 'Gruppierung aussuchen')) then
     Exit;
   FKopf.Gruppierung := StammBezeichnung('gruppierung', Id);
   EditGruppe.Text := FKopf.Gruppierung;
@@ -2653,7 +2692,8 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('mitarbeiter', False, Id, QBearbeiterBeleg, FArt.Kuerzel) then
+  if not ListenWahl('mitarbeiter', False, Id, QBearbeiterBeleg, FArt.Kuerzel,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Bearbeiter', 'Mitarbeiter aussuchen')) then
     Exit;
   FKopf.BearbeiterId := Id;
   EditBearbeiter.Text := StammBezeichnung('lieferant', Id);
@@ -2665,7 +2705,8 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not TextbausteinWaehlen('Kopftext', Id) then
+  if not TextbausteinWaehlen('Kopftext', Id,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Kopftext', 'Textbaustein aussuchen')) then
     Exit;
   FKopf.KopfBausteinId := Id;
   MemoKopf.Text := TextbausteinInhalt(Id);
@@ -2677,7 +2718,8 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not TextbausteinWaehlen('Fusstext', Id) then
+  if not TextbausteinWaehlen('Fusstext', Id,
+    KiAuswahlWeg(BelegOrt(FArt.Bezeichnung), 'Fusstext', 'Textbaustein aussuchen')) then
     Exit;
   FKopf.FussBausteinId := Id;
   MemoFuss.Text := TextbausteinInhalt(Id);
@@ -2801,6 +2843,8 @@ begin
     end;
   if Length(Offen) = 0 then
     Exit;
+  if OptionaleStehenUnten(FZeilen) then
+    Exit;
   if Length(Offen) = 1 then
     Frage := 'Eine Position ist optional. Soll sie nach unten verschoben werden?'
   else
@@ -2859,7 +2903,7 @@ end;
 procedure TBelegfenster.EditorWaehlen(Sender: TObject; aCol, aRow: Integer;
   var Editor: TWinControl);
 begin
-  if (aCol = COpt) or (aCol = CHerkunft) then
+  if IstTextzeile(aRow) or (aCol = COpt) or (aCol = CHerkunft) then
     Editor := nil;
 end;
 

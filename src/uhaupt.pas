@@ -79,7 +79,7 @@ type
     ButtonRollen: TButton;
     ButtonBelegart: TButton;
     ButtonPostfach: TButton;
-    ButtonKi: TButton;
+    ButtonKiZugang: TButton;
     ButtonAbholen: TButton;
     ButtonEinlesen: TButton;
     ButtonFensterliste: TButton;
@@ -250,7 +250,7 @@ implementation
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
-  urollenfenster, upostfachfenster, ukifenster, ueingang;
+  urollenfenster, upostfachfenster, ukifenster, uki, ueingang;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -436,6 +436,7 @@ begin
   Knopf := TButton(FindComponent('ButtonKi'));
   if Knopf <> nil then
   begin
+    Knopf.Caption := '🎤';
     Knopf.Parent := Leiste;
     Knopf.Align := alRight;
     Knopf.Width := 28;
@@ -637,7 +638,8 @@ begin
   end;
   if SonstigesWahl = 1 then
   begin
-    if not ListenWahl('benutzer', True, Id, QBenutzerText, BelegartHaupt) then
+    if not ListenWahl('benutzer', True, Id, QBenutzerText, BelegartHaupt,
+      KiAuswahlWeg('Hauptfenster', 'Bearbeiter', 'Benutzer aussuchen')) then
     begin
       AlleWieder;
       Exit;
@@ -647,7 +649,8 @@ begin
     ExplorerLaden;
     Exit;
   end;
-  if not ListenWahl('gruppierung', True, Id, QGruppierungHaupt, BelegartHaupt) then
+  if not ListenWahl('gruppierung', True, Id, QGruppierungHaupt, BelegartHaupt,
+    KiAuswahlWeg('Hauptfenster', 'Gruppierung', 'Gruppierung aussuchen')) then
   begin
     AlleWieder;
     Exit;
@@ -670,7 +673,8 @@ begin
     Maske := 'kunde';
     if BelegartLaden(GewaehlteArt, Art) and (Art.EmpfaengerMaske <> '') then
       Maske := Art.EmpfaengerMaske;
-    Id := AdressSucheWaehlen(Maske);
+    Id := AdressSucheWaehlen(Maske, 0, '',
+      KiAuswahlWeg('Hauptfenster', 'Adresse', 'Empfänger aussuchen'));
     if Id > 0 then
     begin
       AdresseId := Id;
@@ -1258,7 +1262,8 @@ begin
     Result := leNeu
   else
   begin
-    AdresseId := AdressSucheWaehlen('lieferant');
+    AdresseId := AdressSucheWaehlen('lieferant', 0, '',
+      KiAuswahlWeg('Eingang', 'Lieferant', 'Lieferant aussuchen'));
     if AdresseId = 0 then
       Result := leAbbrechen
     else
@@ -1447,8 +1452,8 @@ begin
   ButtonFirma.Enabled := DarfRollenPflegen;
   if ButtonPostfach <> nil then
     ButtonPostfach.Enabled := DarfRollenPflegen;
-  if ButtonKi <> nil then
-    ButtonKi.Enabled := DarfRollenPflegen;
+  if ButtonKiZugang <> nil then
+    ButtonKiZugang.Enabled := DarfRollenPflegen;
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;

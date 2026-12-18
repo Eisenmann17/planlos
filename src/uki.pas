@@ -31,6 +31,8 @@ function KiZugangSpeichern(const Zugang: TKiZugang; out Fehler: string): Boolean
 { Leere Anweisung ergibt keinen Text. Nur Simulation nennt Anweisung und Fenster.
   Jeder andere Anbieter bleibt lokal und meldet, dass keiner eingestellt ist. }
 function KiMeldung(const Anbieter, Herkunft, Anweisung: string): string;
+{ Weg einer Auswahlliste, zum Beispiel Angebot > Feld Projekt > Projekt aussuchen. }
+function KiAuswahlWeg(const Ort, Feld, Liste: string): string;
 
 implementation
 
@@ -106,6 +108,23 @@ begin
       Result := True;
   finally
     Parameter.Free;
+  end;
+end;
+
+function KiAuswahlWeg(const Ort, Feld, Liste: string): string;
+begin
+  Result := Trim(Ort);
+  if Trim(Feld) <> '' then
+  begin
+    if Result <> '' then
+      Result := Result + ' > ';
+    Result := Result + 'Feld ' + Trim(Feld);
+  end;
+  if Trim(Liste) <> '' then
+  begin
+    if Result <> '' then
+      Result := Result + ' > ';
+    Result := Result + Trim(Liste);
   end;
 end;
 

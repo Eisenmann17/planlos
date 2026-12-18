@@ -68,6 +68,7 @@ type
     FEinschraenkung: string;
     FQuelle: Integer;
     FBelegart: string;
+    FKiWeg: string;
     FNeueEinstellung: Boolean;
     FNeueId: Int64;
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -121,11 +122,12 @@ type
 procedure AdressSucheZeigen(const Kuerzel: string; NachSchluss: TNotifyEvent = nil;
   Quelle: Integer = 0; const Belegart: string = '');
 function AdressSucheWaehlen(const Kuerzel: string; Quelle: Integer = 0;
-  const Belegart: string = ''): Int64;
+  const Belegart: string = ''; const KiWeg: string = ''): Int64;
 function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64;
-  Quelle: Integer = 0; const Belegart: string = ''): Boolean;
+  Quelle: Integer = 0; const Belegart: string = ''; const KiWeg: string = ''): Boolean;
 function ListenWahlMit(const Kuerzel, Einschraenkung: string; Bearbeiten: Boolean;
-  out Id: Int64; Quelle: Integer = 0; const Belegart: string = ''): Boolean;
+  out Id: Int64; Quelle: Integer = 0; const Belegart: string = '';
+  const KiWeg: string = ''): Boolean;
 function SucheEinstellen(Formular: TCustomForm): Boolean;
 procedure SuchfensterNeu(Formular: TCustomForm);
 
@@ -163,7 +165,7 @@ begin
 end;
 
 function AdressSucheWaehlen(const Kuerzel: string; Quelle: Integer;
-  const Belegart: string): Int64;
+  const Belegart, KiWeg: string): Int64;
 var
   Fenster: TSuchfenster;
   Meldung: string;
@@ -177,6 +179,7 @@ begin
   Fenster := TSuchfenster.Create(Application);
   try
     Fenster.FModal := True;
+    Fenster.FKiWeg := KiWeg;
     if not Fenster.Oeffne(Kuerzel, Quelle, Belegart) then
       Exit;
     if Fenster.ShowModal = mrOk then
@@ -187,7 +190,7 @@ begin
 end;
 
 function ListenWahlMit(const Kuerzel, Einschraenkung: string; Bearbeiten: Boolean;
-  out Id: Int64; Quelle: Integer; const Belegart: string): Boolean;
+  out Id: Int64; Quelle: Integer; const Belegart, KiWeg: string): Boolean;
 var
   Fenster: TSuchfenster;
   Meldung: string;
@@ -202,6 +205,7 @@ begin
   Fenster := TSuchfenster.Create(Application);
   try
     Fenster.FModal := True;
+    Fenster.FKiWeg := KiWeg;
     Fenster.FEinschraenkung := Einschraenkung;
     if not Fenster.Oeffne(Kuerzel, Quelle, Belegart) then
       Exit;
@@ -218,9 +222,9 @@ begin
 end;
 
 function ListenWahl(const Kuerzel: string; Bearbeiten: Boolean; out Id: Int64;
-  Quelle: Integer; const Belegart: string): Boolean;
+  Quelle: Integer; const Belegart, KiWeg: string): Boolean;
 begin
-  Result := ListenWahlMit(Kuerzel, '', Bearbeiten, Id, Quelle, Belegart);
+  Result := ListenWahlMit(Kuerzel, '', Bearbeiten, Id, Quelle, Belegart, KiWeg);
 end;
 
 function SucheEinstellen(Formular: TCustomForm): Boolean;
@@ -500,19 +504,22 @@ procedure TSuchfenster.FormZeigen(Sender: TObject);
 var
   Herkunft: string;
 begin
-  Herkunft := '';
-  if FKuerzel = 'artikel' then
-    Herkunft := 'Artikel'
-  else if FKuerzel = 'stueckliste' then
-    Herkunft := 'Stückliste'
-  else if (FKuerzel = 'mitarbeiter') or (FKuerzel = 'benutzer') then
-    Herkunft := 'Bearbeiter'
-  else if FKuerzel = 'gruppierung' then
-    Herkunft := 'Gruppe'
-  else if FKuerzel = 'kategorie' then
-    Herkunft := 'Kategorie';
+  Herkunft := Trim(FKiWeg);
   if Herkunft = '' then
-    Herkunft := FKuerzel;
+  begin
+    if FKuerzel = 'artikel' then
+      Herkunft := 'Artikel'
+    else if FKuerzel = 'stueckliste' then
+      Herkunft := 'Stückliste'
+    else if (FKuerzel = 'mitarbeiter') or (FKuerzel = 'benutzer') then
+      Herkunft := 'Bearbeiter'
+    else if FKuerzel = 'gruppierung' then
+      Herkunft := 'Gruppe'
+    else if FKuerzel = 'kategorie' then
+      Herkunft := 'Kategorie';
+    if Herkunft = '' then
+      Herkunft := FKuerzel;
+  end;
   KiHerkunftSetzen(Self, FFilter, Herkunft);
   Application.QueueAsyncCall(@NachZeigen, 0);
   if not FNeueEinstellung then
