@@ -38,7 +38,6 @@ type
     SummeAn: Boolean;
     FussAn: Boolean;
     TastenAn: Boolean;
-    Haushalt: Boolean;
     BriefAn: Boolean;
     LogoAn: Boolean;
     Textzeilen: Integer;
@@ -707,7 +706,6 @@ begin
   Art.SummeAn := True;
   Art.FussAn := True;
   Art.TastenAn := True;
-  Art.Haushalt := False;
   Art.LogoAn := False;
   Art.Textzeilen := 3;
   Art.ZeigeProjekt := True;
@@ -746,7 +744,7 @@ begin
       'bereich_fuss, mwst, fenster_links, fenster_oben, fenster_breite, fenster_hoehe, ' +
       'fenster_kaskadiert, pos_spalten, ' +
       'intern_en, fenster_kopf_an, fenster_intern_an, fenster_summe_an, fenster_fuss_an, ' +
-      'fenster_tasten_an, haushalt, ' +
+      'fenster_tasten_an, ' +
       'intern_projekt, intern_adresse, intern_bezeichnung, intern_gruppierung, intern_notiz, ' +
       'kopf_adressfeld, kopf_nr, kopf_datum, kopf_bearbeiter, kopf_zeichen, kopf_zeichen_text, ' +
       'kopftext_an, fusstext_an, mwst_satz, datensatz_suchen, datensatz_speichern, ' +
@@ -786,10 +784,6 @@ begin
       Art.TastenAn := True
     else
       Art.TastenAn := Wahr(Zeile.Values['fenster_tasten_an']);
-    if Zeile.IndexOfName('haushalt') < 0 then
-      Art.Haushalt := False
-    else
-      Art.Haushalt := Wahr(Zeile.Values['haushalt']);
     Art.ZeigeProjekt := Wahr(Zeile.Values['intern_projekt']);
     Art.ZeigeInternAdresse := Wahr(Zeile.Values['intern_adresse']);
     Art.ZeigeBezeichnung := Wahr(Zeile.Values['intern_bezeichnung']);

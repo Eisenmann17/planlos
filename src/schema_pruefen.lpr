@@ -202,9 +202,6 @@ begin
       if DB.Ganzzahl('SELECT version FROM schema_info WHERE id = 1') <> 35 then
         Fehlschlag('Das Schema soll auf Version 35 stehen.');
       if DB.Ganzzahl(
-        'SELECT COALESCE(haushalt, 0) FROM modulart WHERE kuerzel = ''angebot''') <> 0 then
-        Fehlschlag('Das Angebot wurde zum Haushaltbeleg.');
-      if DB.Ganzzahl(
         'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''postfach''') <> 1 then
         Fehlschlag('Das Postfach fehlt in der Datenbank.');
       if DB.Skalar('SELECT mail_betreff FROM modulart WHERE kuerzel = ''rechnung''') <>

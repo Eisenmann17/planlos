@@ -18,7 +18,6 @@ function NachschlageArt(const Kuerzel: string): Boolean;
 function NachschlageBeschriftung(const Kuerzel: string): string;
 procedure NachschlageLesen(const Kuerzel, Suchtext: string; Spalten, Zeilen: TStrings);
 function NachschlageName(Id: Int64): string;
-procedure NachschlageSicher(const Kuerzel, Name: string);
 function NachschlageSpeichern(const Kuerzel: string; Id: Int64; const Name: string;
   out Fehler: string): Int64;
 function NachschlageLoeschen(Id: Int64; out Fehler: string): Boolean;
@@ -37,8 +36,7 @@ end;
 function NachschlageArt(const Kuerzel: string): Boolean;
 begin
   Result := (Kuerzel = 'einheit') or (Kuerzel = 'kategorie') or
-    (Kuerzel = 'gruppierung') or (Kuerzel = 'haushalt_einnahme') or
-    (Kuerzel = 'haushalt_ausgabe');
+    (Kuerzel = 'gruppierung');
 end;
 
 function NachschlageBeschriftung(const Kuerzel: string): string;
@@ -49,8 +47,6 @@ begin
     Result := 'Kategorie:'
   else if Kuerzel = 'gruppierung' then
     Result := 'Gruppierung:'
-  else if (Kuerzel = 'haushalt_einnahme') or (Kuerzel = 'haushalt_ausgabe') then
-    Result := 'Kategorie:'
   else
     Result := 'Name:';
 end;
@@ -63,8 +59,6 @@ begin
     Result := 'Kategorie'
   else if Kuerzel = 'gruppierung' then
     Result := 'Gruppierung'
-  else if (Kuerzel = 'haushalt_einnahme') or (Kuerzel = 'haushalt_ausgabe') then
-    Result := 'Kategorie'
   else
     Result := 'Name';
 end;
@@ -110,28 +104,6 @@ begin
     Parameter.Values['id'] := IntToStr(Id);
     Result := PlanlosDB.SkalarMit(
       'SELECT bezeichnung FROM nachschlage WHERE id = :id', Parameter);
-  finally
-    Parameter.Free;
-  end;
-end;
-
-procedure NachschlageSicher(const Kuerzel, Name: string);
-var
-  Parameter: TStringList;
-begin
-  if not DatenbankBereit or (Trim(Kuerzel) = '') or (Trim(Name) = '') then
-    Exit;
-  Parameter := TStringList.Create;
-  try
-    Parameter.Values['art'] := Kuerzel;
-    Parameter.Values['name'] := Trim(Name);
-    Parameter.Values['art2'] := Kuerzel;
-    Parameter.Values['name2'] := Trim(Name);
-    PlanlosDB.Ausfuehren(
-      'INSERT INTO nachschlage (art, bezeichnung, nur_lesen) ' +
-      'SELECT :art, :name, 0 WHERE NOT EXISTS (' +
-      'SELECT 1 FROM nachschlage WHERE art = :art2 AND bezeichnung = :name2)',
-      Parameter);
   finally
     Parameter.Free;
   end;

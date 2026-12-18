@@ -172,7 +172,6 @@ type
     procedure MenueBestellung(Sender: TObject);
     procedure MenueRechnung(Sender: TObject);
     procedure MenueProjekt(Sender: TObject);
-    procedure HaushaltKlick(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FormShow(Sender: TObject);
     procedure TaktTimer(Sender: TObject);
@@ -248,7 +247,7 @@ implementation
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
-  urollenfenster, upostfachfenster, ueingang, uhaushalt;
+  urollenfenster, upostfachfenster, ueingang;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -1205,14 +1204,6 @@ begin
   BelegsucheZeigen('rechnung');
 end;
 
-procedure THauptfenster.HaushaltKlick(Sender: TObject);
-begin
-  HaushaltZeigen;
-  ModulListe;
-  NeuKnoepfe;
-  ExplorerLaden;
-end;
-
 procedure THauptfenster.MenueProjekt(Sender: TObject);
 begin
   BelegsucheZeigen('projekt');
@@ -1443,7 +1434,6 @@ end;
 procedure THauptfenster.FormShow(Sender: TObject);
 var
   Links, Oben: Integer;
-  Eintrag: TMenuItem;
 begin
   ButtonRollen.Enabled := DarfRollenPflegen;
   ButtonFirma.Enabled := DarfRollenPflegen;
@@ -1454,22 +1444,6 @@ begin
     EditNummer.Tag := 1;
     KiLeiste;
     KiKontextSetzen(Self, 'explorer', GewaehlteArt);
-    if FindComponent('ButtonHaushalt') = nil then
-      with TButton.Create(Self) do
-      begin
-        Name := 'ButtonHaushalt';
-        Parent := TabExplorer;
-        SetBounds(248, 2, 110, 26);
-        Caption := 'Haushalt';
-        OnClick := @HaushaltKlick;
-      end;
-    if MenuBelege.Find('Haushaltsübersicht') = nil then
-    begin
-      Eintrag := TMenuItem.Create(Self);
-      Eintrag.Caption := 'Haushaltsübersicht';
-      Eintrag.OnClick := @HaushaltKlick;
-      MenuBelege.Add(Eintrag);
-    end;
     if KaskadenStart('explorer_links', Links) then
     begin
       Position := poDesigned;
