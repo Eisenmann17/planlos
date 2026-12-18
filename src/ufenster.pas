@@ -28,6 +28,8 @@ procedure KnopfleistenQuelle(Formular: TCustomForm; Quelle: Integer;
 procedure SicherFokus(Control: TWinControl);
 { Eine Zeile für die KI. Enter übergibt Herkunft und Text an VerarbeiteKiPrompt. }
 procedure KiEingabeLeiste(Formular: TCustomForm; const Herkunft: string);
+{ Suchzeile und Mikrofon gehören zusammen. Die Herkunft merkt sich das Fenster. }
+procedure KiHerkunftSetzen(Formular: TCustomForm; Feld: TEdit; const Herkunft: string);
 procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);
 { Nur so gekennzeichnete Panels sind Standard-F-Tastenleisten. }
 const
@@ -566,25 +568,80 @@ begin
   Result := KiGemerk;
 end;
 
+type
+  TKiMerk = class(TComponent)
+  public
+    Herkunft: string;
+    Feld: TEdit;
+  end;
+
+function KiMerkVon(Formular: TCustomForm): TKiMerk;
+begin
+  Result := nil;
+  if (Formular <> nil) and (Formular.FindComponent('KiMerk') is TKiMerk) then
+    Result := TKiMerk(Formular.FindComponent('KiMerk'));
+end;
+
+procedure KiHerkunftSetzen(Formular: TCustomForm; Feld: TEdit; const Herkunft: string);
+var
+  Merk: TKiMerk;
+begin
+  if Formular = nil then
+    Exit;
+  Merk := KiMerkVon(Formular);
+  if Merk = nil then
+  begin
+    Merk := TKiMerk.Create(Formular);
+    Merk.Name := 'KiMerk';
+  end;
+  Merk.Herkunft := Herkunft;
+  Merk.Feld := Feld;
+end;
+
 procedure TFensterHaken.MikrofonKlick(Sender: TObject);
 var
   Formular: TCustomForm;
-  Stand: TKiStand;
+  Merk: TKiMerk;
+  Feld: TEdit;
+  Herkunft, Text: string;
 begin
-  KiGemerk.Formular := '';
-  KiGemerk.Datensatz := '';
   Formular := nil;
   if Sender is TControl then
     Formular := GetParentForm(TControl(Sender));
-  Stand := KiStandSuchen(Formular);
-  if Stand <> nil then
+  if Formular = nil then
+    Exit;
+  Merk := KiMerkVon(Formular);
+  Feld := nil;
+  Herkunft := '';
+  if Merk <> nil then
   begin
-    KiGemerk.Formular := Stand.Art;
-    KiGemerk.Datensatz := Stand.Datensatz;
+    Feld := Merk.Feld;
+    Herkunft := Merk.Herkunft;
+  end;
+  if (Feld = nil) and (Formular.FindComponent('EditKi') is TEdit) then
+    Feld := TEdit(Formular.FindComponent('EditKi'));
+  if (Herkunft = '') and (Feld <> nil) then
+    Herkunft := Feld.Hint;
+  if Herkunft = '' then
+    Herkunft := Formular.Caption;
+  if Feld = nil then
+    Exit;
+  Text := Trim(Feld.Text);
+  if Text <> '' then
+  begin
+    VerarbeiteKiPrompt(Herkunft, Text);
+    if Feld.Name = 'EditKi' then
+    begin
+      Feld.TextHint := 'Erfasst (' + Herkunft + ')';
+      Feld.Text := '';
+    end;
   end
-  else if Formular <> nil then
-    KiGemerk.Formular := Formular.ClassName;
-  ShowMessage('KI kommt später');
+  else
+  begin
+    { Spracherkennung gibt es noch nicht. Kein Dialog, damit nichts blockiert. }
+    Feld.TextHint := 'Hören kommt später';
+    VerarbeiteKiPrompt(Herkunft, '');
+  end;
 end;
 
 procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);

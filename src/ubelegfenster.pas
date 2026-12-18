@@ -108,6 +108,7 @@ type
     procedure AusgabeXRechnung(Sender: TObject);
     procedure ERechnungSpeichern(Art: TRechnungsArt; const Endung: string);
     procedure KopfAusMaske;
+    procedure HaushaltPosition;
     procedure MenuArtikel(Sender: TObject);
     procedure MenuStueckliste(Sender: TObject);
     procedure MenuNeueStueckliste(Sender: TObject);
@@ -149,6 +150,8 @@ type
     FRand: TPanel;
     PanelLeisten: TPanel;
     LabelTasten: TLabel;
+    LabelBetrag: TLabel;
+    EditBetrag: TEdit;
     FMenuF2: TPopupMenu;
     FMenuAusgabe: TPopupMenu;
     FZugferd: TMenuItem;
@@ -236,7 +239,7 @@ uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
   udatenbank, udialog,
   uprojekt, uartikelwahl,   udruck, ufenster, ufensterdaten, ustuecklistefenster,
-  ueinstellung, ugrafik, umodulart, ueingang;
+  ueinstellung, ugrafik, umodulart, ueingang, unachschlage;
 
 function LetzteVersandZeile(const Notiz: string): string; forward;
 
@@ -464,6 +467,16 @@ begin
   LabelTasten.ParentFont := False;
   LabelTasten.Layout := tlCenter;
   LabelTasten.OnClick := @TastenKlappen;
+  LabelBetrag := TLabel.Create(Self);
+  LabelBetrag.Parent := PanelIntern;
+  LabelBetrag.SetBounds(8, 18, 80, 16);
+  LabelBetrag.Caption := 'Betrag';
+  LabelBetrag.Visible := False;
+  EditBetrag := TEdit.Create(Self);
+  EditBetrag.Parent := PanelIntern;
+  EditBetrag.SetBounds(100, 14, 120, 21);
+  EditBetrag.Visible := False;
+  EditBetrag.Text := '';
   PanelLeisten.Height := PanelLeiste.Height + PanelLeiste.BorderSpacing.Top +
     PanelSchieben.Height;
   FRand.Height := PanelUnten.Height + PanelLeisten.Height + LabelTasten.Height;
@@ -1224,6 +1237,23 @@ begin
   EditGruppe.Visible := InternAuf and FArt.ZeigeGruppierung;
   LabelNotiz.Visible := InternAuf and FArt.ZeigeNotiz;
   MemoNotiz.Visible := InternAuf and FArt.ZeigeNotiz;
+  if FArt.Haushalt then
+  begin
+    LabelBezeichnungTitel.Caption := 'Wofür';
+    LabelGruppe.Caption := 'Kategorie >';
+    EditGruppe.ReadOnly := False;
+  end
+  else
+  begin
+    LabelBezeichnungTitel.Caption := 'Bezeichnung';
+    LabelGruppe.Caption := 'Gruppierung >';
+    EditGruppe.ReadOnly := True;
+  end;
+  if LabelBetrag <> nil then
+  begin
+    LabelBetrag.Visible := InternAuf and FArt.Haushalt;
+    EditBetrag.Visible := InternAuf and FArt.Haushalt;
+  end;
   LabelFusstext.Visible := FussAuf and FArt.ZeigeFusstext;
   MemoFuss.Visible := FussAuf and FArt.ZeigeFusstext;
   LabelExtern.Visible := SummeAuf;
@@ -1268,6 +1298,13 @@ begin
       EditAdresse.Text := '';
     EditBezeichnung.Text := FKopf.Bezeichnung;
     EditGruppe.Text := FKopf.Gruppierung;
+    if (EditBetrag <> nil) and FArt.Haushalt then
+    begin
+      if Length(FZeilen) > 0 then
+        EditBetrag.Text := CentAlsText(FZeilen[0].EinzelpreisCent)
+      else
+        EditBetrag.Text := '';
+    end;
     MemoNotiz.Text := FKopf.Notiz;
     if LabelVersand <> nil then
       LabelVersand.Caption := LetzteVersandZeile(MemoNotiz.Text);
@@ -1513,6 +1550,8 @@ begin
   MemoFuss.ReadOnly := not Aendern;
   MemoNotiz.ReadOnly := not Aendern;
   EditBezeichnung.ReadOnly := not Aendern;
+  if EditBetrag <> nil then
+    EditBetrag.ReadOnly := not Aendern;
   EditZeichen.ReadOnly := not Aendern;
   EditDatum.ReadOnly := not Aendern;
   if EditFremdNr <> nil then
@@ -2257,10 +2296,43 @@ begin
   SummenZeigen;
 end;
 
+procedure TBelegfenster.HaushaltPosition;
+var
+  Cent: Int64;
+  Wofuer, Art: string;
+begin
+  if not FArt.Haushalt then
+    Exit;
+  Wofuer := Trim(EditBezeichnung.Text);
+  Cent := 0;
+  if (EditBetrag <> nil) and not CentAusText(Trim(EditBetrag.Text), Cent) then
+    Cent := 0;
+  if (Wofuer = '') and (Cent = 0) and (Trim(EditGruppe.Text) = '') then
+  begin
+    SetLength(FZeilen, 0);
+    Exit;
+  end;
+  SetLength(FZeilen, 1);
+  FZeilen[0] := Default(TBelegPosition);
+  FZeilen[0].PositionNr := 1;
+  FZeilen[0].ArtikelName := Wofuer;
+  FZeilen[0].MengeMilli := 1000;
+  FZeilen[0].EinzelpreisCent := Cent;
+  FZeilen[0].MwstSatz := 0;
+  FZeilen[0].Herkunft := 'F';
+  if FArt.Kuerzel = 'einnahme' then
+    Art := 'haushalt_einnahme'
+  else
+    Art := 'haushalt_ausgabe';
+  NachschlageSicher(Art, Trim(EditGruppe.Text));
+end;
+
 procedure TBelegfenster.KopfAusMaske;
 begin
   FKopf.Modulart := FArt.Kuerzel;
   FKopf.Bezeichnung := Trim(EditBezeichnung.Text);
+  if FArt.Haushalt then
+    FKopf.Gruppierung := Trim(EditGruppe.Text);
   FKopf.Kopftext := MemoKopf.Text;
   FKopf.Fusstext := MemoFuss.Text;
   FKopf.Notiz := MemoNotiz.Text;
@@ -2641,9 +2713,24 @@ var
 begin
   if not ZeileNeu then
     Exit;
-  if not ListenWahl('gruppierung', False, Id, QGruppierungBeleg, FArt.Kuerzel) then
-    Exit;
-  FKopf.Gruppierung := StammBezeichnung('gruppierung', Id);
+  if FArt.Haushalt and (FArt.Kuerzel = 'einnahme') then
+  begin
+    if not ListenWahl('haushalt_einnahme', True, Id, QGruppierungBeleg, FArt.Kuerzel) then
+      Exit;
+    FKopf.Gruppierung := NachschlageName(Id);
+  end
+  else if FArt.Haushalt then
+  begin
+    if not ListenWahl('haushalt_ausgabe', True, Id, QGruppierungBeleg, FArt.Kuerzel) then
+      Exit;
+    FKopf.Gruppierung := NachschlageName(Id);
+  end
+  else
+  begin
+    if not ListenWahl('gruppierung', False, Id, QGruppierungBeleg, FArt.Kuerzel) then
+      Exit;
+    FKopf.Gruppierung := StammBezeichnung('gruppierung', Id);
+  end;
   EditGruppe.Text := FKopf.Gruppierung;
 end;
 
@@ -2736,6 +2823,8 @@ begin
   Result := 0;
   PosTextSichern;
   OptionaleNachUnten;
+  if FArt.Haushalt then
+    HaushaltPosition;
   PositionenAufraeumen(FZeilen);
   if (FZeile < 0) or (FZeile > High(FZeilen)) then
     FZeile := High(FZeilen);

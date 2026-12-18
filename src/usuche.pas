@@ -418,7 +418,8 @@ begin
     (Kuerzel = 'gruppierung') or (Kuerzel = 'kunde') or
     (Kuerzel = 'lieferant') or (Kuerzel = 'kontakt') or
     (Kuerzel = 'mitarbeiter') or (Kuerzel = 'artikelgruppe') or
-    (Kuerzel = 'kategorie') or (Kuerzel = 'benutzer');
+    (Kuerzel = 'kategorie') or (Kuerzel = 'benutzer') or
+    (Kuerzel = 'haushalt_einnahme') or (Kuerzel = 'haushalt_ausgabe');
 end;
 
 procedure TSuchfenster.FormClose(Sender: TObject; var CloseAction: TCloseAction);
@@ -511,12 +512,9 @@ begin
     Herkunft := 'Gruppe'
   else if FKuerzel = 'kategorie' then
     Herkunft := 'Kategorie';
-  if Herkunft <> '' then
-  begin
-    KiEingabeLeiste(Self, Herkunft);
-    if FFilter <> nil then
-      FFilter.Top := 40;
-  end;
+  if Herkunft = '' then
+    Herkunft := FKuerzel;
+  KiHerkunftSetzen(Self, FFilter, Herkunft);
   Application.QueueAsyncCall(@NachZeigen, 0);
   if not FNeueEinstellung then
     Exit;

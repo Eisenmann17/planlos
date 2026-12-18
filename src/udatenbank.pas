@@ -453,7 +453,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 34) then
+  if (Version <= 0) or (Version >= 35) then
     Exit;
   Ziel := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'planlos_backup_' +
     FormatDateTime('yyyymmdd_hhnnss', Now) + '_v' + IntToStr(Version) + '.sqlite';
@@ -1350,10 +1350,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 34, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 35, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 34 then
-    Direkt('UPDATE schema_info SET version = 34 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 35 then
+    Direkt('UPDATE schema_info SET version = 35 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +
@@ -2516,6 +2516,7 @@ begin
   Spalte('modulart', 'fenster_summe_an', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'fenster_fuss_an', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'fenster_tasten_an', 'INTEGER NOT NULL DEFAULT 1');
+  Spalte('modulart', 'haushalt', 'INTEGER NOT NULL DEFAULT 0');
   Spalte('modulart', 'fenster_kaskadiert', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'intern_projekt', 'INTEGER NOT NULL DEFAULT 1');
   Spalte('modulart', 'intern_adresse', 'INTEGER NOT NULL DEFAULT 1');
