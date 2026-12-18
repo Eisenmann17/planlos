@@ -418,8 +418,7 @@ begin
     (Kuerzel = 'gruppierung') or (Kuerzel = 'kunde') or
     (Kuerzel = 'lieferant') or (Kuerzel = 'kontakt') or
     (Kuerzel = 'mitarbeiter') or (Kuerzel = 'artikelgruppe') or
-    (Kuerzel = 'kategorie') or (Kuerzel = 'benutzer') or
-    (Kuerzel = 'haushalt_einnahme') or (Kuerzel = 'haushalt_ausgabe');
+    (Kuerzel = 'kategorie') or (Kuerzel = 'benutzer');
 end;
 
 procedure TSuchfenster.FormClose(Sender: TObject; var CloseAction: TCloseAction);
