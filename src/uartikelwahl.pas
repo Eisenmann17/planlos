@@ -417,6 +417,7 @@ begin
   GruppenLaden;
   ArtikelLaden;
   ArtikelLeiste(nil);
+  KiHerkunftSetzen(Self, EditFilter, 'Artikel');
   KiKontextSetzen(Self, 'artikelwahl', IntToStr(GewaehlterArtikel));
   FokusSetzen;
   KnopfleistenQuelle(Self, QArtikelAussuchen, BelegartOderHaupt(FKontext));

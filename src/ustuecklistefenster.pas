@@ -1007,6 +1007,7 @@ begin
   GruppenLaden;
   ListeLaden;
   Groesse(nil);
+  KiHerkunftSetzen(Self, EditFilter, 'Stückliste');
   FokusSetzen;
   KnopfleistenQuelle(Self, QStueckAussuchen, BelegartOderHaupt(FKontext));
   Groesse(nil);
