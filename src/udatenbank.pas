@@ -39,6 +39,7 @@ type
     procedure ProjektTextSchema;
     procedure EigeneFirmaSchema;
     procedure PostfachSchema;
+    procedure KiSchema;
     procedure SicherungVorMigration;
     procedure RollenPaket;
   public
@@ -453,7 +454,7 @@ begin
     'SELECT COUNT(*) FROM sqlite_master WHERE type = ''table'' AND name = ''schema_info''') = 0 then
     Exit;
   Version := Ganzzahl('SELECT version FROM schema_info WHERE id = 1');
-  if (Version <= 0) or (Version >= 35) then
+  if (Version <= 0) or (Version >= 36) then
     Exit;
   Ziel := IncludeTrailingPathDelimiter(ExtractFilePath(FPfad)) + 'planlos_backup_' +
     FormatDateTime('yyyymmdd_hhnnss', Now) + '_v' + IntToStr(Version) + '.sqlite';
@@ -902,6 +903,20 @@ begin
     Direkt('ALTER TABLE beleg ADD COLUMN original_datei TEXT');
 end;
 
+procedure TPlanlosDatenbank.KiSchema;
+begin
+  Direkt(
+    'CREATE TABLE IF NOT EXISTS ki_zugang (' +
+    'id INTEGER PRIMARY KEY CHECK (id = 1), ' +
+    'anbieter TEXT NOT NULL DEFAULT ''simulation'', ' +
+    'adresse TEXT NOT NULL DEFAULT '''', ' +
+    'modell TEXT NOT NULL DEFAULT '''', ' +
+    'schluessel TEXT NOT NULL DEFAULT '''')');
+  Direkt(
+    'INSERT INTO ki_zugang (id, anbieter) SELECT 1, ''simulation'' ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM ki_zugang WHERE id = 1)');
+end;
+
 procedure TPlanlosDatenbank.SchemaSicherstellen;
 
   procedure Merkmal(const Schluessel, Wert: string);
@@ -1338,6 +1353,7 @@ begin
   BelegSchema;
   EigeneFirmaSchema;
   PostfachSchema;
+  KiSchema;
   ArtikelSchema;
   NachschlageSchema;
   ProjektTextSchema;
@@ -1350,10 +1366,10 @@ begin
 
   if Ganzzahl('SELECT COUNT(*) FROM schema_info') = 0 then
     Direkt(
-      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 35, ' +
+      'INSERT INTO schema_info (id, version, angelegt) VALUES (1, 36, ' +
       QuotedStr(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)) + ')')
-  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 35 then
-    Direkt('UPDATE schema_info SET version = 35 WHERE id = 1');
+  else if Ganzzahl('SELECT version FROM schema_info WHERE id = 1') < 36 then
+    Direkt('UPDATE schema_info SET version = 36 WHERE id = 1');
   Direkt(
     'CREATE TABLE IF NOT EXISTS fenstereinstellung (' +
     'id INTEGER PRIMARY KEY, ' +

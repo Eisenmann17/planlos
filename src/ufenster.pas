@@ -80,7 +80,7 @@ uses
   {$ENDIF}
   ufenstereinstellung,
   ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
-  ueinstellfenster, ubelegfenster;
+  ueinstellfenster, ubelegfenster, uki;
 
 type
   TFensterHaken = class
@@ -645,11 +645,17 @@ begin
 end;
 
 procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);
+var
+  Zugang: TKiZugang;
+  Text: string;
 begin
   if Trim(PromptText) = '' then
     Exit;
-  { Hier hängt später die eigentliche KI an. Bis dahin merkt die Eingabezeile
-    Herkunft und Text nur als Hinweis, ohne ein modales Fenster. }
+  if not KiZugangLaden(Zugang) then
+    Zugang.Anbieter := KiKeiner;
+  Text := KiMeldung(Zugang.Anbieter, Herkunft, PromptText);
+  if Text <> '' then
+    ShowMessage(Text);
 end;
 
 procedure KiEingabeLeiste(Formular: TCustomForm; const Herkunft: string);
