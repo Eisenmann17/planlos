@@ -521,8 +521,8 @@ begin
       Herkunft := FKuerzel;
   end;
   KiHerkunftSetzen(Self, FFilter, Herkunft);
-  if KaskadeAktiv and not FGroesseFest and (FKuerzel = 'artikelgruppe') then
-    FensterStaffeln(Self);
+  if not FGroesseFest and (FKuerzel = 'artikelgruppe') then
+    FensterAnDenAufrufer(Self);
   Application.QueueAsyncCall(@NachZeigen, 0);
   if not FNeueEinstellung then
     Exit;
@@ -534,6 +534,10 @@ procedure TSuchfenster.NachZeigen(Data: PtrInt);
 begin
   if csDestroying in ComponentState then
     Exit;
+  { FensterAnwenden setzt die Stellung nach OnShow noch einmal.
+    Die Liste aus Artikel aussuchen soll dann einen Schritt weiter stehen. }
+  if not FGroesseFest and (FKuerzel = 'artikelgruppe') then
+    FensterAnDenAufrufer(Self);
   LeisteRichten(nil);
 end;
 
@@ -1020,7 +1024,9 @@ begin
   Inc(FRichtZahl);
   FRichte := True;
   try
-    if FesteListe(FKuerzel) then
+    if FesteListe(FKuerzel) or
+       (not FModal and ((FKuerzel = 'einheit') or (FKuerzel = 'artikel') or
+        (FKuerzel = 'berechnungsart') or (FKuerzel = 'stuecklistengruppe'))) then
     begin
       LeisteFest;
       Exit;

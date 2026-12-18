@@ -69,6 +69,7 @@ type
   private
     FId: Int64;
     procedure MengeZeigen;
+    procedure LageNachziehen(Data: PtrInt);
     procedure Suchen(Sender: TObject);
     function Kostenart: string;
     procedure KostenartSetzen(const Art: string);
@@ -93,6 +94,7 @@ begin
     Fenster.FId := Id;
     if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
+    Application.RemoveAsyncCalls(Fenster);
   finally
     Fenster.Free;
   end;
@@ -130,12 +132,31 @@ begin
   MengeZeigen;
 end;
 
+procedure TGruppenFenster.LageNachziehen(Data: PtrInt);
+var
+  Satz: TEinstellung;
+  Neu: Boolean;
+begin
+  if csDestroying in ComponentState then
+    Exit;
+  if EinstellungBereit(QArtikelgruppeMaske, BelegartHaupt, AktuellerBenutzer,
+    Satz, Neu) and not Satz.Kaskadiert and (Satz.Breite > 40) and
+    (Satz.Hoehe > 40) then
+  begin
+    Position := poDesigned;
+    SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
+    Exit;
+  end;
+  FensterAnDenAufrufer(Self);
+end;
+
 procedure TGruppenFenster.FormZeigen(Sender: TObject);
 var
   Gruppe: TArtikelGruppe;
 begin
   FensterMerken(Self, 'artikelgruppe', '');
-  FensterStaffeln(Self);
+  LageNachziehen(0);
+  Application.QueueAsyncCall(@LageNachziehen, 0);
   KnopfleistenQuelle(Self, QArtikelgruppeMaske, BelegartHaupt);
   if FId = 0 then
   begin

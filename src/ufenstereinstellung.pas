@@ -662,6 +662,29 @@ var
   Beschriftung: TLabel;
   i: Integer;
   Sichtbar: string;
+
+  procedure TasteSchild(Links, Breite: Integer; const Text: string; Rechts: Boolean);
+  var
+    Schild: TLabel;
+  begin
+    Schild := TLabel.Create(Form);
+    Schild.Parent := Unten;
+    Schild.AutoSize := False;
+    Schild.Alignment := taCenter;
+    Schild.Layout := tlCenter;
+    Schild.Transparent := False;
+    Schild.ParentColor := False;
+    Schild.Color := clWhite;
+    Schild.Caption := Text;
+    Schild.Font.Color := clTeal;
+    Schild.Font.Height := -11;
+    Schild.Font.Name := 'MS Sans Serif';
+    Schild.ParentFont := False;
+    Schild.SetBounds(Links, 5, Breite, 14);
+    if Rechts then
+      Schild.Anchors := [akTop, akRight];
+  end;
+
 begin
   Form := TEinstellFenster.CreateNew(Application);
   try
@@ -683,30 +706,14 @@ begin
     Unten.BevelOuter := bvNone;
     Unten.Caption := '';
     TastenleisteKennzeichnen(Unten);
-    with TLabel.Create(Form) do
-    begin
-      Parent := Unten;
-      SetBounds(8, 5, 92, 14);
-      Alignment := taCenter;
-      AutoSize := False;
-      Caption := 'ESC';
-      ParentFont := False;
-    end;
+    TasteSchild(8, 92, 'ESC', False);
     Abbrechen := TButton.Create(Form);
     Abbrechen.Parent := Unten;
     Abbrechen.SetBounds(8, 22, 92, 22);
     Abbrechen.Caption := 'abbrechen';
     Abbrechen.Cancel := True;
     Abbrechen.OnClick := @Form.AbbrechenKlick;
-    with TLabel.Create(Form) do
-    begin
-      Parent := Unten;
-      SetBounds(500, 5, 100, 14);
-      Alignment := taCenter;
-      AutoSize := False;
-      Caption := 'F10';
-      ParentFont := False;
-    end;
+    TasteSchild(500, 100, 'F10', True);
     Speichern := TButton.Create(Form);
     Speichern.Parent := Unten;
     Speichern.Name := 'ButtonSpeichern';
