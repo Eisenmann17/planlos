@@ -16,6 +16,8 @@ procedure FensterMerken(Formular: TCustomForm; const Fenster, Kontext: string);
 function GemerktesFenster(const Fenster, Kontext: string): TCustomForm;
 procedure FensterAnwenden(Formular: TCustomForm);
 procedure FensterStaffeln(Formular: TCustomForm);
+{ Ein Schritt weiter als das Fenster, aus dem dieses geöffnet wurde. }
+procedure FensterAnDenAufrufer(Formular: TCustomForm);
 { Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
 function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
 procedure SichtAnwenden(Formular: TCustomForm; const Fenster, Kontext: string);
@@ -244,6 +246,39 @@ begin
       StartY := 24;
   end;
   Formular.SetBounds(StartX + Index * SchrittX, StartY + Index * SchrittY,
+    Formular.Width, Formular.Height);
+end;
+
+procedure FensterAnDenAufrufer(Formular: TCustomForm);
+var
+  i: Integer;
+  Aufruf: TCustomForm;
+  SchrittX, SchrittY: Integer;
+begin
+  if Formular = nil then
+    Exit;
+  Aufruf := nil;
+  for i := 0 to Screen.CustomFormZOrderCount - 1 do
+  begin
+    Aufruf := Screen.CustomFormsZOrdered[i];
+    if (Aufruf = nil) or (Aufruf = Formular) or not Aufruf.Visible then
+      Continue;
+    if (Aufruf.ClassName = 'THauptfenster') or
+       (Aufruf.ClassName = 'TAnmeldeFenster') then
+      Continue;
+    Break;
+  end;
+  if (Aufruf = nil) or (Aufruf = Formular) or not Aufruf.Visible or
+     (Aufruf.ClassName = 'THauptfenster') or
+     (Aufruf.ClassName = 'TAnmeldeFenster') then
+  begin
+    FensterStaffeln(Formular);
+    Exit;
+  end;
+  SchrittX := KaskadenSchritt('schritt_links', 9);
+  SchrittY := KaskadenSchritt('schritt_oben', 26);
+  Formular.Position := poDesigned;
+  Formular.SetBounds(Aufruf.Left + SchrittX, Aufruf.Top + SchrittY,
     Formular.Width, Formular.Height);
 end;
 
