@@ -78,14 +78,14 @@ function KiLetzterKontext: TKiKontext;
 implementation
 
 uses
-  LCLType, Dialogs, Graphics, ExtCtrls, Types, ubenutzer, udatenbank, ueinstellung,
-  ufensterdaten,
+  LCLType, Dialogs, Graphics, ExtCtrls, Types, Clipbrd, ubenutzer, udatenbank, ueinstellung,
+  ufensterdaten, uki,
   {$IFDEF MSWINDOWS}
   dynlibs,
   {$ENDIF}
   ufenstereinstellung,
   ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
-  ueinstellfenster, ubelegfenster, uki;
+  ueinstellfenster, ubelegfenster;
 
 type
   TFensterHaken = class
@@ -100,6 +100,11 @@ type
     Formular: TCustomForm;
     Fenster: string;
     Kontext: string;
+  end;
+
+  TKiAntwortForm = class(TForm)
+    Memo: TMemo;
+    procedure KopierenKlick(Sender: TObject);
   end;
 
   TKiStand = class
@@ -765,6 +770,109 @@ begin
   end;
 end;
 
+procedure TKiAntwortForm.KopierenKlick(Sender: TObject);
+begin
+  if Memo <> nil then
+    Clipboard.AsText := Memo.Text;
+end;
+
+procedure KiAntwortZeigen(const Text: string; Links, Oben: Integer);
+var
+  Form: TKiAntwortForm;
+  Unten: TPanel;
+  Kopieren, Schliessen: TButton;
+begin
+  Form := TKiAntwortForm.CreateNew(nil);
+  try
+    Form.Caption := 'KI-Antwort';
+    Form.Position := poDesigned;
+    Form.BorderStyle := bsSizeable;
+    Form.Width := 640;
+    Form.Height := 420;
+    Form.Left := Links;
+    Form.Top := Oben;
+    Form.KeyPreview := True;
+    Unten := TPanel.Create(Form);
+    Unten.Parent := Form;
+    Unten.Align := alBottom;
+    Unten.Height := 40;
+    Unten.BevelOuter := bvNone;
+    Unten.Caption := '';
+    Kopieren := TButton.Create(Form);
+    Kopieren.Parent := Unten;
+    Kopieren.Caption := 'Kopieren';
+    Kopieren.SetBounds(8, 8, 100, 26);
+    Kopieren.OnClick := @Form.KopierenKlick;
+    Schliessen := TButton.Create(Form);
+    Schliessen.Parent := Unten;
+    Schliessen.Caption := 'Schließen';
+    Schliessen.SetBounds(520, 8, 100, 26);
+    Schliessen.Anchors := [akTop, akRight];
+    Schliessen.Cancel := True;
+    Schliessen.ModalResult := mrCancel;
+    Form.Memo := TMemo.Create(Form);
+    Form.Memo.Parent := Form;
+    Form.Memo.Align := alClient;
+    Form.Memo.BorderSpacing.Around := 8;
+    Form.Memo.ReadOnly := True;
+    Form.Memo.ScrollBars := ssAutoBoth;
+    Form.Memo.WordWrap := True;
+    Form.Memo.Text := Text;
+    Form.ShowModal;
+  finally
+    Form.Free;
+  end;
+end;
+
+function KiFensterKontext(const Herkunft: string): string;
+var
+  Formular: TCustomForm;
+  i: Integer;
+  Knopf: TButton;
+  Schild: TLabel;
+  Tasten, Knoepfe: string;
+
+  procedure Dazu(var Ziel: string; const Wert: string);
+  begin
+    if Trim(Wert) = '' then
+      Exit;
+    if Ziel <> '' then
+      Ziel := Ziel + ', ';
+    Ziel := Ziel + Trim(Wert);
+  end;
+
+begin
+  Formular := Screen.ActiveCustomForm;
+  Knoepfe := '';
+  Tasten := '';
+  if Formular <> nil then
+    for i := 0 to Formular.ComponentCount - 1 do
+    begin
+      if Formular.Components[i] is TButton then
+      begin
+        Knopf := TButton(Formular.Components[i]);
+        if Knopf.Visible then
+          Dazu(Knoepfe, Knopf.Caption);
+      end
+      else if Formular.Components[i] is TLabel then
+      begin
+        Schild := TLabel(Formular.Components[i]);
+        if Schild.Visible and (Length(Trim(Schild.Caption)) <= 12) and
+           ((Pos('F', Schild.Caption) = 1) or (Schild.Caption = 'ESC') or
+            (Schild.Caption = 'Enter') or (Pos('Strg', Schild.Caption) = 1)) then
+          Dazu(Tasten, Schild.Caption);
+      end;
+    end;
+  Result := 'Version: ' + KiProgrammVersion + LineEnding +
+    'Fenster-Weg: ' + Trim(Herkunft) + LineEnding;
+  if Formular <> nil then
+    Result := Result + 'Fenstertitel: ' + Formular.Caption + LineEnding;
+  if Knoepfe <> '' then
+    Result := Result + 'Sichtbare Knöpfe: ' + Knoepfe + LineEnding;
+  if Tasten <> '' then
+    Result := Result + 'Tastenbezeichnungen: ' + Tasten + LineEnding;
+end;
+
 procedure VerarbeiteKiPrompt(const Herkunft, PromptText: string);
 var
   Zugang: TKiZugang;
@@ -776,7 +884,10 @@ begin
     Exit;
   if not KiZugangLaden(Zugang) then
     Zugang.Anbieter := KiKeiner;
-  Text := KiMeldung(Zugang.Anbieter, Herkunft, PromptText);
+  if Zugang.Anbieter = KiXai then
+    Text := KiXaiFragen(Zugang, Herkunft, PromptText, KiFensterKontext(Herkunft))
+  else
+    Text := KiMeldung(Zugang.Anbieter, Herkunft, PromptText);
   if Text = '' then
     Exit;
   Aufruf := Screen.ActiveCustomForm;
@@ -790,7 +901,7 @@ begin
     Links := 24 + KaskadenSchritt('schritt_links', 9);
     Oben := 24 + KaskadenSchritt('schritt_oben', 26);
   end;
-  ShowMessagePos(Text, Links, Oben);
+  KiAntwortZeigen(Text, Links, Oben);
 end;
 
 procedure KiEingabeLeiste(Formular: TCustomForm; const Herkunft: string);

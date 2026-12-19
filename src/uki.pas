@@ -16,6 +16,10 @@ uses
 const
   KiSimulation = 'simulation';
   KiKeiner = 'keiner';
+  KiXai = 'xai';
+  KiXaiAdresse = 'https://api.x.ai/v1/chat/completions';
+  KiXaiModell = 'grok-4.20-0309-non-reasoning';
+  KiProgrammVersion = 'v0.32.7';
 
 type
   TKiZugang = record
@@ -31,13 +35,17 @@ function KiZugangSpeichern(const Zugang: TKiZugang; out Fehler: string): Boolean
 { Leere Anweisung ergibt keinen Text. Die Simulation beantwortet Hilfe-Fragen
   und nennt sonst Anweisung und Fenster. Jeder andere Anbieter bleibt lokal. }
 function KiMeldung(const Anbieter, Herkunft, Anweisung: string): string;
+{ Frage an xAI. Kontext ist der Fenstertext ohne Schlüssel und ohne Feldinhalte. }
+function KiXaiFragen(const Zugang: TKiZugang; const Herkunft, Anweisung,
+  Kontext: string): string;
+function KiWissen: string;
 { Weg einer Auswahlliste, zum Beispiel Angebot > Feld Projekt > Projekt aussuchen. }
 function KiAuswahlWeg(const Ort, Feld, Liste: string): string;
 
 implementation
 
 uses
-  udatenbank, ukihilfe;
+  udatenbank, ukihilfe, ukihttp;
 
 function Bereit: Boolean;
 begin
@@ -54,6 +62,9 @@ function KiAnbieterNormal(const Wert: string): string;
 begin
   if LowerCase(Trim(Wert)) = KiSimulation then
     Result := KiSimulation
+  else if (LowerCase(Trim(Wert)) = KiXai) or
+          (LowerCase(Trim(Wert)) = 'xai (grok)') then
+    Result := KiXai
   else
     Result := KiKeiner;
 end;
@@ -142,8 +153,152 @@ begin
       Result := 'Simulation: Anweisung „' + Text + '“ aus Fenster „' + Herkunft + '“.' +
         LineEnding + KiHilfeHinweis;
   end
+  else if KiAnbieterNormal(Anbieter) = KiXai then
+    Result := 'xAI (Grok) ist eingestellt.'
   else
     Result := 'Kein KI-Anbieter ist eingestellt.';
+end;
+
+function JsonMaske(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+    case S[i] of
+      '"': Result := Result + '\"';
+      '\': Result := Result + '\\';
+      #8: Result := Result + '\b';
+      #9: Result := Result + '\t';
+      #10: Result := Result + '\n';
+      #13: Result := Result + '\r';
+    else
+      if S[i] < ' ' then
+        Result := Result + ' '
+      else
+        Result := Result + S[i];
+    end;
+end;
+
+function JsonInhalt(const Roh: string): string;
+var
+  P, i: Integer;
+  C: Char;
+begin
+  Result := '';
+  P := Pos('"content"', Roh);
+  if P = 0 then
+    Exit;
+  P := Pos(':', Copy(Roh, P, MaxInt));
+  if P = 0 then
+    Exit;
+  { P ist relativ zum gefundenen Stück. Neu vom Anfang suchen. }
+  P := Pos('"content"', Roh);
+  i := P + Length('"content"');
+  while (i <= Length(Roh)) and (Roh[i] <= ' ') do
+    Inc(i);
+  if (i > Length(Roh)) or (Roh[i] <> ':') then
+    Exit;
+  Inc(i);
+  while (i <= Length(Roh)) and (Roh[i] <= ' ') do
+    Inc(i);
+  if (i > Length(Roh)) or (Roh[i] <> '"') then
+    Exit;
+  Inc(i);
+  while i <= Length(Roh) do
+  begin
+    C := Roh[i];
+    if C = '"' then
+      Exit;
+    if (C = '\') and (i < Length(Roh)) then
+    begin
+      Inc(i);
+      case Roh[i] of
+        'n': Result := Result + LineEnding;
+        'r': ;
+        't': Result := Result + #9;
+        '"': Result := Result + '"';
+        '\': Result := Result + '\';
+        '/': Result := Result + '/';
+        'u': if i + 4 <= Length(Roh) then
+          begin
+            Result := Result + '?';
+            Inc(i, 4);
+          end;
+      else
+        Result := Result + Roh[i];
+      end;
+    end
+    else
+      Result := Result + C;
+    Inc(i);
+  end;
+end;
+
+function KiWissen: string;
+var
+  Pfad: string;
+  Liste: TStringList;
+begin
+  Result := '';
+  Pfad := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
+    'daten' + DirectorySeparator + 'ki-wissen.txt';
+  if not FileExists(Pfad) then
+    Pfad := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
+      '..' + DirectorySeparator + 'daten' + DirectorySeparator + 'ki-wissen.txt';
+  if FileExists(Pfad) then
+  begin
+    Liste := TStringList.Create;
+    try
+      Liste.LoadFromFile(Pfad);
+      Result := Trim(Liste.Text);
+    finally
+      Liste.Free;
+    end;
+  end;
+  if Result = '' then
+    Result :=
+      'Planlos ist ein Büroprogramm mit Belegformularen. ' +
+      'Das Hauptfenster ist der Explorer. F10 speichert, ESC bricht ab, ' +
+      'Strg+F6 öffnet die Fenstereinstellungen. ' +
+      'Postfach und KI-Zugang stehen unter Einstellungen und sind nur für Admin. ' +
+      'Schlüssel und Passwörter bleiben auf diesem PC.';
+end;
+
+function KiXaiFragen(const Zugang: TKiZugang; const Herkunft, Anweisung,
+  Kontext: string): string;
+var
+  Adresse, Modell, SystemText, Rumpf, Antwort, Fehler, Inhalt: string;
+begin
+  if Trim(Zugang.Schluessel) = '' then
+    Exit('Für xAI fehlt der Zugangsschlüssel. Bitte unter Einstellungen, KI-Zugang, eintragen.');
+  Adresse := Trim(Zugang.Adresse);
+  if Adresse = '' then
+    Adresse := KiXaiAdresse;
+  Modell := Trim(Zugang.Modell);
+  if Modell = '' then
+    Modell := KiXaiModell;
+  SystemText :=
+    'Du bist die Hilfe in Planlos. Antworte kurz, freundlich und praxisnah auf Deutsch. ' +
+    'Stütze dich bei Fragen zum aktuellen Fenster auf den mitgeschickten Fenster-Kontext. ' +
+    'Wenn der Nutzer ein Problem oder einen Fehler schildert, formuliere auf Wunsch eine knappe ' +
+    'Fehlerbeschreibung mit Version, Fenster und Beobachtung. ' +
+    'Erfinde nichts, was nicht im Planlos-Wissen oder im Fenster-Kontext steht. ' +
+    'Führe keine Aktionen aus und verlange keine Schlüssel oder Passwörter.' +
+    LineEnding + LineEnding + 'Planlos-Wissen:' + LineEnding + KiWissen +
+    LineEnding + LineEnding + 'Fenster-Kontext:' + LineEnding + Kontext;
+  Rumpf := '{"model":"' + JsonMaske(Modell) + '","messages":[' +
+    '{"role":"system","content":"' + JsonMaske(SystemText) + '"},' +
+    '{"role":"user","content":"' + JsonMaske(Trim(Anweisung)) + '"}]}';
+  if not KiHttpPost(Adresse, Zugang.Schluessel, Rumpf, Antwort, Fehler) then
+    Exit(Fehler);
+  Inhalt := Trim(JsonInhalt(Antwort));
+  if Inhalt = '' then
+    Exit('Die Antwort von xAI war nicht lesbar.');
+  if Trim(Zugang.Schluessel) <> '' then
+    Inhalt := StringReplace(Inhalt, Zugang.Schluessel, '***', [rfReplaceAll]);
+  Result := 'xAI (Grok)' + LineEnding +
+    'Fenster: ' + Trim(Herkunft) + LineEnding + LineEnding + Inhalt;
 end;
 
 end.

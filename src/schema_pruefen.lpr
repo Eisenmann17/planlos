@@ -238,6 +238,10 @@ begin
       if Pos('Hilfe zum aktuellen Fenster',
         KiMeldung('simulation', 'Hauptfenster', 'Was ist das hier?')) = 0 then
         Fehlschlag('Die Fensterhilfe erkennt die Frage nicht.');
+      if KiAnbieterNormal('xai') <> 'xai' then
+        Fehlschlag('Der Anbieter xAI wird nicht erkannt.');
+      if KiAnbieterNormal('simulation') <> 'simulation' then
+        Fehlschlag('Der Anbieter Simulation wird nicht erkannt.');
       if KiMeldung('keiner', 'Beleg', 'Summe prüfen') <>
         'Kein KI-Anbieter ist eingestellt.' then
         Fehlschlag('Ohne Anbieter fehlt die kurze Meldung.');
