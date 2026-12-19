@@ -30,7 +30,7 @@
         <PackageName Value="LCL"/>
       </Item1>
     </RequiredPackages>
-      <Units Count="55">
+      <Units Count="57">
       <Unit0>
         <Filename Value="planlos.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -320,6 +320,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ukifenster"/>
       </Unit56>
+      <Unit57>
+        <Filename Value="ukihilfe.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ukihilfe"/>
+      </Unit57>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

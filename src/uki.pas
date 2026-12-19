@@ -28,8 +28,8 @@ type
 function KiAnbieterNormal(const Wert: string): string;
 function KiZugangLaden(out Zugang: TKiZugang): Boolean;
 function KiZugangSpeichern(const Zugang: TKiZugang; out Fehler: string): Boolean;
-{ Leere Anweisung ergibt keinen Text. Nur Simulation nennt Anweisung und Fenster.
-  Jeder andere Anbieter bleibt lokal und meldet, dass keiner eingestellt ist. }
+{ Leere Anweisung ergibt keinen Text. Die Simulation beantwortet Hilfe-Fragen
+  und nennt sonst Anweisung und Fenster. Jeder andere Anbieter bleibt lokal. }
 function KiMeldung(const Anbieter, Herkunft, Anweisung: string): string;
 { Weg einer Auswahlliste, zum Beispiel Angebot > Feld Projekt > Projekt aussuchen. }
 function KiAuswahlWeg(const Ort, Feld, Liste: string): string;
@@ -37,7 +37,7 @@ function KiAuswahlWeg(const Ort, Feld, Liste: string): string;
 implementation
 
 uses
-  udatenbank;
+  udatenbank, ukihilfe;
 
 function Bereit: Boolean;
 begin
@@ -136,7 +136,12 @@ begin
   if Text = '' then
     Exit('');
   if KiAnbieterNormal(Anbieter) = KiSimulation then
-    Result := 'Simulation: Anweisung „' + Text + '“ aus Fenster „' + Herkunft + '“.'
+  begin
+    Result := KiHilfeAntwort(Herkunft, Text);
+    if Result = '' then
+      Result := 'Simulation: Anweisung „' + Text + '“ aus Fenster „' + Herkunft + '“.' +
+        LineEnding + KiHilfeHinweis;
+  end
   else
     Result := 'Kein KI-Anbieter ist eingestellt.';
 end;
