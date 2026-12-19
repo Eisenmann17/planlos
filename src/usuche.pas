@@ -130,6 +130,9 @@ function ListenWahlMit(const Kuerzel, Einschraenkung: string; Bearbeiten: Boolea
   const KiWeg: string = ''): Boolean;
 function SucheEinstellen(Formular: TCustomForm): Boolean;
 procedure SuchfensterNeu(Formular: TCustomForm);
+function SuchfensterIstArtikelgruppe(Formular: TCustomForm): Boolean;
+function SuchfensterGroesseFest(Formular: TCustomForm): Boolean;
+procedure SuchfensterLageFest(Formular: TCustomForm);
 
 implementation
 
@@ -232,6 +235,35 @@ begin
   Result := Formular is TSuchfenster;
   if Result then
     TSuchfenster(Formular).Einstellungen;
+end;
+
+function SuchfensterIstArtikelgruppe(Formular: TCustomForm): Boolean;
+begin
+  Result := (Formular is TSuchfenster) and
+    (TSuchfenster(Formular).FKuerzel = 'artikelgruppe');
+end;
+
+function SuchfensterGroesseFest(Formular: TCustomForm): Boolean;
+begin
+  Result := (Formular is TSuchfenster) and TSuchfenster(Formular).FGroesseFest;
+end;
+
+procedure SuchfensterLageFest(Formular: TCustomForm);
+var
+  Fenster: TSuchfenster;
+  Satz: TEinstellung;
+  Neu: Boolean;
+begin
+  if not (Formular is TSuchfenster) then
+    Exit;
+  Fenster := TSuchfenster(Formular);
+  if not Fenster.FGroesseFest then
+    Exit;
+  if not EinstellungBereit(Fenster.FQuelle, Fenster.FBelegart, AktuellerBenutzer,
+    Satz, Neu) then
+    Exit;
+  Fenster.Position := poDesigned;
+  Fenster.SetBounds(Satz.Links, Satz.Oben, Satz.Breite, Satz.Hoehe);
 end;
 
 procedure SuchfensterNeu(Formular: TCustomForm);
@@ -1024,9 +1056,8 @@ begin
   Inc(FRichtZahl);
   FRichte := True;
   try
-    if FesteListe(FKuerzel) or
-       (not FModal and ((FKuerzel = 'einheit') or (FKuerzel = 'artikel') or
-        (FKuerzel = 'berechnungsart') or (FKuerzel = 'stuecklistengruppe'))) then
+    if FesteListe(FKuerzel) or (FKuerzel = 'einheit') or (FKuerzel = 'artikel') or
+       (FKuerzel = 'berechnungsart') or (FKuerzel = 'stuecklistengruppe') then
     begin
       LeisteFest;
       Exit;

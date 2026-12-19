@@ -99,6 +99,10 @@ uses
   udatenbank, ueinstellung, ueinstellfenster, ubenutzer, uki;
 
 type
+  TStueckEinstellForm = class(TForm)
+    procedure Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
+  end;
+
   TStueckWahl = class(TForm)
     procedure Erzeugen(Sender: TObject);
     procedure Zeigen(Sender: TObject);
@@ -1367,9 +1371,24 @@ begin
   Result.Checked := An;
 end;
 
+procedure TStueckEinstellForm.Taste(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+  end
+  else if Key = VK_F10 then
+  begin
+    ModalResult := mrOk;
+    Key := 0;
+  end;
+end;
+
 function StueckgruppeBearbeiten(const Bezeichnung: string): Boolean;
 var
-  Form: TForm;
+  Form: TStueckEinstellForm;
+  Abbrechen, Speichern: TButton;
   Name: TEdit;
   GewichtSumme, GewichtBeleg, StundenSumme, StundenBeleg: TCheckBox;
   ZeilenBeleg, ZeilenDruck: TCheckBox;
@@ -1392,7 +1411,7 @@ begin
   end;
   Parameter := TStringList.Create;
   Zeile := TStringList.Create;
-  Form := TForm.CreateNew(nil);
+  Form := TStueckEinstellForm.CreateNew(nil);
   try
     Parameter.Values['name'] := Trim(Bezeichnung);
     if PlanlosDB <> nil then
@@ -1403,8 +1422,10 @@ begin
     Form.Caption := 'Einstellungen für Stücklistengruppe';
     Form.Position := poScreenCenter;
     Form.Width := 460;
-    Form.Height := 320;
+    Form.Height := 340;
     Form.BorderStyle := bsDialog;
+    Form.KeyPreview := True;
+    Form.OnKeyDown := @Form.Taste;
     Name := TEdit.Create(Form);
     Name.Parent := Form;
     Name.SetBounds(16, 12, 420, 22);
@@ -1422,22 +1443,12 @@ begin
       Spalte('zeilen_beleg', False));
     ZeilenDruck := Haken(Form, 'Enthaltene Artikel im Ausdruck auflisten', 174,
       Spalte('zeilen_druck', True));
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(250, 240, 180, 28);
-      Caption := 'speichern';
-      ModalResult := mrOk;
-      Default := True;
-    end;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(16, 240, 120, 28);
-      Caption := 'abbrechen';
-      ModalResult := mrCancel;
-      Cancel := True;
-    end;
+    Abbrechen := TButton.Create(Form);
+    Abbrechen.ModalResult := mrCancel;
+    Speichern := TButton.Create(Form);
+    Speichern.Default := True;
+    Speichern.ModalResult := mrOk;
+    EinstellTastenleiste(Form, Abbrechen, Speichern);
     if Form.ShowModal <> mrOk then
       Exit;
     Parameter.Values['gs'] := BoolToStr(GewichtSumme.Checked, '1', '0');

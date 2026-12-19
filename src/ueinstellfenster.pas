@@ -371,7 +371,9 @@ begin
       Alignment := taCenter;
       AutoSize := False;
       Caption := 'ESC';
-      Font.Color := clWhite;
+      Font.Color := clTeal;
+      Font.Height := -11;
+      Font.Name := 'MS Sans Serif';
       ParentFont := False;
     end;
     Abbrechen := TButton.Create(Form);
@@ -388,7 +390,9 @@ begin
       AutoSize := False;
       Anchors := [akTop, akRight];
       Caption := 'F10';
-      Font.Color := clWhite;
+      Font.Color := clTeal;
+      Font.Height := -11;
+      Font.Name := 'MS Sans Serif';
       ParentFont := False;
     end;
     Speichern := TButton.Create(Form);
@@ -562,6 +566,7 @@ end;
 function AllgemeinZeigen: Boolean;
 var
   Form: TEinstellForm;
+  Abbrechen, Speichern: TButton;
   Rechts, Unten, StartLinks, StartOben, ExplorerLinks, ExplorerOben: TEdit;
   Hinweis: TLabel;
   Bild, Art: TComboBox;
@@ -575,7 +580,7 @@ begin
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
     Form.Width := 460;
-    Form.Height := 420;
+    Form.Height := 450;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.NurSchliessen;
     Hinweis := TLabel.Create(Form);
@@ -746,23 +751,12 @@ begin
       Caption := 'Aktuelle Position übernehmen';
       OnClick := @Form.ExplorerLage;
     end;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      SetBounds(16, 340, 110, 26);
-      Caption := 'abbrechen';
-      Cancel := True;
-      ModalResult := mrCancel;
-    end;
-    with TButton.Create(Form) do
-    begin
-      Parent := Form;
-      Name := 'ButtonSpeichern';
-      SetBounds(260, 340, 130, 26);
-      Caption := 'speichern (F10)';
-      Default := True;
-      ModalResult := mrOk;
-    end;
+    Abbrechen := TButton.Create(Form);
+    Abbrechen.ModalResult := mrCancel;
+    Speichern := TButton.Create(Form);
+    Speichern.Default := True;
+    Speichern.ModalResult := mrOk;
+    EinstellTastenleiste(Form, Abbrechen, Speichern);
     Result := Form.ShowModal = mrOk;
     if not Result then
       Exit;
