@@ -210,9 +210,34 @@ begin
         Fehlschlag('Der KI-Anbieter soll zuerst Simulation sein.');
       if DB.Skalar('SELECT schluessel FROM ki_zugang WHERE id = 1') <> '' then
         Fehlschlag('Der KI-Schlüssel soll anfangs leer sein.');
-      if KiMeldung('simulation', 'Beleg', 'Summe prüfen') <>
-        'Simulation: Anweisung „Summe prüfen“ aus Fenster „Beleg“.' then
+      if Pos('Simulation: Anweisung „Summe prüfen“ aus Fenster „Beleg“.',
+        KiMeldung('simulation', 'Beleg', 'Summe prüfen')) <> 1 then
         Fehlschlag('Die Simulation nennt Anweisung und Fenster nicht.');
+      if Pos('Hilfe zum aktuellen Fenster',
+        KiMeldung('simulation', 'Angebot > Feld Projekt > Projekt aussuchen',
+          'Was mache ich hier?')) = 0 then
+        Fehlschlag('Die Hilfe zum aktuellen Fenster fehlt.');
+      if Pos('Projekt aussuchen',
+        KiMeldung('simulation', 'Angebot > Feld Projekt > Projekt aussuchen',
+          'Wofuer ist dieses Fenster?')) = 0 then
+        Fehlschlag('Die Fensterhilfe nennt den Weg der Auswahlliste nicht.');
+      if Pos('Hilfe zu Tasten und Bedienung',
+        KiMeldung('simulation', 'Beleg: Angebot', 'Wie loesche ich?')) = 0 then
+        Fehlschlag('Die Hilfe zu den Tasten fehlt.');
+      if Pos('F8', KiMeldung('simulation', 'Kunde', 'Welche Tasten gibt es?')) = 0 then
+        Fehlschlag('Die Tastenhilfe der Liste nennt F8 nicht.');
+      if Pos('Hilfe zu einer Funktion',
+        KiMeldung('simulation', 'Hauptfenster', 'Wo stelle ich das Postfach ein?')) = 0 then
+        Fehlschlag('Die Hilfe zum Postfach fehlt.');
+      if Pos('Opt.', KiMeldung('simulation', 'Kunde',
+        'Wie mache ich eine Position optional?')) = 0 then
+        Fehlschlag('Die Hilfe zur optionalen Position fehlt.');
+      if Pos('Hilfe zu einer Funktion',
+        KiMeldung('simulation', 'Beleg', 'Wie ändere ich die Kaskadierung?')) = 0 then
+        Fehlschlag('Die Hilfe zur Kaskadierung fehlt.');
+      if Pos('Hilfe zum aktuellen Fenster',
+        KiMeldung('simulation', 'Hauptfenster', 'Was ist das hier?')) = 0 then
+        Fehlschlag('Die Fensterhilfe erkennt die Frage nicht.');
       if KiMeldung('keiner', 'Beleg', 'Summe prüfen') <>
         'Kein KI-Anbieter ist eingestellt.' then
         Fehlschlag('Ohne Anbieter fehlt die kurze Meldung.');
