@@ -192,7 +192,7 @@ implementation
 {$R *.lfm}
 
 uses
-  udatenbank, udrucklayoutfenster, ubeleg, ubelegfenster, ufenster, ugrafik;
+  udatenbank, udrucklayoutfenster, ubeleg, ubelegfenster, ufenster, ufensterprobe, ugrafik;
 
 function BelegartOeffnen(const Kuerzel: string): Boolean;
 var
@@ -211,7 +211,9 @@ begin
   Fenster := TModulartFenster.Create(Application);
   try
     Fenster.FId := Id;
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
   finally
     Fenster.FZiele.Free;

@@ -40,7 +40,7 @@ implementation
 {$R *.lfm}
 
 uses
-  unachschlage, ufenster;
+  unachschlage, ufenster, ufensterprobe;
 
 function NachschlageBearbeiten(const Art: string; Id: Int64): Int64;
 var
@@ -51,7 +51,9 @@ begin
   try
     Fenster.FArt := Art;
     Fenster.FId := Id;
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
   finally
     Fenster.Free;

@@ -53,7 +53,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ufenster;
+  ufenster, ufensterprobe;
 
 function FensterEinstellungZeigen(var Satz: TFensterSatz; Admin: Boolean;
   const SpaltenNamen: TStrings): Boolean;
@@ -63,7 +63,10 @@ begin
   Fenster := TFensterEinstellung.Create(Application);
   try
     Fenster.Vorbereiten(Satz, Admin, SpaltenNamen);
-    Result := Fenster.ShowModal = mrOk;
+    if FensterStattModal(Fenster) then
+      Result := False
+    else
+      Result := Fenster.ShowModal = mrOk;
     if Result then
       Satz := Fenster.FSatz;
   finally
@@ -392,7 +395,10 @@ begin
     SeiteFuellen(Form, Blatt, 'artikelwahl');
     if Fenster = 'artikelwahl' then
       Seiten.ActivePageIndex := 1;
-    Result := Form.ShowModal = mrOk;
+    if FensterStattModal(Form) then
+      Result := False
+    else
+      Result := Form.ShowModal = mrOk;
   finally
     Form.Free;
   end;
@@ -927,7 +933,10 @@ begin
       Seiten.ActivePage := SichtBeleg
     else if SichtWahl <> nil then
       Seiten.ActivePage := SichtWahl;
-    Result := Form.ShowModal = mrOk;
+    if FensterStattModal(Form) then
+      Result := False
+    else
+      Result := Form.ShowModal = mrOk;
     if Result then
       Satz := Form.Satz;
   finally

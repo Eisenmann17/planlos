@@ -80,6 +80,7 @@ type
     ButtonBelegart: TButton;
     ButtonPostfach: TButton;
     ButtonKiZugang: TButton;
+    ButtonFenstertest: TButton;
     ButtonAbholen: TButton;
     ButtonEinlesen: TButton;
     ButtonFensterliste: TButton;
@@ -130,6 +131,7 @@ type
     MenuBelegart: TMenuItem;
     MenuFensterliste: TMenuItem;
     MenuKi: TMenuItem;
+    MenuFenstertest: TMenuItem;
     MenuHilfe: TMenuItem;
     MenuHilfeText: TMenuItem;
     MenuDatenbank: TMenuItem;
@@ -162,6 +164,7 @@ type
     procedure MenueFirma(Sender: TObject);
     procedure MenuePostfach(Sender: TObject);
     procedure MenueKi(Sender: TObject);
+    procedure MenueFenstertest(Sender: TObject);
     procedure PostfachAbholenKlick(Sender: TObject);
     procedure EingangEinlesenKlick(Sender: TObject);
     procedure EingangKnoepfe;
@@ -250,7 +253,7 @@ implementation
 uses
   ubeleg, ubelegfenster, ubenutzer, utestdaten, ugrafikfenster, ueigenefirmafenster,
   ustuecklistefenster, ufensterliste, ufenster, udbpflege, ueinstellung,
-  urollenfenster, upostfachfenster, ukifenster, uki, ueingang;
+  urollenfenster, upostfachfenster, ukifenster, uki, ueingang, ufenstertest;
 
 function Teile(const Zeile: string; Ziel: TStrings): Boolean;
 var
@@ -1253,6 +1256,16 @@ begin
   KiZugangZeigen;
 end;
 
+procedure THauptfenster.MenueFenstertest(Sender: TObject);
+begin
+  if not DarfRollenPflegen then
+  begin
+    ShowMessage('Den Fenster-Selbsttest startet nur die Rolle Admin.');
+    Exit;
+  end;
+  FensterTestDurchfuehren;
+end;
+
 function LieferantFragen(const Name, UstId: string; var AdresseId: Int64): TLieferantEntscheidung;
 var
   Text: string;
@@ -1456,6 +1469,10 @@ begin
     ButtonPostfach.Enabled := DarfRollenPflegen;
   if ButtonKiZugang <> nil then
     ButtonKiZugang.Enabled := DarfRollenPflegen;
+  if ButtonFenstertest <> nil then
+    ButtonFenstertest.Enabled := DarfRollenPflegen;
+  if MenuFenstertest <> nil then
+    MenuFenstertest.Visible := DarfRollenPflegen;
   if EditNummer.Tag = 0 then
   begin
     EditNummer.Tag := 1;
