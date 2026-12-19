@@ -18,6 +18,9 @@ procedure FensterAnwenden(Formular: TCustomForm);
 procedure FensterStaffeln(Formular: TCustomForm);
 { Ein Schritt weiter als das Fenster, aus dem dieses geöffnet wurde. }
 procedure FensterAnDenAufrufer(Formular: TCustomForm);
+{ Untere Leiste eines Einstellungsfensters: ESC und abbrechen links,
+  F10 und speichern rechts, gleicher Hintergrund wie die übrigen Leisten. }
+procedure EinstellTastenleiste(Formular: TCustomForm; Abbrechen, Speichern: TButton);
 { Menü an der aktuellen Positionszeile, sonst an der Kaskade des nächsten Fensters. }
 function MenueAnAktuellerZeile(Formular: TCustomForm): TPoint;
 procedure SichtAnwenden(Formular: TCustomForm; const Fenster, Kontext: string);
@@ -282,10 +285,66 @@ begin
     Formular.Width, Formular.Height);
 end;
 
+procedure EinstellTastenleiste(Formular: TCustomForm; Abbrechen, Speichern: TButton);
+
+  procedure Schild(Leiste: TWinControl; Links, Breite: Integer; const Text: string;
+    Rechts: Boolean);
+  var
+    Beschriftung: TLabel;
+  begin
+    Beschriftung := TLabel.Create(Formular);
+    Beschriftung.Parent := Leiste;
+    Beschriftung.AutoSize := False;
+    Beschriftung.Alignment := taCenter;
+    Beschriftung.Layout := tlCenter;
+    Beschriftung.Transparent := False;
+    Beschriftung.ParentColor := False;
+    Beschriftung.Color := clWhite;
+    Beschriftung.Caption := Text;
+    Beschriftung.Font.Color := clTeal;
+    Beschriftung.Font.Height := -11;
+    Beschriftung.Font.Name := 'MS Sans Serif';
+    Beschriftung.ParentFont := False;
+    Beschriftung.SetBounds(Links, 5, Breite, 14);
+    if Rechts then
+      Beschriftung.Anchors := [akTop, akRight];
+  end;
+
+var
+  Unten: TPanel;
+  Rechts: Integer;
+begin
+  if (Formular = nil) or (Abbrechen = nil) or (Speichern = nil) then
+    Exit;
+  Unten := TPanel.Create(Formular);
+  Unten.Parent := Formular;
+  Unten.Align := alBottom;
+  Unten.Height := 49;
+  Unten.BevelOuter := bvNone;
+  Unten.Caption := '';
+  TastenleisteKennzeichnen(Unten);
+  Schild(Unten, 8, 92, 'ESC', False);
+  Abbrechen.Parent := Unten;
+  Abbrechen.SetBounds(8, 22, 92, 22);
+  Abbrechen.Caption := 'abbrechen';
+  Abbrechen.Cancel := True;
+  Rechts := Formular.ClientWidth - 108;
+  if Rechts < 120 then
+    Rechts := 120;
+  Schild(Unten, Rechts, 100, 'F10', True);
+  Speichern.Parent := Unten;
+  Speichern.Name := 'ButtonSpeichern';
+  Speichern.SetBounds(Rechts, 22, 100, 22);
+  Speichern.Anchors := [akTop, akRight];
+  Speichern.Caption := 'speichern';
+end;
+
 procedure FensterAnwenden(Formular: TCustomForm);
 var
   Merk: TMerk;
   Satz: TFensterSatz;
+  Lage: TEinstellung;
+  Neu: Boolean;
 begin
   if (Formular = nil) or MitteOderAnmeldung(Formular) or
      (Formular.ClassName = 'TBelegfenster') then
@@ -293,6 +352,27 @@ begin
   { Ein bewusst gesetztes Meldefenster bleibt am aufrufenden Fenster. }
   if (Formular.ClassName = 'TPromptDialog') and (Formular.Position = poDesigned) then
     Exit;
+  if usuche.SuchfensterIstArtikelgruppe(Formular) then
+  begin
+    if usuche.SuchfensterGroesseFest(Formular) then
+      usuche.SuchfensterLageFest(Formular)
+    else
+      FensterAnDenAufrufer(Formular);
+    Exit;
+  end;
+  if Formular.ClassName = 'TGruppenFenster' then
+  begin
+    if EinstellungBereit(QArtikelgruppeMaske, BelegartHaupt, AktuellerBenutzer,
+      Lage, Neu) and not Lage.Kaskadiert and (Lage.Breite > 40) and
+      (Lage.Hoehe > 40) then
+    begin
+      Formular.Position := poDesigned;
+      Formular.SetBounds(Lage.Links, Lage.Oben, Lage.Breite, Lage.Hoehe);
+    end
+    else
+      FensterAnDenAufrufer(Formular);
+    Exit;
+  end;
   Merk := MerkSuchen(Formular);
   if Merk = nil then
     FensterMerken(Formular, Copy(Formular.ClassName, 2, 40), '');
@@ -845,8 +925,19 @@ procedure TitelleisteFaerben(Formular: TCustomForm); forward;
 
 procedure TFensterHaken.Sichtbar(Sender: TObject; Formular: TCustomForm);
 begin
-  if (Formular = nil) or not Formular.Visible or Offen then
+  if (Formular = nil) or not Formular.Visible then
     Exit;
+  { Solange ein Einstellungsfenster offen ist, bleibt die Stellung der
+    übrigen Fenster stehen. Das Einstellungsfenster selbst bekommt trotzdem
+    die Tastenleiste und deren Hintergrund. }
+  if Offen then
+  begin
+    LeistenAbstand(Formular);
+    KnopfleistenOhneEigenesBild(Formular);
+    LeistenInhalt(Formular);
+    TitelleisteFaerben(Formular);
+    Exit;
+  end;
   KiKnopf(Formular);
   FensterAnwenden(Formular);
   LeistenAbstand(Formular);

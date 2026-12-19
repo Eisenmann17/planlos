@@ -363,7 +363,6 @@ var
   Form: TSichtFenster;
   Seiten: TPageControl;
   Blatt: TTabSheet;
-  Unten: TPanel;
   Abbrechen, Speichern: TButton;
 begin
   Form := TSichtFenster.CreateNew(Application);
@@ -371,28 +370,15 @@ begin
     Form.Kontext := Kontext;
     Form.Caption := 'Fenstereinstellungen';
     Form.Width := 560;
-    Form.Height := 420;
+    Form.Height := 430;
     Form.Position := poScreenCenter;
     Form.KeyPreview := True;
     Form.OnKeyDown := @Form.Taste;
-    Unten := TPanel.Create(Form);
-    Unten.Parent := Form;
-    Unten.Align := alBottom;
-    Unten.Height := 40;
-    Unten.BevelOuter := bvNone;
     Abbrechen := TButton.Create(Form);
-    Abbrechen.Parent := Unten;
-    Abbrechen.SetBounds(8, 8, 92, 24);
-    Abbrechen.Caption := 'abbrechen';
-    Abbrechen.Cancel := True;
     Abbrechen.OnClick := @Form.AbbrechenKlick;
     Speichern := TButton.Create(Form);
-    Speichern.Parent := Unten;
-    Speichern.Name := 'ButtonSpeichern';
-    Speichern.SetBounds(440, 8, 100, 24);
-    Speichern.Anchors := [akTop, akRight];
-    Speichern.Caption := 'speichern';
     Speichern.OnClick := @Form.SpeichernKlick;
+    EinstellTastenleiste(Form, Abbrechen, Speichern);
     Seiten := TPageControl.Create(Form);
     Seiten.Parent := Form;
     Seiten.Align := alClient;
@@ -406,7 +392,6 @@ begin
     SeiteFuellen(Form, Blatt, 'artikelwahl');
     if Fenster = 'artikelwahl' then
       Seiten.ActivePageIndex := 1;
-    Unten.BringToFront;
     Result := Form.ShowModal = mrOk;
   finally
     Form.Free;
