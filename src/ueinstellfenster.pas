@@ -21,7 +21,7 @@ implementation
 
 uses
   Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs, Graphics, LCLType,
-  ubenutzer, udatenbank, ufenster;
+  ubenutzer, udatenbank, ufenster, ufensterprobe;
 
 type
   TEinstellForm = class(TForm)
@@ -553,7 +553,10 @@ begin
     Beschriftung.Caption := 'Filter';
     Form.EditFilter := Feld(Daten, 110, 232, 200, Satz.Filter);
     Seiten.ActivePage := FensterBlatt;
-    Result := Form.ShowModal = mrOk;
+    if FensterStattModal(Form) then
+      Result := False
+    else
+      Result := Form.ShowModal = mrOk;
     if Result then
       Satz := Form.Satz;
   finally
@@ -757,6 +760,8 @@ begin
     Speichern.Default := True;
     Speichern.ModalResult := mrOk;
     EinstellTastenleiste(Form, Abbrechen, Speichern);
+    if FensterStattModal(Form) then
+      Exit;
     Result := Form.ShowModal = mrOk;
     if not Result then
       Exit;

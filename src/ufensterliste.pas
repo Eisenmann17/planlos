@@ -44,7 +44,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer, ufensterdaten, ufenstereinstellung;
+  ubenutzer, ufensterdaten, ufenstereinstellung, ufenster;
 
 procedure Teile(const Zeile: string; Ziel: TStrings);
 var
@@ -78,7 +78,8 @@ var
 begin
   Fenster := TFensterliste.Create(Application);
   try
-    Fenster.ShowModal;
+    if not FensterStattModal(Fenster) then
+      Fenster.ShowModal;
   finally
     Fenster.Free;
   end;

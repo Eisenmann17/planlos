@@ -15,7 +15,7 @@ function KiZugangZeigen: Boolean;
 implementation
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, Dialogs, uki, ubenutzer;
+  Classes, SysUtils, Forms, Controls, StdCtrls, Dialogs, uki, ubenutzer, ufenster;
 
 type
   TKiDialog = class
@@ -140,7 +140,10 @@ begin
     Abbrechen.Cancel := True;
     Abbrechen.ModalResult := mrCancel;
     Abbrechen.SetBounds(350, 296, 94, 28);
-    Result := Dialog.Form.ShowModal = mrOk;
+    if FensterStattModal(Dialog.Form) then
+      Result := False
+    else
+      Result := Dialog.Form.ShowModal = mrOk;
   finally
     Dialog.Form.Free;
     Dialog.Free;

@@ -239,7 +239,7 @@ implementation
 uses
   ubenutzer, uartikel, uartikelfenster, usuche, utextbaustein, utextbausteinfenster,
   udatenbank, udialog,
-  uprojekt, uartikelwahl,   udruck, ufenster, ufensterdaten, ustuecklistefenster,
+  uprojekt, uartikelwahl,   udruck, ufenster, ufensterprobe, ufensterdaten, ustuecklistefenster,
   ueinstellung, ugrafik, umodulart, ueingang, uki;
 
 function LetzteVersandZeile(const Notiz: string): string; forward;
@@ -298,7 +298,9 @@ begin
     end
     else if not Fenster.OeffneId(Id) then
       Exit;
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.FKopf.Id;
   finally
     Fenster.Free;

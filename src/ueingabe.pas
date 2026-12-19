@@ -117,7 +117,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ubenutzer, usuche, ueinstellung, ufenster, uki;
+  ubenutzer, usuche, ueinstellung, ufenster, ufensterprobe, uki;
 
 function ListeWaehlen(const Titel: string; Anzeige: TStrings; out Index: Integer): Boolean;
 var
@@ -172,7 +172,9 @@ begin
   Fenster := TEingabefenster.Create(Application);
   try
     Fenster.Vorbereiten(Kuerzel, Id);
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.GespeicherteId
     else
       Result := 0;

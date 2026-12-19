@@ -85,7 +85,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, udatenbank, ufenster, ufensterdaten, ueinstellung, uki;
+  usuche, udatenbank, ufenster, ufensterdaten, ufensterprobe, ueinstellung, uki;
 
 function ArtikelBearbeiten(Id: Int64): Int64;
 var
@@ -96,7 +96,9 @@ begin
   try
     Fenster.FId := Id;
     Fenster.FNeu := Id = 0;
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
   finally
     Fenster.Free;

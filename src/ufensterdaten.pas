@@ -65,7 +65,7 @@ procedure BriefkoepfeHolen(Namen, Nummern: TStrings);
 implementation
 
 uses
-  udatenbank, ueinstellung;
+  udatenbank, ueinstellung, ufensterprobe;
 
 function QuelleAusFenster(const Fenster, Kontext: string; out Quelle: Integer;
   out Art: string): Boolean; forward;
@@ -453,6 +453,9 @@ var
   Fehler: string;
 begin
   if FensterLesen(Fenster, Kontext, Satz) then
+    Exit;
+  { Der Selbsttest legt keine fehlende Fensterzeile an. }
+  if FensterTestLaeuft then
     Exit;
   FensterMitVorgabe(Fenster, Kontext, 0, 0, 0, 0, Satz, Fehler);
 end;

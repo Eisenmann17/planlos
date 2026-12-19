@@ -25,7 +25,7 @@ implementation
 {$R *.lfm}
 
 uses
-  udatenbank, ufenster, ufensterdaten, uartikel, uartikelfenster, uartikelgruppe,
+  udatenbank, ufenster, ufensterprobe, ufensterdaten, uartikel, uartikelfenster, uartikelgruppe,
   usuche, ubenutzer, ueinstellung, ueinstellfenster, uki;
 
 type
@@ -105,7 +105,9 @@ begin
     Fenster.FKiWeg := KiWeg;
     Fenster.FAnteil := 0.5;
     FensterMerken(Fenster, 'artikelwahl', Kontext);
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Id := 0
+    else if Fenster.ShowModal = mrOk then
       Id := Fenster.FId;
     Result := Id > 0;
   finally

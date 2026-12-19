@@ -82,7 +82,7 @@ implementation
 {$R *.lfm}
 
 uses
-  usuche, ueinstellung, ufenster, uki;
+  usuche, ueinstellung, ufenster, ufensterprobe, uki;
 
 function GruppeBearbeiten(Id: Int64): Int64;
 var
@@ -92,7 +92,9 @@ begin
   Fenster := TGruppenFenster.Create(Application);
   try
     Fenster.FId := Id;
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
     Application.RemoveAsyncCalls(Fenster);
   finally

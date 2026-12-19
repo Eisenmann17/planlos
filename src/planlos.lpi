@@ -30,7 +30,7 @@
         <PackageName Value="LCL"/>
       </Item1>
     </RequiredPackages>
-      <Units Count="58">
+      <Units Count="60">
       <Unit0>
         <Filename Value="planlos.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -330,6 +330,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ukihttp"/>
       </Unit58>
+      <Unit59>
+        <Filename Value="ufensterprobe.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ufensterprobe"/>
+      </Unit59>
+      <Unit60>
+        <Filename Value="ufenstertest.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ufenstertest"/>
+      </Unit60>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

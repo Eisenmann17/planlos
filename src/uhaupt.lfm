@@ -661,6 +661,15 @@ object Hauptfenster: THauptfenster
         OnClick = MenueKi
         TabOrder = 3
       end
+      object ButtonFenstertest: TButton
+        Left = 16
+        Height = 25
+        Top = 264
+        Width = 180
+        Caption = 'Fenster-Selbsttest'
+        OnClick = MenueFenstertest
+        TabOrder = 4
+      end
     end
     object TabHilfe: TTabSheet
       Caption = 'Wartung/Hilfe'
@@ -916,6 +925,10 @@ object Hauptfenster: THauptfenster
       object MenuKi: TMenuItem
         Caption = '&KI-Zugang'
         OnClick = MenueKi
+      end
+      object MenuFenstertest: TMenuItem
+        Caption = '&Fenster-Selbsttest'
+        OnClick = MenueFenstertest
       end
     end
     object MenuHilfe: TMenuItem

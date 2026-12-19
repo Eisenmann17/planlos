@@ -19,7 +19,7 @@ const
   KiXai = 'xai';
   KiXaiAdresse = 'https://api.x.ai/v1/chat/completions';
   KiXaiModell = 'grok-4.20-0309-non-reasoning';
-  KiProgrammVersion = 'v0.32.7';
+  KiProgrammVersion = 'v0.32.8';
 
 type
   TKiZugang = record

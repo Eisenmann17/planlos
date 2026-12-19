@@ -95,7 +95,7 @@ implementation
 {$R *.lfm}
 
 uses
-  ufenster, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster,
+  ufenster, ufensterprobe, ufensterdaten, usuche, ubeleg, uartikel, uartikelwahl, uartikelfenster,
   udatenbank, ueinstellung, ueinstellfenster, ubenutzer, uki;
 
 type
@@ -176,7 +176,10 @@ begin
     Fenster.Height := 520;
     Fenster.Caption := 'Stückliste aussuchen';
     FensterMerken(Fenster, 'stuecklistewahl', Kontext);
-    Result := Fenster.ShowModal = mrOk;
+    if FensterStattModal(Fenster) then
+      Result := False
+    else
+      Result := Fenster.ShowModal = mrOk;
     if Result then
       Id := Fenster.Gewaehlt;
   finally
@@ -215,7 +218,9 @@ begin
       Fenster.MemoText.Text := Liste.Positionstext;
       Fenster.FZeilen := Liste.Zeilen;
     end;
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := 0
+    else if Fenster.ShowModal = mrOk then
       Result := Fenster.FId;
   finally
     Fenster.Free;
@@ -1449,6 +1454,8 @@ begin
     Speichern.Default := True;
     Speichern.ModalResult := mrOk;
     EinstellTastenleiste(Form, Abbrechen, Speichern);
+    if FensterStattModal(Form) then
+      Exit;
     if Form.ShowModal <> mrOk then
       Exit;
     Parameter.Values['gs'] := BoolToStr(GewichtSumme.Checked, '1', '0');

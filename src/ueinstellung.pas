@@ -123,7 +123,7 @@ procedure EinstellungMigrieren;
 implementation
 
 uses
-  udatenbank, ubenutzer;
+  udatenbank, ubenutzer, ufensterprobe;
 
 function Bereit: Boolean;
 begin
@@ -548,9 +548,15 @@ begin
     Wer := AktuellerBenutzer;
   Art := BelegartOderHaupt(Belegart);
   if not EinstellungLesen(Quelle, BelegartHaupt, BenutzerAdmin, Satz) then
+  begin
+    if FensterTestLaeuft then
+      Exit(False);
     VorlageKopieren(Quelle, BelegartHaupt, BenutzerAdmin, Satz);
+  end;
   if EinstellungLesen(Quelle, Art, Wer, Satz) then
     Exit(True);
+  if FensterTestLaeuft then
+    Exit(False);
   Neu := True;
   Result := VorlageKopieren(Quelle, Art, Wer, Satz);
 end;

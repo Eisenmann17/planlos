@@ -74,6 +74,17 @@ type
 { Merkt Formular und offenen Datensatz. Der Mikrofon-Klick liest das. }
 procedure KiKontextSetzen(Formular: TCustomForm; const Art, Datensatz: string);
 function KiLetzterKontext: TKiKontext;
+{ Scrollbares Lesefenster mit Kopieren und Schließen. }
+procedure TextfensterZeigen(const Titel, Text: string; Links, Oben: Integer);
+{ Zeigt das Fenster, lässt es prüfen und blendet es wieder aus.
+  Wahr heißt: der Aufrufer soll nicht modal warten und nichts speichern. }
+function FensterStattModal(Formular: TCustomForm): Boolean;
+
+type
+  TFensterTestBlick = procedure(Formular: TCustomForm);
+
+var
+  FensterTestBlick: TFensterTestBlick;
 
 implementation
 
@@ -83,7 +94,7 @@ uses
   {$IFDEF MSWINDOWS}
   dynlibs,
   {$ENDIF}
-  ufenstereinstellung,
+  ufenstereinstellung, ufensterprobe,
   ubeleg, umodulartfenster, uartikelwahl, ustuecklistefenster, usuche,
   ueinstellfenster, ubelegfenster;
 
@@ -776,7 +787,27 @@ begin
     Clipboard.AsText := Memo.Text;
 end;
 
-procedure KiAntwortZeigen(const Text: string; Links, Oben: Integer);
+function FensterStattModal(Formular: TCustomForm): Boolean;
+var
+  i: Integer;
+begin
+  Result := FensterTestLaeuft and (Formular <> nil) and Assigned(FensterTestBlick);
+  if not Result then
+    Exit;
+  Formular.Show;
+  for i := 1 to 6 do
+    Application.ProcessMessages;
+  try
+    FensterTestBlick(Formular);
+  finally
+    Application.RemoveAsyncCalls(Formular);
+    Formular.Hide;
+    for i := 1 to 2 do
+      Application.ProcessMessages;
+  end;
+end;
+
+procedure TextfensterZeigen(const Titel, Text: string; Links, Oben: Integer);
 var
   Form: TKiAntwortForm;
   Unten: TPanel;
@@ -784,11 +815,11 @@ var
 begin
   Form := TKiAntwortForm.CreateNew(nil);
   try
-    Form.Caption := 'KI-Antwort';
+    Form.Caption := Titel;
     Form.Position := poDesigned;
     Form.BorderStyle := bsSizeable;
-    Form.Width := 640;
-    Form.Height := 420;
+    Form.Width := 720;
+    Form.Height := 460;
     Form.Left := Links;
     Form.Top := Oben;
     Form.KeyPreview := True;
@@ -806,8 +837,9 @@ begin
     Schliessen := TButton.Create(Form);
     Schliessen.Parent := Unten;
     Schliessen.Caption := 'Schließen';
-    Schliessen.SetBounds(520, 8, 100, 26);
-    Schliessen.Anchors := [akTop, akRight];
+    Schliessen.Align := alRight;
+    Schliessen.BorderSpacing.Around := 6;
+    Schliessen.Width := 110;
     Schliessen.Cancel := True;
     Schliessen.ModalResult := mrCancel;
     Form.Memo := TMemo.Create(Form);
@@ -818,10 +850,16 @@ begin
     Form.Memo.ScrollBars := ssAutoBoth;
     Form.Memo.WordWrap := True;
     Form.Memo.Text := Text;
-    Form.ShowModal;
+    if not FensterStattModal(Form) then
+      Form.ShowModal;
   finally
     Form.Free;
   end;
+end;
+
+procedure KiAntwortZeigen(const Text: string; Links, Oben: Integer);
+begin
+  TextfensterZeigen('KI-Antwort', Text, Links, Oben);
 end;
 
 function KiFensterKontext(const Herkunft: string): string;
@@ -965,6 +1003,7 @@ begin
      (Formular.ClassName = 'TDatumFenster') or
      (Formular.ClassName = 'TSichtFenster') or
      (Formular.ClassName = 'TFensterEinstellung') or
+     (Formular.ClassName = 'TKiAntwortForm') or
      (Formular.ClassName = 'TPromptDialog') or
      (Formular.ClassName = 'TQuestionDlg') then
     Exit;

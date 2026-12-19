@@ -141,7 +141,7 @@ uses
   ustueckgruppe, ustueckliste,
   unachschlagefenster, uprojekt, uprojektfenster, utextbaustein,
   utextbausteinfenster, umodulart, umodulartfenster, ubelegarttausch, udatenbank, ufenster,
-  ufensterdaten, ueinstellung, ueinstellfenster;
+  ufensterdaten, ufensterprobe, ueinstellung, ueinstellfenster;
 
 function FesteListe(const Kuerzel: string): Boolean; forward;
 
@@ -214,7 +214,9 @@ begin
       Exit;
     if not Bearbeiten and not FesteListe(Kuerzel) then
       Fenster.SetzeFunktionen(False, False, False, False);
-    if Fenster.ShowModal = mrOk then
+    if FensterStattModal(Fenster) then
+      Result := False
+    else if Fenster.ShowModal = mrOk then
     begin
       Id := Fenster.GewaehlteId;
       Result := Id > 0;

@@ -15,7 +15,8 @@ function MailVorschau(var An, Betreff, Text: string; const AnhangName: string): 
 implementation
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, Dialogs, Graphics, upostfach, ubenutzer;
+  Classes, SysUtils, Forms, Controls, StdCtrls, Dialogs, Graphics, upostfach, ubenutzer,
+  ufenster;
 
 type
   TPostfachDialog = class
@@ -176,7 +177,10 @@ begin
     Abbrechen.Cancel := True;
     Abbrechen.ModalResult := mrCancel;
     Abbrechen.SetBounds(350, 388, 94, 28);
-    Result := Dialog.Form.ShowModal = mrOk;
+    if FensterStattModal(Dialog.Form) then
+      Result := False
+    else
+      Result := Dialog.Form.ShowModal = mrOk;
   finally
     Dialog.Form.Free;
     Dialog.Free;
