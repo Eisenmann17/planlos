@@ -1,0 +1,43 @@
+Planlos-Wissen
+
+Grundkonzept
+Planlos ist ein Büroprogramm. Ein Beleg ist ein Formular. Die Belegart bestimmt Fenster, Felder und erlaubte Funktionen, zum Beispiel Angebot, Auftragsbestätigung, Rechnung.
+
+Hauptfenster
+Das Hauptfenster ist der Explorer. Links steht die Belegart, rechts die Belege. Neu legt einen Beleg an, ein Doppelklick öffnet ihn.
+Reiter Stammdaten: Kunden, Lieferanten, Kontakte, Mitarbeiter, Artikel, Artikelgruppen, Einheiten, Berechnungsarten, Kategorien, Gruppierungen, Stücklisten, eigene Firma.
+Reiter Einstellungen: Belegart, Fenstereinstellungen, Postfach, KI-Zugang. Postfach und KI-Zugang pflegt nur ein Admin.
+
+Beleg
+Kopf, Empfänger, Positionen, Summen und Fuß. Eine Position hat Menge, Einheit, Text und Preis.
+Optionale Position: im Beleg die Spalte Opt. anklicken oder die Leertaste drücken. Die Zeile erscheint kursiv. Steht sie noch nicht unten, fragt Planlos beim Speichern nach dem Verschieben.
+Positionstext: die zweite Zeile einer Position. Ohne Fokus bleibt der Text sichtbar.
+Übernahme: aus einem Angebot kann eine Auftragsbestätigung oder Rechnung entstehen, aus der Auftragsbestätigung eine Rechnung.
+Stückliste im Beleg: über das Menü aus den Stammdaten übernehmen oder neu anlegen.
+
+Stückliste
+Eine Stückliste fasst Artikel mit Menge zusammen. Stammdaten, Stücklisten, öffnet die Bearbeitung.
+
+Stammdatenlisten
+Suchen im Suchfeld. Neu, kopieren, ändern, löschen über die Knöpfe. Ein Feld mit > öffnet eine Auswahlliste, auch mit F4. Enter oder Übernehmen übernimmt die markierte Zeile.
+
+Tasten
+F2: neu, im Beleg öffnet F2 das Menü an der aktuellen Position.
+F3: Ausgabe im Beleg, Export in der Belegartenliste.
+F4: suchen oder Auswahlliste öffnen. In der Belegartenliste: Import.
+F5: kopieren.
+F6: ändern.
+F8: löschen.
+F10: speichern oder übernehmen.
+ESC: abbrechen oder schließen.
+Strg+F6: Fenstereinstellungen des aktuellen Fensters.
+Strg+Pfeil: Position oder Stücklistenzeile verschieben.
+
+Einstellungen
+Belegart: Hauptfenster, Einstellungen, Belegart. Export schreibt eine Datei .planlos-belegart. Schlüssel und Passwörter sind nicht in der Datei.
+Postfach: Hauptfenster, Einstellungen, Postfach. Nur Admin. Zugang für den E-Mail-Versand. Der Schlüssel bleibt auf diesem PC.
+KI-Zugang: Hauptfenster, Einstellungen, KI-Zugang. Nur Admin. Anbieter: Simulation, xAI (Grok), Keiner. Adresse, Modell und Schlüssel sind änderbar. Der Schlüssel bleibt lokal und wird nicht exportiert.
+Fenstereinstellungen und Kaskadierung: im Fenster Strg+F6. Reiter Fenster. Haken kaskadiert setzen und mit F10 speichern. Ohne Haken gelten Links, Oben, Breite und Höhe. Die gespeicherten Fenster stehen unter Einstellungen, Fenstereinstellungen.
+
+Was Planlos nicht mitschickt
+Passwörter, Zugangsschlüssel, Postfach-Zugänge und Kundendaten aus den Eingabefeldern gehören nicht in die Frage an die KI.

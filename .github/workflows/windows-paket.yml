@@ -132,6 +132,7 @@ jobs:
           Copy-Item sqlite-dll\sqlite3.dll "$ziel\sqlite3.dll" -Force
           New-Item -ItemType Directory -Force -Path "$ziel\daten" | Out-Null
           Copy-Item daten\testdaten.txt "$ziel\daten\testdaten.txt" -Force
+          Copy-Item daten\ki-wissen.txt "$ziel\daten\ki-wissen.txt" -Force
           if (Test-Path belegarten) {
             New-Item -ItemType Directory -Force -Path "$ziel\belegarten" | Out-Null
             Copy-Item belegarten\*.planlos-belegart "$ziel\belegarten\" -Force

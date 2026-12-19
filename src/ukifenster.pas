@@ -24,6 +24,7 @@ type
     ComboAnbieter: TComboBox;
     EditAdresse, EditModell, EditSchluessel: TEdit;
     procedure SpeichernKlick(Sender: TObject);
+    procedure AnbieterWechsel(Sender: TObject);
   end;
 
 function Beschriftung(Form: TForm; const Text: string; Links, Oben, Breite: Integer): TLabel;
@@ -42,16 +43,35 @@ begin
   Result.SetBounds(Links, Oben, Breite, 23);
 end;
 
+procedure TKiDialog.AnbieterWechsel(Sender: TObject);
+begin
+  if ComboAnbieter.ItemIndex <> 1 then
+    Exit;
+  if Trim(EditAdresse.Text) = '' then
+    EditAdresse.Text := KiXaiAdresse;
+  if Trim(EditModell.Text) = '' then
+    EditModell.Text := KiXaiModell;
+end;
+
 procedure TKiDialog.SpeichernKlick(Sender: TObject);
 var
   Fehler: string;
 begin
   if ComboAnbieter.ItemIndex = 0 then
     Zugang.Anbieter := KiSimulation
+  else if ComboAnbieter.ItemIndex = 1 then
+    Zugang.Anbieter := KiXai
   else
     Zugang.Anbieter := KiKeiner;
   Zugang.Adresse := Trim(EditAdresse.Text);
   Zugang.Modell := Trim(EditModell.Text);
+  if Zugang.Anbieter = KiXai then
+  begin
+    if Zugang.Adresse = '' then
+      Zugang.Adresse := KiXaiAdresse;
+    if Zugang.Modell = '' then
+      Zugang.Modell := KiXaiModell;
+  end;
   Zugang.Schluessel := EditSchluessel.Text;
   if KiZugangSpeichern(Zugang, Fehler) then
     Form.ModalResult := mrOk
@@ -86,14 +106,19 @@ begin
     Dialog.ComboAnbieter.Parent := Dialog.Form;
     Dialog.ComboAnbieter.Style := csDropDownList;
     Dialog.ComboAnbieter.Items.Add('Simulation');
+    Dialog.ComboAnbieter.Items.Add('xAI (Grok)');
     Dialog.ComboAnbieter.Items.Add('Keiner');
     Dialog.ComboAnbieter.SetBounds(16, 28, 428, 23);
+    Dialog.ComboAnbieter.OnChange := @Dialog.AnbieterWechsel;
     if Dialog.Zugang.Anbieter = KiSimulation then
       Dialog.ComboAnbieter.ItemIndex := 0
+    else if Dialog.Zugang.Anbieter = KiXai then
+      Dialog.ComboAnbieter.ItemIndex := 1
     else
-      Dialog.ComboAnbieter.ItemIndex := 1;
+      Dialog.ComboAnbieter.ItemIndex := 2;
     Beschriftung(Dialog.Form,
-      'Simulation bleibt auf diesem PC. Keiner schaltet die KI aus.', 16, 56, 428);
+      'Simulation bleibt auf diesem PC. xAI fragt Grok. Keiner schaltet die KI aus.',
+      16, 56, 428);
     Beschriftung(Dialog.Form, 'Adresse des Dienstes', 16, 84, 300);
     Dialog.EditAdresse := Eingabe(Dialog.Form, 16, 100, 428, Dialog.Zugang.Adresse);
     Beschriftung(Dialog.Form, 'Name des Modells', 16, 130, 300);
